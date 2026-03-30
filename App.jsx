@@ -503,6 +503,7 @@ const hashPassword = async (password) => {
 
 const DEFAULT_PASSWORD = "Advex@d204";
 const SUPERADMIN_EMAILS = ["alex@advex.ac.th","tommy@advex.ac.th","technology@campus.advex.ac.th","willy@advex.ac.th"];
+const ALLOWED_DOMAINS = ["advex.ac.th","campus.advex.ac.th","advex.com.hk","lms.advex.ac.th","geomatika.edu.my"];
 
 const Modal = ({ title, onClose, children, footer }) => (
   <div className="modal-overlay" onClick={onClose}>
@@ -756,11 +757,11 @@ const LoginPage = ({ onLogin, onPasswordLogin, loading, programs, awardBodies })
             <button className="login-sign-in-btn" onClick={handlePasswordSignIn} disabled={pwLoading || loading}>
               {pwLoading ? "Signing in..." : "Sign In"}
             </button>
-            <div className="login-superadmin-note">Available for superadmin accounts only</div>
+            <div className="login-superadmin-note">Sign in with your staff account</div>
           </div>
         )}
 
-        <div className="login-hint">@advex.ac.th &nbsp;·&nbsp; @campus.advex.ac.th</div>
+        <div className="login-hint" style={{fontSize:10}}>@advex.ac.th · @campus.advex.ac.th · @advex.com.hk · @lms.advex.ac.th · @geomatika.edu.my</div>
       </div>
 
       <div className="login-footer">
@@ -3317,27 +3318,88 @@ const UsersModule = ({ data, setData }) => {
   const [modal, setModal] = useState(null);
   const [selected, setSelected] = useState(null);
   const [form, setForm] = useState({});
+  const [newPw, setNewPw] = useState("");
+  const [pwMsg, setPwMsg] = useState("");
 
   const users = data.users || [];
   const pendingUsers = users.filter(u => u.role === "pending");
-  const activeUsers = users.filter(u => u.role !== "pending");
+  const activeUsers  = users.filter(u => u.role !== "pending");
 
-  const openEdit = (u) => { setSelected(u); setForm({ role: u.role, agencyId: u.agencyId || "", awardBodyId: u.awardBodyId || "" }); setModal("edit"); };
+  const openEdit = (u) => {
+    setSelected(u);
+    setForm({ role: u.role, agencyId: u.agencyId || "", awardBodyId: u.awardBodyId || "", name: u.name || "", email: u.email || "" });
+    setNewPw(""); setPwMsg("");
+    setModal("edit");
+  };
 
-  const save = () => {
-    setData(d => ({
-      ...d,
-      users: d.users.map(u => u.id === selected.id ? {
-        ...u,
+  const openAdd = () => {
+    setSelected(null);
+    setForm({ role: "academicStaff", name: "", email: "", agencyId: "", awardBodyId: "" });
+    setNewPw(""); setPwMsg("");
+    setModal("add");
+  };
+
+  const save = async () => {
+    if (!form.email?.trim()) { alert("Email is required"); return; }
+    let passwordHash = selected?.passwordHash || null;
+    let passwordIsDefault = selected?.passwordIsDefault ?? true;
+
+    if (newPw) {
+      passwordHash = await hashPassword(newPw);
+      passwordIsDefault = false;
+    } else if (!passwordHash) {
+      // New user with no password — set default
+      passwordHash = await hashPassword(DEFAULT_PASSWORD);
+      passwordIsDefault = true;
+    }
+
+    if (modal === "add") {
+      const exists = users.find(u => u.email?.toLowerCase() === form.email.toLowerCase());
+      if (exists) { alert("A user with this email already exists"); return; }
+      const newUser = {
+        id: genId("USR"),
+        email: form.email.trim().toLowerCase(),
+        name: form.name.trim() || form.email.split("@")[0],
         role: form.role,
+        domain: form.email.split("@")[1],
         agencyId: form.role === "agency" ? form.agencyId : undefined,
         awardBodyId: form.role === "awardBody" ? form.awardBodyId : undefined,
-      } : u),
-    }));
+        passwordHash,
+        passwordIsDefault,
+        createdAt: new Date().toISOString().slice(0, 10),
+      };
+      setData(d => ({ ...d, users: [...(d.users || []), newUser] }));
+    } else {
+      setData(d => ({
+        ...d,
+        users: d.users.map(u => u.id === selected.id ? {
+          ...u,
+          name: form.name || u.name,
+          role: form.role,
+          agencyId: form.role === "agency" ? form.agencyId : undefined,
+          awardBodyId: form.role === "awardBody" ? form.awardBodyId : undefined,
+          passwordHash,
+          passwordIsDefault,
+        } : u),
+      }));
+    }
     setModal(null);
   };
 
-  const remove = (id) => { if (confirm("Remove this user? They'll need to be re-approved if they sign in again.")) setData(d => ({ ...d, users: d.users.filter(u => u.id !== id) })); };
+  const remove = (id) => {
+    if (confirm("Remove this user? They will lose access immediately."))
+      setData(d => ({ ...d, users: d.users.filter(u => u.id !== id) }));
+  };
+
+  const resetPassword = async (u) => {
+    if (!confirm(`Reset password for ${u.email} to default (${DEFAULT_PASSWORD})?`)) return;
+    const defaultHash = await hashPassword(DEFAULT_PASSWORD);
+    setData(d => ({
+      ...d,
+      users: d.users.map(x => x.id === u.id ? { ...x, passwordHash: defaultHash, passwordIsDefault: true } : x),
+    }));
+    alert("Password reset to default: " + DEFAULT_PASSWORD);
+  };
 
   const quickApprove = (u, role) => {
     setData(d => ({
@@ -3346,9 +3408,27 @@ const UsersModule = ({ data, setData }) => {
     }));
   };
 
+  const RoleSelect = ({ value, onChange }) => (
+    <select value={value} onChange={onChange}>
+      <option value="pending">Pending (no access)</option>
+      <option value="admin">Admin (full access)</option>
+      <option value="academicStaff">Academic Staff</option>
+      <option value="admissionStaff">Admission Staff</option>
+      <option value="partnershipStaff">Partnership Staff</option>
+      <option value="accountantStaff">Accountant Staff</option>
+      <option value="agency">Partner / Agency</option>
+      <option value="awardBody">Award Body</option>
+    </select>
+  );
+
   return (
     <div>
-      <div className="page-header"><h1>User Management</h1><p>Approve new users and manage access roles</p></div>
+      <div className="page-header">
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+          <div><h1>User Management</h1><p>Manage staff accounts and access roles</p></div>
+          <button className="btn btn-primary" onClick={openAdd}><Icon name="plus" size={15} /> Add User</button>
+        </div>
+      </div>
 
       {pendingUsers.length > 0 && (
         <div className="card" style={{ marginBottom: 24, borderColor: "rgba(245,158,11,0.3)" }}>
@@ -3357,18 +3437,17 @@ const UsersModule = ({ data, setData }) => {
           </div>
           <div className="table-wrap">
             <table>
-              <thead><tr><th>Name</th><th>Email</th><th>Domain</th><th>Requested</th><th>Actions</th></tr></thead>
+              <thead><tr><th>Name</th><th>Email</th><th>Requested</th><th>Actions</th></tr></thead>
               <tbody>
                 {pendingUsers.map(u => (
                   <tr key={u.id}>
-                    <td style={{ color: "var(--text-primary)", fontWeight: 600 }}>{u.name}</td>
+                    <td style={{ fontWeight: 600 }}>{u.name}</td>
                     <td>{u.email}</td>
-                    <td><Badge type={u.domain?.includes("campus") ? "partial" : "active"}>{u.domain || "—"}</Badge></td>
                     <td>{u.requestedAt || "—"}</td>
                     <td>
                       <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                         <button className="btn btn-sm btn-primary" onClick={() => quickApprove(u, "admin")}>Admin</button>
-                        <button className="btn btn-sm btn-ghost" onClick={() => openEdit(u)}>Custom Role</button>
+                        <button className="btn btn-sm btn-ghost" onClick={() => openEdit(u)}>Set Role</button>
                         <button className="btn btn-sm" style={{ background: "var(--accent-rose-soft)", color: "var(--accent-rose)" }} onClick={() => remove(u.id)}>Deny</button>
                       </div>
                     </td>
@@ -3384,29 +3463,33 @@ const UsersModule = ({ data, setData }) => {
         <div className="stat-card stat-blue"><div className="label">Total Users</div><div className="value">{users.length}</div></div>
         <div className="stat-card stat-amber"><div className="label">Pending</div><div className="value">{pendingUsers.length}</div></div>
         <div className="stat-card stat-emerald"><div className="label">Admins</div><div className="value">{users.filter(u => u.role === "admin").length}</div></div>
-        <div className="stat-card stat-violet"><div className="label">Other Roles</div><div className="value">{users.filter(u => !["admin","pending"].includes(u.role)).length}</div></div>
+        <div className="stat-card stat-violet"><div className="label">Staff</div><div className="value">{users.filter(u => !["admin","pending"].includes(u.role)).length}</div></div>
       </div>
 
       <div className="card">
         <div className="card-header"><h3>All Users</h3></div>
         <div className="table-wrap">
           <table>
-            <thead><tr><th>Name</th><th>Email</th><th>Domain</th><th>Role</th><th>Linked To</th><th>Actions</th></tr></thead>
+            <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Password</th><th>Actions</th></tr></thead>
             <tbody>
-              {users.length === 0 ? <tr><td colSpan={6} className="empty-state">No users yet</td></tr> :
+              {users.length === 0 ? <tr><td colSpan={5} className="empty-state">No users yet</td></tr> :
               users.map(u => (
                 <tr key={u.id}>
-                  <td style={{ color: "var(--text-primary)", fontWeight: 500 }}>{u.name}</td>
-                  <td>{u.email}</td>
-                  <td><Badge type={u.domain?.includes("campus") ? "partial" : u.role === "pending" ? "pending" : "active"}>{u.domain || "—"}</Badge></td>
-                  <td><Badge type={u.role === "admin" ? "active" : u.role === "pending" ? "pending" : u.role === "agency" ? "merit" : u.role === "awardBody" ? "distinction" : "partial"}>{u.role}</Badge></td>
-                  <td style={{ fontSize: 12, color: "var(--text-muted)" }}>
-                    {u.role === "agency" ? data.agencies.find(a => a.id === u.agencyId)?.name || "—" :
-                     u.role === "awardBody" ? data.awardBodies.find(a => a.id === u.awardBodyId)?.name || "—" : "—"}
+                  <td style={{ fontWeight: 500 }}>{u.name || "—"}</td>
+                  <td style={{ fontSize: 12 }}>{u.email}</td>
+                  <td><Badge type={u.role === "admin" ? "active" : u.role === "pending" ? "pending" : "partial"}>{u.role}</Badge></td>
+                  <td>
+                    {u.passwordHash
+                      ? <span style={{ fontSize: 11, color: u.passwordIsDefault ? "#D97706" : "#10B981", fontWeight: 600 }}>
+                          {u.passwordIsDefault ? "Default" : "Custom"}
+                        </span>
+                      : <span style={{ fontSize: 11, color: "#94A3B8" }}>Not set</span>
+                    }
                   </td>
                   <td>
                     <div style={{ display: "flex", gap: 4 }}>
-                      <button className="btn-icon" title="Edit role" onClick={() => openEdit(u)}><Icon name="edit" size={14} /></button>
+                      <button className="btn-icon" title="Edit" onClick={() => openEdit(u)}><Icon name="edit" size={14} /></button>
+                      <button className="btn-icon" title="Reset password" onClick={() => resetPassword(u)} style={{ color: "var(--accent-amber)" }}><Icon name="key" size={14} /></button>
                       <button className="btn-icon" title="Remove" onClick={() => remove(u.id)} style={{ color: "var(--accent-rose)" }}><Icon name="trash" size={14} /></button>
                     </div>
                   </td>
@@ -3417,25 +3500,24 @@ const UsersModule = ({ data, setData }) => {
         </div>
       </div>
 
-      {modal === "edit" && selected && (
-        <Modal title={`Assign Role — ${selected.name}`} onClose={() => setModal(null)} footer={<><button className="btn btn-ghost" onClick={() => setModal(null)}>Cancel</button><button className="btn btn-primary" onClick={save}>Save</button></>}>
-          <div style={{ marginBottom: 16, padding: 12, background: "var(--bg-surface)", borderRadius: 8 }}>
-            <div style={{ fontSize: 13, color: "var(--text-muted)" }}>{selected.email}</div>
-            <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 2 }}>Domain: {selected.domain || selected.email?.split("@")[1]}</div>
-          </div>
+      {(modal === "edit" || modal === "add") && (
+        <Modal
+          title={modal === "add" ? "Add New User" : `Edit User — ${selected?.name || selected?.email}`}
+          onClose={() => setModal(null)}
+          footer={<><button className="btn btn-ghost" onClick={() => setModal(null)}>Cancel</button><button className="btn btn-primary" onClick={save}>Save</button></>}
+        >
           <div className="form-grid">
+            <div className="form-group">
+              <label>Full Name</label>
+              <input value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder="e.g. John Smith" />
+            </div>
+            <div className="form-group">
+              <label>Email Address</label>
+              <input value={form.email} onChange={e => setForm(f => ({ ...f, email: e.target.value }))} placeholder="user@advex.ac.th" disabled={modal === "edit"} />
+            </div>
             <div className="form-group full">
               <label>Role</label>
-              <select value={form.role} onChange={e => setForm(f => ({ ...f, role: e.target.value }))}>
-                <option value="pending">Pending (no access)</option>
-                <option value="admin">Admin (full access)</option>
-                <option value="academicStaff">Academic Staff (students, results)</option>
-                <option value="admissionStaff">Admission Staff (students, partners)</option>
-                <option value="partnershipStaff">Partnership Staff (manage partners, act on behalf)</option>
-                <option value="accountantStaff">Accountant Staff (fees, finance)</option>
-                <option value="agency">Partner (view own students)</option>
-                <option value="awardBody">Award Body (manage results)</option>
-              </select>
+              <RoleSelect value={form.role} onChange={e => setForm(f => ({ ...f, role: e.target.value }))} />
             </div>
             {form.role === "agency" && (
               <div className="form-group full">
@@ -3455,7 +3537,16 @@ const UsersModule = ({ data, setData }) => {
                 </select>
               </div>
             )}
+            <div className="form-group full">
+              <label>{modal === "add" ? "Password (leave blank to use default: Advex@d204)" : "New Password (leave blank to keep current)"}</label>
+              <input type="password" value={newPw} onChange={e => setNewPw(e.target.value)} placeholder={modal === "add" ? "Default: Advex@d204" : "Leave blank to keep current password"} />
+            </div>
           </div>
+          {modal === "edit" && selected?.passwordIsDefault && (
+            <div style={{ padding: "8px 12px", background: "#FFFBEB", border: "1px solid #FDE68A", borderRadius: 8, fontSize: 12, color: "#92400E", marginTop: 8 }}>
+              This user is still using the default password. They should change it after login.
+            </div>
+          )}
         </Modal>
       )}
     </div>
@@ -4318,6 +4409,11 @@ export default function App() {
 
       setData(appData);
 
+      const loginDomain = googleUser.email.split("@")[1];
+      if (!ALLOWED_DOMAINS.includes(loginDomain)) {
+        throw new Error("Your domain (@" + loginDomain + ") is not authorized. Use a staff email.");
+      }
+
       let userRecord = appData.users?.find(u => u.email === googleUser.email);
 
       if (!userRecord) {
@@ -4326,7 +4422,7 @@ export default function App() {
           email: googleUser.email,
           role: "pending",
           name: googleUser.name,
-          domain: googleUser.email.split("@")[1],
+          domain: loginDomain,
           requestedAt: new Date().toISOString().slice(0, 10),
         };
         appData.users = [...(appData.users || []), userRecord];
@@ -4353,30 +4449,19 @@ export default function App() {
     setLoading(false);
   };
 
-  // Password-based login for superadmins
+  // Email + Password login — any staff user with a password
   const handlePasswordLogin = async (email, password) => {
     setLoading(true);
     try {
-      if (!SUPERADMIN_EMAILS.includes(email)) throw new Error("Password login is only for superadmin accounts");
-      // Need Google OAuth to access Drive — get token then verify password
-      let token;
-      try { token = await Auth.signIn(); } catch(e) { throw new Error("Google sign-in required to access data storage"); }
-      if (!token) throw new Error("Sign-in was cancelled");
-      const googleUser = await Auth.getUserInfo(token);
-      if (googleUser.email.toLowerCase() !== email.toLowerCase()) throw new Error("Google account (" + googleUser.email + ") doesn\'t match entered email (" + email + ")");
-      Drive.setToken(token); Auth.setToken(token);
-      await Drive.initDriveStructure();
-      const stored = await Drive.readData();
-      let appData = stored?.data || defaultData();
-      if (stored) _dataFileId = stored.fileId;
+      const stored = await Netlify.readData();
+      let appData = stored || defaultData();
+      if (!stored) await Netlify.writeData(appData);
 
-      // Ensure default password hashes exist for superadmins
       appData = await ensureDefaultPasswords(appData);
 
-      const userRecord = appData.users?.find(u => u.email === email);
-      if (!userRecord) throw new Error("No account found for that email");
-      if (!SUPERADMIN_EMAILS.includes(email)) throw new Error("Password login is only available for superadmin accounts");
-      if (!userRecord.passwordHash) throw new Error("Password not set — please contact an administrator");
+      const userRecord = appData.users?.find(u => u.email?.toLowerCase() === email.toLowerCase());
+      if (!userRecord) throw new Error("No account found for " + email);
+      if (!userRecord.passwordHash) throw new Error("No password set. Contact an admin.");
 
       const inputHash = await hashPassword(password);
       if (inputHash !== userRecord.passwordHash) throw new Error("Incorrect password");
@@ -4384,15 +4469,14 @@ export default function App() {
       setData(appData);
       setUser({
         email: userRecord.email,
-        name: userRecord.name,
-        picture: googleUser.picture || null,
+        name: userRecord.name || email.split("@")[0],
+        picture: null,
         role: userRecord.role,
         passwordIsDefault: userRecord.passwordIsDefault || false,
       });
       setPage(startPages[userRecord.role] || "dashboard");
       setSyncStatus("synced");
 
-      // Warn if still using default password
       if (userRecord.passwordIsDefault) {
         setTimeout(() => setShowChangePassword(true), 800);
       }
@@ -4401,14 +4485,13 @@ export default function App() {
       throw e;
     }
     setLoading(false);
-  };
-
+  }
   // Ensure all superadmins have the default password hash set
   const ensureDefaultPasswords = async (appData) => {
     const defaultHash = await hashPassword(DEFAULT_PASSWORD);
     let changed = false;
     const users = (appData.users || []).map(u => {
-      if (SUPERADMIN_EMAILS.includes(u.email) && !u.passwordHash) {
+      if (!u.passwordHash) {
         changed = true;
         return { ...u, passwordHash: defaultHash, passwordIsDefault: true };
       }
