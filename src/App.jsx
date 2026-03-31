@@ -4631,7 +4631,7 @@ function StudentApplicationForm({ programs, awardBodies, onClose }) {
 const NETLIFY_SITE_ID = "46e9825c-e859-401c-abaa-a4cc17fde997";
 const NETLIFY_API_TOKEN = "nfp_woR3GfcBzjQEeTVu3VMJaL4UvvXsfVd87b36";
 
-const ApplicationsModule = ({ data, setData }) => {
+const ApplicationsModule = ({ data, setData, onEmail }) => {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("all");
   const [modal, setModal] = useState(null);
@@ -4712,6 +4712,8 @@ const ApplicationsModule = ({ data, setData }) => {
         setData(d => ({ ...d, applications: [...newApps, ...(d.applications || [])] }));
         setLastFetched(new Date());
         alert(`✓ Imported ${newApps.length} new application${newApps.length > 1 ? "s" : ""} from Netlify Forms.`);
+        // Send email notification for each new application
+        if (onEmail) newApps.forEach(app => onEmail("new_application", app));
       } else {
         setLastFetched(new Date());
         alert("No new applications to import. All submissions are already synced.");
@@ -4722,7 +4724,13 @@ const ApplicationsModule = ({ data, setData }) => {
     setFetching(false);
   };
 
-  const updateStatus = (id, status) => setData(d => ({ ...d, applications: (d.applications||[]).map(a => a.id === id ? { ...a, status } : a) }));
+  const updateStatus = (id, status, reviewNote = "") => {
+    setData(d => ({ ...d, applications: (d.applications||[]).map(a => a.id === id ? { ...a, status, reviewNote } : a) }));
+    if (onEmail && (status === "rejected" || status === "converted" || status === "approved")) {
+      const app = (data.applications||[]).find(a => a.id === id);
+      if (app) onEmail("status_changed", { ...app, status }, { reviewNote });
+    }
+  };
 
   const convertToStudent = (app) => {
     const prog = data.programs.find(p => p.id === app.programId || p.name === app.programName) || data.programs[0];
@@ -4749,6 +4757,7 @@ const ApplicationsModule = ({ data, setData }) => {
     }));
     setModal(null);
     alert(`✓ Student created: ${newStudent.firstName} ${newStudent.lastName} (${newStudent.id})`);
+    if (onEmail) onEmail("status_changed", { ...app, status: "converted" }, {});
   };
 
   return (
@@ -4849,13 +4858,33 @@ const ApplicationsModule = ({ data, setData }) => {
 
       {modal === "view" && selected && (
         <Modal title={`Application — ${selected.firstName} ${selected.lastName}`} onClose={() => setModal(null)}
-          footer={<>
-            <button className="btn btn-ghost" onClick={() => setModal(null)}>Close</button>
-            {selected.status !== "rejected" && selected.status !== "converted" && (
-              <button className="btn" style={{ background: "var(--accent-rose-soft)", color: "var(--accent-rose)" }} onClick={() => { updateStatus(selected.id, "rejected"); setModal(null); }}>Reject</button>
-            )}
-            {selected.status !== "converted" && <button className="btn btn-primary" onClick={() => setModal("convert")}>Convert to Student →</button>}
-          </>}>
+          footer={
+            <div style={{display:"flex",gap:8,flexWrap:"wrap",width:"100%",alignItems:"center"}}>
+              {onEmail && selected.status !== "converted" && (
+                <>
+                  <button className="btn btn-sm btn-ghost" title="Send missing docs reminder"
+                    onClick={()=>onEmail("docs_missing", selected)}
+                    style={{fontSize:11,color:"var(--accent-amber)"}}>
+                    ⚠ Missing Docs Reminder
+                  </button>
+                  <button className="btn btn-sm btn-ghost" title="Notify documents complete"
+                    onClick={()=>onEmail("docs_complete", selected)}
+                    style={{fontSize:11,color:"var(--accent-emerald)"}}>
+                    ✓ Docs Complete Notify
+                  </button>
+                </>
+              )}
+              <div style={{flex:1}}/>
+              <button className="btn btn-ghost" onClick={() => setModal(null)}>Close</button>
+              {selected.status !== "rejected" && selected.status !== "converted" && (
+                <button className="btn" style={{ background: "var(--accent-rose-soft)", color: "var(--accent-rose)" }}
+                  onClick={() => { updateStatus(selected.id, "rejected"); setModal(null); }}>Reject</button>
+              )}
+              {selected.status !== "converted" && (
+                <button className="btn btn-primary" onClick={() => setModal("convert")}>Convert to Student →</button>
+              )}
+            </div>
+          }>
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
             <div>
               <div style={{ fontSize: 11, fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 8 }}>Personal</div>
@@ -5024,6 +5053,64 @@ const ChangePasswordModal = ({ user, onClose, onSave }) => {
       </div>
     </div>
   );
+};
+
+
+/* ─────────────────────── EMAIL HELPER ─────────────────────── */
+const sendEmail = async (type, application, data, extra = {}) => {
+  try {
+    // Build recipient lists
+    const toAlways = ["admission@advex.ac.th"];
+
+    // Find partner email from agencies matching application's agencyName
+    const partnerAgency = application.agencyName
+      ? data.agencies?.find(a => a.name.toLowerCase().includes(application.agencyName.toLowerCase()))
+      : null;
+    const partnerEmails = partnerAgency?.email ? [partnerAgency.email] : [];
+
+    // Sub-partner emails (agencies whose parentId = partnerAgency)
+    const subEmails = partnerAgency
+      ? (data.agencies||[]).filter(a=>a.parentId===partnerAgency.id&&a.email).map(a=>a.email)
+      : [];
+
+    // Partnership staff assigned to this partner
+    const staffEmails = (data.users||[])
+      .filter(u => {
+        if (u.role !== "partnershipStaff") return false;
+        if (!partnerAgency) return false;
+        const assigned = u.assignedAgencyIds || [];
+        if (assigned.length === 0) return true; // unfiltered = sees all
+        return assigned.includes(partnerAgency.id);
+      })
+      .map(u => u.email)
+      .filter(Boolean);
+
+    const recipients = [...new Set([...toAlways, ...staffEmails, ...partnerEmails, ...subEmails])];
+
+    // Build missing docs list from award body
+    const awardBody = data.awardBodies?.find(a => a.id === application.awardBodyId);
+    const requiredDocs = awardBody?.requiredDocs?.filter(d => d.required) || [];
+    const uploadedDocIds = Object.keys(application.docs || {});
+    const missingDocs = requiredDocs
+      .filter(d => !uploadedDocIds.includes(d.id))
+      .map(d => d.label);
+
+    await fetch("/api/send-email", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        type,
+        application,
+        recipients,
+        staffEmails,
+        partnerEmails,
+        missingDocs,
+        reviewNote: extra.reviewNote || "",
+      }),
+    });
+  } catch (e) {
+    console.warn("Email send failed (non-fatal):", e.message);
+  }
 };
 
 /* ─────────────────────── MAIN APP ─────────────────────── */
@@ -5357,7 +5444,7 @@ export default function App() {
     switch (page) {
       case "dashboard": return <Dashboard data={data} userRole={effectiveUser.role} userRoles={effectiveUser.roles || [effectiveUser.role]} />;
       case "students": return <StudentsModule data={data} setData={updateData} onLog={(a,d)=>addLog(user?.email,user?.role,"data_change",a,d)} />;
-      case "applications": return <ApplicationsModule data={data} setData={updateData} />;
+      case "applications": return <ApplicationsModule data={data} setData={updateData} onEmail={(type,app,extra)=>sendEmail(type,app,data,extra)} />;
       case "fees": return <FeesModule data={data} setData={updateData} onLog={(a,d)=>addLog(user?.email,user?.role,"data_change",a,d)} />;
       case "reports": return <ReportsPage data={data} setPage={setPage} user={effectiveUser} />;
       case "finance": return <FinanceModule data={data} setData={updateData} />;
