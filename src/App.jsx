@@ -1068,46 +1068,46 @@ const StudentsModule = ({ data, setData, onLog }) => {
       </tbody></table></div></div>
       {modal === "view" && selected && (
         <Modal title={`${selected.firstName} ${selected.lastName}`} onClose={()=>{ setModal(null); setTranscriptEnrollment(null); }} footer={
-          <div style={{display:"flex",gap:8,flexWrap:"wrap",alignItems:"center",flex:1}}>
-            {(()=>{
-              const enrs = (selected.enrollments && selected.enrollments.length > 0
-                ? selected.enrollments
-                : [{programId:selected.programId,intake:selected.intake,status:"Active"}]
-              ).filter(e=>e.programId);
-              if (enrs.length === 0) return null;
-              if (enrs.length === 1) {
-                return (
-                  <button className="btn btn-primary btn-sm" onClick={()=>generateTranscript(selected, enrs[0], data)} style={{fontSize:12}}>
-                    ⬇ Download Transcript (PDF)
+          <div style={{display:"flex",gap:8,flexWrap:"wrap",alignItems:"center",width:"100%"}}>
+            {/* Print Student Profile PDF */}
+            <button className="btn btn-sm btn-ghost" style={{fontSize:11,display:"flex",alignItems:"center",gap:5}}
+              onClick={()=>generateStudentProfilePDF(selected, data)}>
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+              Student Profile PDF
+            </button>
+            {/* Download docs */}
+            {(selected.documents||[]).filter(f=>f.key||f.url).length > 0 && (
+              <>
+                <div style={{width:1,height:20,background:"var(--border)"}}/>
+                <span style={{fontSize:11,color:"var(--text-muted)"}}>Documents:</span>
+                {(selected.documents||[]).filter(f=>f.key||f.url).map((f,i)=>(
+                  <a key={i} href={f.key?Netlify.getFileUrl(f.key):f.url} download={f.name} target="_blank" rel="noopener noreferrer"
+                    className="btn btn-sm btn-ghost" style={{fontSize:11,display:"flex",alignItems:"center",gap:4,maxWidth:140,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}
+                    title={`Download: ${f.name}`}>
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                    {f.name.length>18?f.name.slice(0,16)+"…":f.name}
+                  </a>
+                ))}
+                {(selected.documents||[]).filter(f=>f.key||f.url).length > 1 && (
+                  <button className="btn btn-sm btn-primary" style={{fontSize:11,display:"flex",alignItems:"center",gap:4}}
+                    onClick={async ()=>{
+                      const keys = (selected.documents||[]).filter(f=>f.key).map(f=>f.key);
+                      if (keys.length === 0) { alert("No Blobs files to zip"); return; }
+                      try {
+                        const res = await fetch("/api/download-docs",{ method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({keys, filename:`${selected.firstName}_${selected.lastName}_docs`}) });
+                        if (!res.ok) throw new Error("ZIP failed");
+                        const blob = await res.blob();
+                        const url = URL.createObjectURL(blob);
+                        const a = document.createElement("a"); a.href=url; a.download=`${selected.firstName}_${selected.lastName}_documents.zip`; a.click();
+                        URL.revokeObjectURL(url);
+                      } catch(e){ alert("Download failed: "+e.message); }
+                    }}>
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                    ZIP All
                   </button>
-                );
-              }
-              // Multiple programs — show picker
-              return (
-                <div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}>
-                  <span style={{fontSize:12,color:"var(--text-secondary)"}}>Transcript for:</span>
-                  <select
-                    value={transcriptEnrollment || ""}
-                    onChange={e=>setTranscriptEnrollment(e.target.value)}
-                    style={{padding:"5px 8px",background:"var(--bg-input)",border:"1px solid var(--border)",borderRadius:6,fontSize:12,fontFamily:"var(--font-body)",color:"var(--text-primary)"}}
-                  >
-                    <option value="">— Select program —</option>
-                    {enrs.map((e,i)=>{
-                      const p = data.programs?.find(p=>p.id===e.programId);
-                      return <option key={i} value={e.programId}>{p?.name||e.programId}</option>;
-                    })}
-                  </select>
-                  <button
-                    className="btn btn-primary btn-sm"
-                    disabled={!transcriptEnrollment}
-                    onClick={()=>{ const enr = enrs.find(e=>e.programId===transcriptEnrollment); if(enr) generateTranscript(selected, enr, data); }}
-                    style={{fontSize:12,opacity:transcriptEnrollment?1:0.5}}
-                  >
-                    ⬇ Download PDF
-                  </button>
-                </div>
-              );
-            })()}
+                )}
+              </>
+            )}
             <div style={{flex:1}}/>
             <button className="btn btn-ghost" onClick={()=>{ setModal(null); setTranscriptEnrollment(null); }}>Close</button>
           </div>
