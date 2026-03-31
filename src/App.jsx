@@ -526,7 +526,7 @@ const Modal = ({ title, onClose, children, footer }) => (
   </div>
 );
 
-/* ── File helpers (Google Drive) ── */
+/* ── File helpers ── */
 const formatFileSize = (bytes) => {
   if (!bytes) return "—";
   if (bytes < 1024) return bytes + " B";
@@ -535,7 +535,7 @@ const formatFileSize = (bytes) => {
 };
 const isImageType = (type) => type && type.startsWith("image/");
 
-const FileUpload = ({ files = [], onChange, accept, multiple = true, label = "Documents", hint = "PDF, Images, Word docs up to 5MB" }) => {
+const FileUpload = ({ files = [], onChange, accept, multiple = true, label = "Documents", hint = "PDF, Images, Word docs up to 5MB", uploadPrefix = "files" }) => {
   const [dragover, setDragover] = useState(false);
   const [uploading, setUploading] = useState(false);
 
@@ -545,10 +545,9 @@ const FileUpload = ({ files = [], onChange, accept, multiple = true, label = "Do
     for (const file of Array.from(fileList)) {
       if (file.size > 5 * 1024 * 1024) { alert(`${file.name} exceeds 5MB limit`); continue; }
       try {
-        await Auth.ensureValidToken();
-        Drive.setToken(Auth.getAccessToken());
-        const driveFile = await Drive.uploadFile(file);
-        newFiles.push(driveFile);
+        const key = `${uploadPrefix}/${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g,"_")}`;
+        const result = await Netlify.uploadFile(file, key);
+        newFiles.push({ key: result.key || key, name: file.name, size: file.size, uploadedAt: new Date().toISOString(), type: file.type });
       } catch (e) {
         alert(`Upload failed for ${file.name}: ${e.message}`);
       }
@@ -557,13 +556,7 @@ const FileUpload = ({ files = [], onChange, accept, multiple = true, label = "Do
     setUploading(false);
   };
 
-  const removeFile = async (idx) => {
-    const file = files[idx];
-    if (file?.driveFileId) {
-      try { await Drive.deleteFile(file.driveFileId); } catch {}
-    }
-    onChange(files.filter((_, i) => i !== idx));
-  };
+  const removeFile = (idx) => onChange(files.filter((_, i) => i !== idx));
 
   return (
     <div>
@@ -576,31 +569,35 @@ const FileUpload = ({ files = [], onChange, accept, multiple = true, label = "Do
       >
         <input type="file" accept={accept} multiple={multiple} onChange={e => { handleFiles(e.target.files); e.target.value = ""; }} disabled={uploading} />
         <div className="upload-icon">{uploading ? <span className="spin"><Icon name="sync" size={24} /></span> : <Icon name="upload" size={24} />}</div>
-        <div className="upload-text">{uploading ? "Uploading to Google Drive..." : "Drop files here or click to browse"}</div>
-        <div className="upload-hint"><Icon name="cloud" size={12} /> {hint} — saved to Google Drive</div>
+        <div className="upload-text">{uploading ? "Uploading..." : "Drop files here or click to browse"}</div>
+        <div className="upload-hint"><Icon name="cloud" size={12} /> {hint} — saved to Netlify Blobs</div>
       </div>
       {files.length > 0 && (
         <div className="file-list">
-          {files.map((f, i) => (
-            <div key={i} className="file-item">
-              {f.thumbnail ? <img src={f.thumbnail} className="file-thumb" alt="" /> : <div className="file-icon"><Icon name="file" size={20} /></div>}
-              <div className="file-info">
-                <div className="file-name">{f.name}</div>
-                <div className="file-size">{formatFileSize(f.size)} &bull; {f.uploadedAt ? new Date(f.uploadedAt).toLocaleDateString() : "Just now"}</div>
+          {files.map((f, i) => {
+            const fileUrl = f.key ? Netlify.getFileUrl(f.key) : f.url || null;
+            return (
+              <div key={i} className="file-item">
+                <div className="file-icon"><Icon name="file" size={20} /></div>
+                <div className="file-info">
+                  <div className="file-name">{f.name}</div>
+                  <div className="file-size">{formatFileSize(f.size)} &bull; {f.uploadedAt ? new Date(f.uploadedAt).toLocaleDateString() : "Just now"}</div>
+                </div>
+                <div className="file-actions">
+                  {fileUrl && <a href={fileUrl} target="_blank" rel="noopener noreferrer" className="btn-icon" title="View file"><Icon name="eye" size={14} /></a>}
+                  {fileUrl && <a href={fileUrl} download={f.name} className="btn-icon" title="Download" style={{color:"var(--accent-blue)"}}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></a>}
+                  <button className="btn-icon" onClick={() => removeFile(i)} style={{ color: "var(--accent-rose)" }} title="Remove"><Icon name="trash" size={14} /></button>
+                </div>
               </div>
-              <div className="file-actions">
-                {f.url && <a href={f.url} target="_blank" rel="noopener noreferrer" className="btn-icon" title="View in Drive"><Icon name="eye" size={14} /></a>}
-                <button className="btn-icon" onClick={() => removeFile(i)} style={{ color: "var(--accent-rose)" }} title="Remove"><Icon name="trash" size={14} /></button>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>
   );
 };
 
-const PhotoUpload = ({ photo, onChange }) => {
+const PhotoUpload = ({ photo, onChange, uploadPrefix = "photos" }) => {
   const [uploading, setUploading] = useState(false);
 
   const handleFile = async (e) => {
@@ -609,10 +606,9 @@ const PhotoUpload = ({ photo, onChange }) => {
     if (file.size > 2 * 1024 * 1024) { alert("Photo must be under 2MB"); return; }
     setUploading(true);
     try {
-      await Auth.ensureValidToken();
-      Drive.setToken(Auth.getAccessToken());
-      const driveFile = await Drive.uploadFile(file);
-      onChange(driveFile);
+      const key = `${uploadPrefix}/${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g,"_")}`;
+      const result = await Netlify.uploadFile(file, key);
+      onChange({ key: result.key || key, name: file.name, size: file.size, uploadedAt: new Date().toISOString() });
     } catch (err) {
       alert("Photo upload failed: " + err.message);
     }
@@ -620,14 +616,9 @@ const PhotoUpload = ({ photo, onChange }) => {
     e.target.value = "";
   };
 
-  const removePhoto = async () => {
-    if (photo?.driveFileId) {
-      try { await Drive.deleteFile(photo.driveFileId); } catch {}
-    }
-    onChange(null);
-  };
+  const removePhoto = () => onChange(null);
 
-  const displaySrc = photo?.thumbnail || photo?.url || photo?.data || null;
+  const displaySrc = photo?.key ? Netlify.getFileUrl(photo.key) : photo?.thumbnail || photo?.url || photo?.data || null;
 
   return displaySrc && !uploading ? (
     <div style={{ position: "relative", display: "inline-block" }}>
@@ -1122,7 +1113,7 @@ const StudentsModule = ({ data, setData, onLog }) => {
           </div>
         }>
           <div style={{display:"flex",gap:20,marginBottom:20,alignItems:"flex-start"}}>
-            {(selected.photo?.thumbnail || selected.photo?.url) ? <img src={selected.photo.thumbnail || selected.photo.url} className="photo-preview" alt="Student" /> : <div className="photo-placeholder" style={{cursor:"default"}}><Icon name="image" size={24}/></div>}
+            {(selected.photo?.key || selected.photo?.thumbnail || selected.photo?.url) ? <img src={selected.photo.key ? Netlify.getFileUrl(selected.photo.key) : (selected.photo.thumbnail||selected.photo.url)} className="photo-preview" alt="Student" /> : <div className="photo-placeholder" style={{cursor:"default"}}><Icon name="image" size={24}/></div>}
             <div style={{flex:1}}>
               <div style={{fontSize:18,fontWeight:600,color:"var(--text-primary)"}}>{selected.firstName} {selected.lastName}</div>
               <div style={{fontSize:13,color:"var(--text-muted)"}}>{selected.id} &bull; {(() => { const enrs = selected.enrollments && selected.enrollments.length > 0 ? selected.enrollments : [{programId:selected.programId}]; return enrs.map(e=>data.programs?.find(p=>p.id===e.programId)?.name||"").filter(Boolean).join(", ")||"—"; })()}</div>
@@ -1178,14 +1169,29 @@ const StudentsModule = ({ data, setData, onLog }) => {
             });
           })()}
           <hr className="divider" />
-          <h4 style={{fontSize:14,marginBottom:12,display:"flex",alignItems:"center",gap:8}}><Icon name="file" size={16}/>Documents ({(selected.documents||[]).length})</h4>
+          <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:12}}>
+            <h4 style={{fontSize:14,display:"flex",alignItems:"center",gap:8}}><Icon name="file" size={16}/>Documents ({(selected.documents||[]).length})</h4>
+            {(selected.documents||[]).filter(f=>f.url).length > 1 && (
+              <button className="btn btn-sm btn-ghost" style={{fontSize:11,display:"flex",alignItems:"center",gap:5}}
+                onClick={()=>{ selected.documents.filter(f=>f.key||f.url).forEach((f,i)=>setTimeout(()=>window.open(f.key?Netlify.getFileUrl(f.key):f.url,"_blank"),i*300)); }}>
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                Open All Files
+              </button>
+            )}
+          </div>
           {(selected.documents||[]).length === 0 ? <p className="text-sm" style={{color:"var(--text-muted)"}}>No documents uploaded</p> :
           <div className="file-list">
             {selected.documents.map((f, i) => (
               <div key={i} className="file-item">
                 {f.thumbnail ? <img src={f.thumbnail} className="file-thumb" alt="" /> : <div className="file-icon"><Icon name="file" size={20} /></div>}
-                <div className="file-info"><div className="file-name">{f.name}</div><div className="file-size">{formatFileSize(f.size)} &bull; {f.uploadedAt}</div></div>
-                {f.url && <a href={f.url} target="_blank" rel="noopener noreferrer" className="btn-icon" title="View in Drive"><Icon name="eye" size={14} /></a>}
+                <div className="file-info">
+                  <div className="file-name">{f.name}</div>
+                  <div className="file-size">{formatFileSize(f.size)} &bull; {f.uploadedAt ? new Date(f.uploadedAt).toLocaleDateString() : "—"}</div>
+                </div>
+                <div className="file-actions" style={{display:"flex",gap:4}}>
+                  {(f.key||f.url) && <a href={f.key?Netlify.getFileUrl(f.key):f.url} target="_blank" rel="noopener noreferrer" className="btn-icon" title="View file"><Icon name="eye" size={14} /></a>}
+                  {(f.key||f.url) && <a href={f.key?Netlify.getFileUrl(f.key):f.url} download={f.name} className="btn-icon" title="Download" style={{color:"var(--accent-blue)"}}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></a>}
+                </div>
               </div>
             ))}
           </div>}
@@ -1811,7 +1817,7 @@ const FeesModule = ({ data, setData, onLog }) => {
             <td className="text-right">{formatCurrency(f.paid)}</td>
             <td>{f.dueDate}</td>
             <td><Badge type={f.status.toLowerCase()}>{f.status}</Badge></td>
-            <td>{f.receipt ? <a href={f.receipt.url} target="_blank" rel="noopener noreferrer" className="btn-icon" title="View receipt" style={{color:"var(--accent-emerald)"}}><Icon name="file" size={14}/></a> : <span style={{color:"var(--text-muted)",fontSize:12}}>&mdash;</span>}</td>
+            <td>{f.receipt ? <a href={f.receipt.key?Netlify.getFileUrl(f.receipt.key):f.receipt.url} target="_blank" rel="noopener noreferrer" className="btn-icon" title="View receipt" style={{color:"var(--accent-emerald)"}}><Icon name="file" size={14}/></a> : <span style={{color:"var(--text-muted)",fontSize:12}}>&mdash;</span>}</td>
             <td>
               <div style={{display:"flex",gap:4,alignItems:"center"}}>
                 {f.status !== "Paid" && <button className="btn btn-sm btn-primary" onClick={()=>markPaid(f)} title="Mark as Paid"><Icon name="check" size={12}/>Pay</button>}
@@ -5244,7 +5250,7 @@ export default function App() {
       try { await Netlify.writeData(loggedData); } catch {}
     } catch (e) {
       console.error("Login error:", e);
-      alert("Failed to connect to Google Drive: " + e.message);
+      alert("Login failed: " + e.message);
     }
     setLoading(false);
   };
