@@ -3629,7 +3629,7 @@ const UsersModule = ({ data, setData }) => {
                     const labels = {academicStaff:"Academic Staff",admissionStaff:"Admission Staff",partnershipStaff:"Partnership Staff",accountantStaff:"Accountant Staff",adminStaff:"Admin Staff"};
                     const checked = (form.roles||[]).includes(r);
                     return (
-                      <label key={r} style={{display:"flex",alignItems:"center",gap:6,fontSize:13,padding:"5px 10px",border:,borderRadius:6,cursor:"pointer",background:checked?"rgba(59,130,246,0.08)":"transparent",color:checked?"#1E40AF":"var(--text-secondary)",userSelect:"none"}}>
+                      <label key={r} style={{display:"flex",alignItems:"center",gap:6,fontSize:13,padding:"5px 10px",border:`1px solid ${checked?"#3B82F6":"var(--border)"}`,borderRadius:6,cursor:"pointer",background:checked?"rgba(59,130,246,0.08)":"transparent",color:checked?"#1E40AF":"var(--text-secondary)",userSelect:"none"}}>
                         <input type="checkbox" checked={checked} style={{accentColor:"#3B82F6"}} onChange={e=>{
                           const cur = form.roles||[];
                           setForm(f=>({...f, roles: e.target.checked ? Array.from(new Set([...cur,r])) : cur.filter(x=>x!==r)}));
