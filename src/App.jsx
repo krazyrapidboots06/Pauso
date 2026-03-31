@@ -2078,8 +2078,7 @@ const MoodleSyncModule = ({ data, setData }) => {
             const reader=new FileReader();
             reader.onload=ev=>{
               try {
-                const lines=ev.target.result.trim().split(/?
-/);
+                const lines=ev.target.result.trim().split("\n").map(l=>l.replace(/\r$/,""));
                 const rows=[];
                 for(let i=1;i<lines.length;i++){
                   const [id,email]=(lines[i]||"").split(",").map(s=>s.trim().replace(/^"|"$/g,""));
