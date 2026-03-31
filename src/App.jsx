@@ -1688,6 +1688,9 @@ const MoodleSyncModule = ({ data, setData }) => {
   const [editedScores, setEditedScores] = useState({}); // index → overridden score
   const [unitSearch, setUnitSearch] = useState("");
   const [unitDropdownOpen, setUnitDropdownOpen] = useState(false);
+  const [pullMode, setPullMode] = useState("search"); // "search" | "courseId"
+  const [manualCourseId, setManualCourseId] = useState("");
+  const [manualUnitId, setManualUnitId] = useState("");
   // --- Import Students from Moodle ---
   const [importCourseId, setImportCourseId] = useState("");
   const [importLoading, setImportLoading] = useState(false);
@@ -1721,14 +1724,24 @@ const MoodleSyncModule = ({ data, setData }) => {
   };
 
   const pullGrades = async () => {
-    if (!selectedUnit) { setError("Please select a unit first."); return; }
-    const unit = (data.units||[]).find(u=>u.id===selectedUnit);
-    if (!unit?.moodleCourseId) { setError("This unit has no Moodle Course ID set."); return; }
+    let unit, moodleCourseIdToUse;
+    if (pullMode === "courseId") {
+      if (!manualCourseId.trim()) { setError("Please enter a Moodle Course ID."); return; }
+      if (!manualUnitId) { setError("Please select an IMS unit to save grades to."); return; }
+      unit = (data.units||[]).find(u=>u.id===manualUnitId);
+      if (!unit) { setError("Unit not found."); return; }
+      moodleCourseIdToUse = manualCourseId.trim();
+    } else {
+      if (!selectedUnit) { setError("Please select a unit first."); return; }
+      unit = (data.units||[]).find(u=>u.id===selectedUnit);
+      if (!unit?.moodleCourseId) { setError("This unit has no Moodle Course ID set."); return; }
+      moodleCourseIdToUse = unit.moodleCourseId;
+    }
     setPulling(true); setError(""); setPullResults(null); setConfirmed(false);
     try {
       // Step 1: Get enrolled users to build userId → email map
       const enrolled = await callMoodle("core_enrol_get_enrolled_users", {
-        courseid: unit.moodleCourseId,
+        courseid: moodleCourseIdToUse,
       });
       // enrolled = [{ id, fullname, email, ... }]
       const userEmailMap = {};
@@ -1738,7 +1751,7 @@ const MoodleSyncModule = ({ data, setData }) => {
 
       // Step 2: Get grades for the course
       const grades = await callMoodle("gradereport_user_get_grade_items", {
-        courseid: unit.moodleCourseId,
+        courseid: moodleCourseIdToUse,
       });
       const userGrades = grades.usergrades || [];
 
@@ -1774,7 +1787,7 @@ const MoodleSyncModule = ({ data, setData }) => {
         };
       }).filter(r=>r.moodleScore!==null);
 
-      setPullResults({ unitId: unit.id, unitName: unit.name, moodleCourseId: unit.moodleCourseId, rows });
+      setPullResults({ unitId: unit.id, unitName: unit.name, moodleCourseId: moodleCourseIdToUse, rows });
       setEditedScores({});
     } catch(e) {
       setError("Moodle API error: "+e.message);
@@ -1835,7 +1848,20 @@ const MoodleSyncModule = ({ data, setData }) => {
       {/* Pull grades card */}
       <div style={cardStyle}>
         <div style={{fontWeight:600,fontSize:14,marginBottom:12}}>📥 Pull Grades from Moodle</div>
-        {linkedUnits.length === 0 ? (
+
+        {/* Mode Toggle */}
+        <div style={{display:"flex",gap:0,marginBottom:14,background:"var(--bg-input)",borderRadius:7,padding:3,width:"fit-content",border:"1px solid var(--border)"}}>
+          {[["search","🔍 Search by Name"],["courseId","# Enter Course ID"]].map(([m,label])=>(
+            <button key={m} onClick={()=>{setPullMode(m);setError("");setPullResults(null);setConfirmed(false);}}
+              style={{padding:"5px 14px",fontSize:12,fontWeight:pullMode===m?600:400,borderRadius:5,border:"none",cursor:"pointer",
+                background:pullMode===m?"var(--accent-blue)":"transparent",
+                color:pullMode===m?"#fff":"var(--text-muted)",transition:"all 0.15s"}}>
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {pullMode === "search" && linkedUnits.length === 0 ? (
           <div style={{fontSize:13,color:"var(--text-muted)",padding:"12px 0"}}>
             No units have a Moodle Course ID set yet. Go to <strong>Programs → Manage Units</strong> and enter the Moodle Course ID for each unit.
           </div>
@@ -1887,6 +1913,45 @@ const MoodleSyncModule = ({ data, setData }) => {
             {!configSaved && <div style={{fontSize:12,color:"var(--accent-amber)"}}>⚠ Please save Moodle connection config above first.</div>}
           </>
         )}
+
+        {/* Course ID mode */}
+        {pullMode === "courseId" && (
+          <div style={{display:"flex",flexDirection:"column",gap:12}}>
+            <div style={{display:"flex",gap:10,alignItems:"flex-end",flexWrap:"wrap"}}>
+              <div style={{flex:"0 0 160px"}}>
+                <div style={{fontSize:12,color:"var(--text-muted)",marginBottom:4}}>Moodle Course ID</div>
+                <input
+                  style={{...inputStyle}}
+                  type="number"
+                  placeholder="e.g. 139"
+                  value={manualCourseId}
+                  onChange={e=>setManualCourseId(e.target.value)}
+                />
+              </div>
+              <div style={{flex:1,minWidth:200}}>
+                <div style={{fontSize:12,color:"var(--text-muted)",marginBottom:4}}>Save grades to IMS Unit</div>
+                <select
+                  style={{...inputStyle}}
+                  value={manualUnitId}
+                  onChange={e=>setManualUnitId(e.target.value)}
+                >
+                  <option value="">— Select unit —</option>
+                  {(data.units||[]).map(u=>(
+                    <option key={u.id} value={u.id}>{u.name}{u.moodleCourseId ? ` (linked: ${u.moodleCourseId})` : ""}</option>
+                  ))}
+                </select>
+              </div>
+              <button className="btn btn-primary" onClick={pullGrades}
+                disabled={!manualCourseId.trim()||!manualUnitId||pulling||!configSaved}
+                style={{whiteSpace:"nowrap",height:38,alignSelf:"flex-end"}}>
+                {pulling ? "Pulling…" : "Pull Grades"}
+              </button>
+            </div>
+            {!configSaved && <div style={{fontSize:12,color:"var(--accent-amber)"}}>⚠ Please save Moodle connection config above first.</div>}
+            <div style={{fontSize:12,color:"var(--text-muted)"}}>💡 Find the Course ID in the Moodle course URL: <code>/course/view.php?id=<strong>139</strong></code></div>
+          </div>
+        )}
+
         {error && <div style={{fontSize:13,color:"var(--accent-rose)",marginTop:8,padding:"8px 12px",background:"rgba(239,68,68,0.08)",borderRadius:6}}>{error}</div>}
       </div>
 
