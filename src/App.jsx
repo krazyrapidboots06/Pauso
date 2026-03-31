@@ -1462,14 +1462,6 @@ const ReportsHub = ({ onNavigate }) => {
       color: "var(--accent-amber)",
       bg: "var(--accent-amber-soft)",
     },
-    {
-      key: "studentPayment",
-      title: "Student Payment Detail",
-      desc: "View and print a per-student payment breakdown — installments by program, paid/outstanding amounts, and due dates.",
-      icon: "fees",
-      color: "var(--accent-violet)",
-      bg: "rgba(139,92,246,0.1)",
-    },
   ];
 
   return (
@@ -1533,159 +1525,7 @@ const ReportsPage = ({ data }) => {
     goBack();
     return null;
   }
-  if (subPage === "studentPayment") return <StudentPaymentReport data={data} onBack={goBack} />;
   return <ReportsHub onNavigate={setSubPage} />;
-};
-
-/* ─────────────────────── STUDENT PAYMENT REPORT ─────────────────────── */
-const StudentPaymentReport = ({ data, onBack }) => {
-  const [search, setSearch] = useState("");
-  const [agencyFilter, setAgencyFilter] = useState("All");
-  const [selectedStudent, setSelectedStudent] = useState(null);
-  const fmtCur = n => `฿${Number(n||0).toLocaleString()}`;
-
-  const students = useMemo(() => {
-    let list = data.students || [];
-    if (agencyFilter !== "All") list = list.filter(s => s.agencyId === agencyFilter);
-    if (search) { const q = search.toLowerCase(); list = list.filter(s => `${s.firstName} ${s.lastName} ${s.id}`.toLowerCase().includes(q)); }
-    return list.map(s => {
-      const fees = (data.fees||[]).filter(f=>f.studentId===s.id);
-      const total = fees.reduce((sum,f)=>sum+f.amount,0);
-      const paid  = fees.reduce((sum,f)=>sum+f.paid,0);
-      const bal   = total - paid;
-      const overdue = fees.some(f=>f.status==="Overdue");
-      const agency = data.agencies?.find(a=>a.id===s.agencyId);
-      return {...s, fees, total, paid, bal, overdue, agencyName: agency?.name||"—"};
-    });
-  }, [data, search, agencyFilter]);
-
-  return (
-    <div>
-      <div className="page-header" style={{display:"flex",alignItems:"flex-start",justifyContent:"space-between",flexWrap:"wrap",gap:12}}>
-        <div>
-          <button className="btn btn-ghost btn-sm" onClick={onBack} style={{marginBottom:8,fontSize:12}}>← Back to Reports</button>
-          <h1>Student Payment Detail</h1>
-          <p>Per-student payment breakdown by program and installment</p>
-        </div>
-      </div>
-      <div className="toolbar">
-        <div className="search-box"><Icon name="search" size={16}/><input placeholder="Search students..." value={search} onChange={e=>setSearch(e.target.value)}/></div>
-        <select className="filter-select" value={agencyFilter} onChange={e=>setAgencyFilter(e.target.value)}>
-          <option value="All">All Partners</option>
-          {(data.agencies||[]).map(a=><option key={a.id} value={a.id}>{a.name}</option>)}
-        </select>
-      </div>
-      <div className="card"><div className="table-wrap"><table>
-        <thead><tr>
-          <th>Student</th><th>Partner</th><th>Program(s)</th>
-          <th className="text-right">Total</th>
-          <th className="text-right">Paid</th>
-          <th className="text-right">Outstanding</th>
-          <th>Actions</th>
-        </tr></thead>
-        <tbody>
-          {students.length === 0 ? <tr><td colSpan={7} className="empty-state">No students found</td></tr> :
-          students.map(s => {
-            const progNames = [...new Set(s.fees.map(f=>f.programId).filter(Boolean))].map(pid=>data.programs?.find(p=>p.id===pid)?.name||pid).join(", ")||"—";
-            return (
-              <tr key={s.id}>
-                <td>
-                  <div style={{fontWeight:600,color:"var(--text-primary)"}}>{s.firstName} {s.lastName}</div>
-                  <div style={{fontSize:11,color:"var(--text-muted)"}}>{s.id}</div>
-                </td>
-                <td style={{fontSize:12,color:"var(--text-secondary)"}}>{s.agencyName}</td>
-                <td style={{fontSize:12,color:"var(--text-secondary)",maxWidth:180}}>{progNames}</td>
-                <td className="text-right" style={{fontWeight:500}}>{fmtCur(s.total)}</td>
-                <td className="text-right" style={{color:"var(--accent-emerald)"}}>{fmtCur(s.paid)}</td>
-                <td className="text-right" style={{fontWeight:600,color:s.bal>0?(s.overdue?"var(--accent-rose)":"var(--accent-amber)"):"var(--accent-emerald)"}}>{fmtCur(s.bal)}{s.overdue?" ⚠":""}</td>
-                <td>
-                  <div style={{display:"flex",gap:6}}>
-                    <button className="btn btn-sm btn-ghost" onClick={()=>setSelectedStudent(s)} style={{fontSize:11}}>Details</button>
-                    <button className="btn btn-sm btn-primary" onClick={()=>printStudentPaymentPDF(s, s.fees, data.programs, s.agencyName)} style={{fontSize:11}}>⬇ PDF</button>
-                  </div>
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table></div></div>
-
-      {selectedStudent && (() => {
-        const s = selectedStudent;
-        const progIds = [...new Set(s.fees.map(f=>f.programId).filter(Boolean))];
-        const grandTotal = s.fees.reduce((sum,f)=>sum+f.amount,0);
-        const grandPaid  = s.fees.reduce((sum,f)=>sum+f.paid,0);
-        const grandBal   = grandTotal - grandPaid;
-        return (
-          <Modal title={`Payment Details — ${s.firstName} ${s.lastName}`} onClose={()=>setSelectedStudent(null)}
-            footer={
-              <div style={{display:"flex",gap:8,width:"100%"}}>
-                <button className="btn btn-primary" onClick={()=>printStudentPaymentPDF(s, s.fees, data.programs, s.agencyName)}>⬇ PDF Report</button>
-                <div style={{flex:1}}/>
-                <button className="btn btn-ghost" onClick={()=>setSelectedStudent(null)}>Close</button>
-              </div>
-            }>
-            <div style={{marginBottom:14,display:"flex",gap:12,flexWrap:"wrap",fontSize:13}}>
-              <div style={{background:"var(--bg-surface)",borderRadius:8,padding:"8px 14px",flex:1,minWidth:100}}>
-                <div style={{fontSize:11,color:"var(--text-muted)",marginBottom:2}}>Total Fees</div>
-                <div style={{fontWeight:700,fontSize:16}}>{fmtCur(grandTotal)}</div>
-              </div>
-              <div style={{background:"rgba(16,185,129,0.08)",borderRadius:8,padding:"8px 14px",flex:1,minWidth:100}}>
-                <div style={{fontSize:11,color:"var(--text-muted)",marginBottom:2}}>Paid</div>
-                <div style={{fontWeight:700,fontSize:16,color:"var(--accent-emerald)"}}>{fmtCur(grandPaid)}</div>
-              </div>
-              <div style={{background:grandBal>0?"rgba(245,158,11,0.08)":"rgba(16,185,129,0.08)",borderRadius:8,padding:"8px 14px",flex:1,minWidth:100}}>
-                <div style={{fontSize:11,color:"var(--text-muted)",marginBottom:2}}>Outstanding</div>
-                <div style={{fontWeight:700,fontSize:16,color:grandBal>0?"var(--accent-amber)":"var(--accent-emerald)"}}>{fmtCur(grandBal)}</div>
-              </div>
-            </div>
-            {(progIds.length > 0 ? progIds : [null]).map(pid => {
-              const progFees = pid ? s.fees.filter(f=>f.programId===pid) : s.fees;
-              const prog = data.programs?.find(p=>p.id===pid);
-              const progBal = progFees.reduce((sum,f)=>sum+(f.amount-f.paid),0);
-              return (
-                <div key={pid||"general"} style={{marginBottom:14}}>
-                  <div style={{display:"flex",justifyContent:"space-between",padding:"7px 12px",background:"rgba(59,130,246,0.07)",border:"1px solid rgba(59,130,246,0.15)",borderRadius:"8px 8px 0 0"}}>
-                    <span style={{fontWeight:700,fontSize:13,color:"var(--accent-blue)"}}>{prog?.name||"General"}</span>
-                    <span style={{fontSize:12,fontWeight:600,color:progBal>0?"var(--accent-amber)":"var(--accent-emerald)"}}>Balance: {fmtCur(progBal)}</span>
-                  </div>
-                  <div style={{border:"1px solid rgba(59,130,246,0.15)",borderTop:"none",borderRadius:"0 0 8px 8px",overflow:"hidden"}}>
-                    <table style={{width:"100%",borderCollapse:"collapse",fontSize:12}}>
-                      <thead><tr style={{background:"var(--bg-surface)"}}>
-                        <th style={{padding:"6px 10px",fontWeight:600,color:"var(--text-secondary)",textAlign:"left",fontSize:11}}>Installment</th>
-                        <th style={{padding:"6px 10px",fontWeight:600,color:"var(--text-secondary)",textAlign:"right",fontSize:11}}>Amount</th>
-                        <th style={{padding:"6px 10px",fontWeight:600,color:"var(--text-secondary)",textAlign:"right",fontSize:11}}>Paid</th>
-                        <th style={{padding:"6px 10px",fontWeight:600,color:"var(--text-secondary)",textAlign:"right",fontSize:11}}>Balance</th>
-                        <th style={{padding:"6px 10px",fontWeight:600,color:"var(--text-secondary)",textAlign:"left",fontSize:11}}>Due</th>
-                        <th style={{padding:"6px 10px",fontWeight:600,color:"var(--text-secondary)",textAlign:"left",fontSize:11}}>Status</th>
-                      </tr></thead>
-                      <tbody>
-                        {progFees.map((f,i) => {
-                          const bal = f.amount-f.paid;
-                          const overdue = f.status==="Overdue";
-                          return (
-                            <tr key={f.id} style={{background:i%2===0?"transparent":"var(--bg-surface)",borderTop:"1px solid var(--border)"}}>
-                              <td style={{padding:"7px 10px",color:"var(--text-primary)"}}>{f.description}</td>
-                              <td style={{padding:"7px 10px",textAlign:"right"}}>{fmtCur(f.amount)}</td>
-                              <td style={{padding:"7px 10px",textAlign:"right",color:"var(--accent-emerald)"}}>{fmtCur(f.paid)}</td>
-                              <td style={{padding:"7px 10px",textAlign:"right",fontWeight:600,color:bal>0?"var(--accent-amber)":"var(--accent-emerald)"}}>{fmtCur(bal)}</td>
-                              <td style={{padding:"7px 10px",fontSize:11,color:overdue?"var(--accent-rose)":"var(--text-secondary)"}}>{f.dueDate||"—"}</td>
-                              <td style={{padding:"7px 10px"}}><Badge type={f.status==="Paid"?"active":overdue?"danger":"pending"}>{f.status}</Badge></td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              );
-            })}
-            {s.fees.length === 0 && <div style={{textAlign:"center",padding:"24px",color:"var(--text-muted)"}}>No fee records found.</div>}
-          </Modal>
-        );
-      })()}
-    </div>
-  );
 };
 
 /* ─────────────────────── FEE REPORT BY STUDENT ─────────────────────── */
@@ -2318,9 +2158,8 @@ const AgencyPortalUser = ({ data, setData, user }) => {
     alert("Payment evidence submitted for review.");
   };
 
-  const [payDetailStudent, setPayDetailStudent] = useState(null);
   const myQueue = (data.approvalQueue||[]).filter(q => q.agencyId === user.agencyId);
-  const fmtCur = n => `฿${Number(n||0).toLocaleString()}`;
+  const fmtCur = n => `฿${Number(n).toLocaleString()}`;
 
   return (
     <div>
@@ -2343,27 +2182,16 @@ const AgencyPortalUser = ({ data, setData, user }) => {
         <div>
           <div className="toolbar"><div style={{flex:1}}/><button className="btn btn-primary" onClick={openAddStudent}><Icon name="plus" size={16}/>Add Student</button></div>
           <div className="card"><div className="table-wrap"><table>
-            <thead><tr><th>ID</th><th>Name</th><th>Program</th><th>Intake</th><th>Status</th><th>Payment</th></tr></thead>
+            <thead><tr><th>ID</th><th>Name</th><th>Program</th><th>Intake</th><th>Status</th></tr></thead>
             <tbody>
-              {myStudents.length === 0 ? <tr><td colSpan={6} className="empty-state">No students yet. Add your first student above.</td></tr> :
-              myStudents.map(s => {
-                const stuFees = (data.fees||[]).filter(f=>f.studentId===s.id);
-                const totalBal = stuFees.reduce((sum,f)=>sum+(f.amount-f.paid),0);
-                const hasOverdue = stuFees.some(f=>f.status==="Overdue");
-                return (<tr key={s.id}>
-                  <td style={{fontWeight:600,color:"var(--text-primary)"}}>{s.id}</td>
-                  <td style={{color:"var(--text-primary)"}}>{s.firstName} {s.lastName}</td>
-                  <td>{data.programs?.find(p=>p.id===s.programId)?.name||"—"}</td>
-                  <td>{s.intake}</td>
-                  <td><Badge type={s.status.toLowerCase()}>{s.status}</Badge></td>
-                  <td>
-                    <button className="btn btn-sm btn-ghost" onClick={()=>{ setPayDetailStudent(s); setModal("payDetail"); }}
-                      style={{fontSize:11,display:"flex",alignItems:"center",gap:4,color:hasOverdue?"var(--accent-rose)":totalBal>0?"var(--accent-amber)":"var(--accent-emerald)"}}>
-                      💰 {fmtCur(totalBal)} {hasOverdue?"⚠":""}
-                    </button>
-                  </td>
-                </tr>);
-              })}
+              {myStudents.length === 0 ? <tr><td colSpan={5} className="empty-state">No students yet. Add your first student above.</td></tr> :
+              myStudents.map(s => (<tr key={s.id}>
+                <td style={{fontWeight:600,color:"var(--text-primary)"}}>{s.id}</td>
+                <td style={{color:"var(--text-primary)"}}>{s.firstName} {s.lastName}</td>
+                <td>{data.programs?.find(p=>p.id===s.programId)?.name||"—"}</td>
+                <td>{s.intake}</td>
+                <td><Badge type={s.status.toLowerCase()}>{s.status}</Badge></td>
+              </tr>))}
             </tbody>
           </table></div></div>
         </div>
@@ -2409,90 +2237,6 @@ const AgencyPortalUser = ({ data, setData, user }) => {
           </tbody>
         </table></div></div>
       )}
-
-      {/* Payment Details Modal */}
-      {modal === "payDetail" && payDetailStudent && (() => {
-        const s = payDetailStudent;
-        const stuFees = (data.fees||[]).filter(f=>f.studentId===s.id);
-        const progIds = [...new Set(stuFees.map(f=>f.programId).filter(Boolean))];
-        const grandTotal = stuFees.reduce((sum,f)=>sum+f.amount,0);
-        const grandPaid  = stuFees.reduce((sum,f)=>sum+f.paid,0);
-        const grandBal   = grandTotal - grandPaid;
-        return (
-          <Modal title={`Payment Details — ${s.firstName} ${s.lastName}`} onClose={()=>{setModal(null);setPayDetailStudent(null);}}
-            footer={
-              <div style={{display:"flex",gap:8,width:"100%",alignItems:"center"}}>
-                <button className="btn btn-primary" onClick={()=>printStudentPaymentPDF(s, stuFees, data.programs, agency?.name)}>
-                  ⬇ PDF Report
-                </button>
-                <div style={{flex:1}}/>
-                <button className="btn btn-ghost" onClick={()=>{setModal(null);setPayDetailStudent(null);}}>Close</button>
-              </div>
-            }>
-            <div style={{marginBottom:14,display:"flex",gap:16,flexWrap:"wrap",fontSize:13}}>
-              <div style={{background:"var(--bg-surface)",borderRadius:8,padding:"8px 14px",flex:1,minWidth:120}}>
-                <div style={{fontSize:11,color:"var(--text-muted)",marginBottom:2}}>Total Fees</div>
-                <div style={{fontWeight:700,fontSize:16}}>{fmtCur(grandTotal)}</div>
-              </div>
-              <div style={{background:"rgba(16,185,129,0.08)",borderRadius:8,padding:"8px 14px",flex:1,minWidth:120}}>
-                <div style={{fontSize:11,color:"var(--text-muted)",marginBottom:2}}>Paid</div>
-                <div style={{fontWeight:700,fontSize:16,color:"var(--accent-emerald)"}}>{fmtCur(grandPaid)}</div>
-              </div>
-              <div style={{background:grandBal>0?"rgba(245,158,11,0.08)":"rgba(16,185,129,0.08)",borderRadius:8,padding:"8px 14px",flex:1,minWidth:120}}>
-                <div style={{fontSize:11,color:"var(--text-muted)",marginBottom:2}}>Outstanding</div>
-                <div style={{fontWeight:700,fontSize:16,color:grandBal>0?"var(--accent-amber)":"var(--accent-emerald)"}}>{fmtCur(grandBal)}</div>
-              </div>
-            </div>
-            {(progIds.length > 0 ? progIds : [null]).map(pid => {
-              const progFees = pid ? stuFees.filter(f=>f.programId===pid) : stuFees;
-              const prog = data.programs?.find(p=>p.id===pid);
-              const progName = prog?.name || "General";
-              const progTotal = progFees.reduce((s,f)=>s+f.amount,0);
-              const progPaid  = progFees.reduce((s,f)=>s+f.paid,0);
-              const progBal   = progTotal - progPaid;
-              return (
-                <div key={pid||"general"} style={{marginBottom:16}}>
-                  <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"8px 12px",background:"rgba(59,130,246,0.07)",border:"1px solid rgba(59,130,246,0.15)",borderRadius:"8px 8px 0 0",marginBottom:0}}>
-                    <span style={{fontWeight:700,fontSize:13,color:"var(--accent-blue)"}}>{progName}</span>
-                    <span style={{fontSize:12,color:progBal>0?"var(--accent-amber)":"var(--accent-emerald)",fontWeight:600}}>Balance: {fmtCur(progBal)}</span>
-                  </div>
-                  <div style={{border:"1px solid rgba(59,130,246,0.15)",borderTop:"none",borderRadius:"0 0 8px 8px",overflow:"hidden"}}>
-                    <table style={{width:"100%",borderCollapse:"collapse",fontSize:12}}>
-                      <thead><tr style={{background:"var(--bg-surface)"}}>
-                        <th style={{padding:"6px 10px",fontWeight:600,color:"var(--text-secondary)",textAlign:"left",fontSize:11}}>Installment</th>
-                        <th style={{padding:"6px 10px",fontWeight:600,color:"var(--text-secondary)",textAlign:"right",fontSize:11}}>Amount</th>
-                        <th style={{padding:"6px 10px",fontWeight:600,color:"var(--text-secondary)",textAlign:"right",fontSize:11}}>Paid</th>
-                        <th style={{padding:"6px 10px",fontWeight:600,color:"var(--text-secondary)",textAlign:"right",fontSize:11}}>Balance</th>
-                        <th style={{padding:"6px 10px",fontWeight:600,color:"var(--text-secondary)",textAlign:"left",fontSize:11}}>Due</th>
-                        <th style={{padding:"6px 10px",fontWeight:600,color:"var(--text-secondary)",textAlign:"left",fontSize:11}}>Status</th>
-                      </tr></thead>
-                      <tbody>
-                        {progFees.map((f,i) => {
-                          const bal = f.amount - f.paid;
-                          const overdue = f.status === "Overdue";
-                          return (
-                            <tr key={f.id} style={{background:i%2===0?"transparent":"var(--bg-surface)",borderTop:"1px solid var(--border)"}}>
-                              <td style={{padding:"7px 10px",color:"var(--text-primary)"}}>{f.description}</td>
-                              <td style={{padding:"7px 10px",textAlign:"right",fontWeight:500}}>{fmtCur(f.amount)}</td>
-                              <td style={{padding:"7px 10px",textAlign:"right",color:"var(--accent-emerald)"}}>{fmtCur(f.paid)}</td>
-                              <td style={{padding:"7px 10px",textAlign:"right",fontWeight:600,color:bal>0?"var(--accent-amber)":"var(--accent-emerald)"}}>{fmtCur(bal)}</td>
-                              <td style={{padding:"7px 10px",fontSize:11,color:overdue?"var(--accent-rose)":"var(--text-secondary)"}}>{f.dueDate||"—"}</td>
-                              <td style={{padding:"7px 10px"}}><Badge type={f.status==="Paid"?"active":overdue?"danger":"pending"}>{f.status}</Badge></td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              );
-            })}
-            {stuFees.length === 0 && (
-              <div style={{textAlign:"center",padding:"24px",color:"var(--text-muted)",fontSize:13}}>No fee records found for this student.</div>
-            )}
-          </Modal>
-        );
-      })()}
 
       {/* Add Student Modal */}
       {modal === "addStudent" && (
@@ -2692,85 +2436,6 @@ const ApprovalQueue = ({ data, setData }) => {
 };
 
 /* ─────────────────────── PARTNER PORTAL (admin view of all agencies) ─────────────────────── */
-const printStudentPaymentPDF = (student, fees, programs, agencyName) => {
-  const fmtCur = n => `฿${Number(n||0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})}`;
-  const printDate = new Date().toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"});
-  const fullName = `${student.firstName} ${student.lastName}`;
-
-  // Group fees by programId
-  const progIds = [...new Set(fees.map(f=>f.programId).filter(Boolean))];
-  const grouped = progIds.length > 0 ? progIds : [null];
-
-  const bodyRows = grouped.map(pid => {
-    const progFees = pid ? fees.filter(f=>f.programId===pid) : fees;
-    const prog = programs?.find(p=>p.id===pid);
-    const progName = prog?.name || (pid ? pid : "General");
-    const totalAmt = progFees.reduce((s,f)=>s+f.amount,0);
-    const totalPaid = progFees.reduce((s,f)=>s+f.paid,0);
-    const balance = totalAmt - totalPaid;
-    const rows = progFees.map((f,i) => {
-      const bal = f.amount - f.paid;
-      const overdue = f.status === "Overdue";
-      return `<tr style="background:${i%2===0?"#fff":"#f9fafb"}">
-        <td style="padding:7px 10px;font-size:12px">${f.description}</td>
-        <td style="padding:7px 10px;text-align:right;font-size:12px">${fmtCur(f.amount)}</td>
-        <td style="padding:7px 10px;text-align:right;font-size:12px;color:#16a34a">${fmtCur(f.paid)}</td>
-        <td style="padding:7px 10px;text-align:right;font-size:12px;font-weight:600;color:${bal>0?"#d97706":"#16a34a"}">${fmtCur(bal)}</td>
-        <td style="padding:7px 10px;font-size:12px;color:${overdue?"#dc2626":"#555"}">${f.dueDate||"—"}</td>
-        <td style="padding:7px 10px;font-size:12px"><span style="font-weight:600;color:${f.status==="Paid"?"#16a34a":overdue?"#dc2626":"#d97706"}">${f.status}</span></td>
-      </tr>`;
-    }).join("");
-    return `
-      <tr><td colspan="6" style="padding:10px 10px 4px;font-weight:700;font-size:13px;color:#1e293b;background:#eff6ff;border-top:2px solid #bfdbfe">${progName}</td></tr>
-      ${rows}
-      <tr style="background:#f0fdf4">
-        <td style="padding:7px 10px;font-size:12px;font-weight:600">Subtotal</td>
-        <td style="padding:7px 10px;text-align:right;font-size:12px;font-weight:600">${fmtCur(totalAmt)}</td>
-        <td style="padding:7px 10px;text-align:right;font-size:12px;font-weight:600;color:#16a34a">${fmtCur(totalPaid)}</td>
-        <td style="padding:7px 10px;text-align:right;font-size:12px;font-weight:700;color:${balance>0?"#d97706":"#16a34a"}">${fmtCur(balance)}</td>
-        <td colspan="2"></td>
-      </tr>`;
-  }).join("");
-
-  const grandTotal = fees.reduce((s,f)=>s+f.amount,0);
-  const grandPaid  = fees.reduce((s,f)=>s+f.paid,0);
-  const grandBal   = grandTotal - grandPaid;
-  const outstanding = fees.filter(f=>f.status!=="Paid");
-
-  const html = `<!DOCTYPE html><html><head><meta charset="utf-8">
-  <title>Payment Details — ${fullName}</title>
-  <style>
-    body{font-family:Arial,sans-serif;margin:0;padding:28px 32px;color:#333;font-size:13px}
-    h1{font-size:20px;margin:0 0 2px;color:#1e293b}
-    .sub{font-size:12px;color:#64748b;margin:0 0 20px}
-    table{width:100%;border-collapse:collapse}
-    th{background:#1e2d5a;color:#fff;padding:8px 10px;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;text-align:left}
-    th.r{text-align:right}
-    .grand{margin-top:16px;padding:12px 14px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;display:flex;justify-content:space-between;align-items:center}
-    .grand-label{font-size:13px;font-weight:600;color:#475569}
-    .grand-val{font-size:18px;font-weight:700;color:${grandBal>0?"#d97706":"#16a34a"}}
-    .pending-note{margin-top:10px;font-size:11px;color:#64748b}
-    @media print{body{padding:16px}.no-print{display:none}}
-  </style></head><body>
-  <h1>Payment Details — ${fullName}</h1>
-  <div class="sub">Student ID: ${student.id} &nbsp;·&nbsp; Partner: ${agencyName||"—"} &nbsp;·&nbsp; Generated: ${printDate}</div>
-  <table>
-    <thead><tr><th>Description</th><th class="r">Amount</th><th class="r">Paid</th><th class="r">Balance</th><th>Due Date</th><th>Status</th></tr></thead>
-    <tbody>${bodyRows}</tbody>
-  </table>
-  <div class="grand">
-    <div class="grand-label">Total Outstanding Balance</div>
-    <div class="grand-val">${fmtCur(grandBal)}</div>
-  </div>
-  ${outstanding.length>0?`<div class="pending-note">⚠ ${outstanding.length} installment(s) pending/overdue</div>`:"<div class='pending-note' style='color:#16a34a'>✓ All fees paid</div>"}
-  <script>window.onload=()=>{window.print();}</script>
-  </body></html>`;
-
-  const w = window.open("","_blank");
-  if (!w) { alert("Please allow pop-ups to print the report."); return; }
-  w.document.write(html); w.document.close();
-};
-
 const printPaymentSchedulePDF = (rows, data) => {
   const fmtCur = n => `฿${Number(n||0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})}`;
   const printDate = new Date().toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"});
@@ -5121,7 +4786,9 @@ export default function App() {
     ],
     partnershipStaff: [
       { key: "agency", label: "Partners", icon: "agency" },
+      { key: "agencyPortal", label: "Partner Portal", icon: "agency" },
       { key: "approvalQueue", label: `Approval Queue${(data.approvalQueue||[]).filter(q=>q.status==="pending").length>0?" ●":""}`, icon: "check" },
+      { key: "reports", label: "Reports", icon: "fees" },
     ],
     accountantStaff: [
       { key: "dashboard", label: "Dashboard", icon: "dashboard" },
