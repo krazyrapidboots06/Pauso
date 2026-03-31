@@ -1667,6 +1667,16 @@ const MoodleSyncModule = ({ data, setData }) => {
   const [editedScores, setEditedScores] = useState({}); // index → overridden score
   const [unitSearch, setUnitSearch] = useState("");
   const [unitDropdownOpen, setUnitDropdownOpen] = useState(false);
+  // --- Import Students from Moodle ---
+  const [importCourseId, setImportCourseId] = useState("");
+  const [importLoading, setImportLoading] = useState(false);
+  const [importPreview, setImportPreview] = useState(null); // [{moodleId,fullname,firstname,lastname,email,alreadyInIMS,selected}]
+  const [importError, setImportError] = useState("");
+  const [importDone, setImportDone] = useState(false);
+  // --- Import School Emails via CSV ---
+  const [csvError, setCsvError] = useState("");
+  const [csvPreview, setCsvPreview] = useState(null); // [{studentId,name,currentEmail,newEmail,found}]
+  const [csvDone, setCsvDone] = useState(false);
 
   const linkedUnits = (data.units||[]).filter(u => u.moodleCourseId);
 
@@ -1936,6 +1946,208 @@ const MoodleSyncModule = ({ data, setData }) => {
           <button className="btn btn-ghost" style={{marginTop:10}} onClick={()=>{setPullResults(null);setConfirmed(false);setSelectedUnit("");}}>Pull Another Unit</button>
         </div>
       )}
+
+      {/* ── Import Students from Moodle ── */}
+      <div style={cardStyle}>
+        <div style={{fontWeight:600,fontSize:14,marginBottom:12}}>👤 Import Students from Moodle</div>
+        <div style={{fontSize:13,color:"var(--text-muted)",marginBottom:12}}>
+          Enter a Moodle Course ID to fetch all enrolled students. New students will be created in IMS with their name and school email — you can fill in other details later.
+        </div>
+        <div style={{display:"flex",gap:10,alignItems:"center",marginBottom:10}}>
+          <div style={{flex:1,maxWidth:300}}>
+            <div style={{fontSize:12,color:"var(--text-muted)",marginBottom:4}}>Moodle Course ID</div>
+            <input style={inputStyle} value={importCourseId} onChange={e=>{setImportCourseId(e.target.value);setImportPreview(null);setImportDone(false);}} placeholder="e.g. 145" />
+          </div>
+          <button className="btn btn-primary" style={{marginTop:18,whiteSpace:"nowrap"}}
+            disabled={!importCourseId.trim()||importLoading||!configSaved}
+            onClick={async()=>{
+              setImportLoading(true); setImportError(""); setImportPreview(null); setImportDone(false);
+              try {
+                const enrolled = await callMoodle("core_enrol_get_enrolled_users",{courseid:importCourseId.trim()});
+                const rows = (enrolled||[])
+                  .filter(u=>u.email&&!u.email.includes("@guest"))
+                  .map(u=>{
+                    const email=(u.email||"").toLowerCase();
+                    const existing=(data.students||[]).find(s=>(s.schoolEmail||"").toLowerCase()===email||(s.email||"").toLowerCase()===email);
+                    const parts=(u.fullname||"").trim().split(" ");
+                    const firstname=parts[0]||"";
+                    const lastname=parts.slice(1).join(" ")||"";
+                    return {moodleId:u.id,fullname:u.fullname||"",firstname,lastname,email,alreadyInIMS:!!existing,existingId:existing?.id||null,selected:!existing};
+                  });
+                setImportPreview(rows);
+              } catch(e){ setImportError("Moodle API error: "+e.message); }
+              setImportLoading(false);
+            }}>
+            {importLoading?"Fetching…":"Fetch Students"}
+          </button>
+        </div>
+        {importError && <div style={{fontSize:13,color:"var(--accent-rose)",padding:"8px 12px",background:"rgba(239,68,68,0.08)",borderRadius:6,marginBottom:8}}>{importError}</div>}
+        {importPreview && !importDone && (
+          <>
+            <div style={{fontSize:12,color:"var(--text-muted)",marginBottom:8}}>
+              Found <strong>{importPreview.length}</strong> students —&nbsp;
+              <strong style={{color:"var(--accent-green,#22c55e)"}}>{importPreview.filter(r=>!r.alreadyInIMS).length} new</strong>,&nbsp;
+              <strong style={{color:"var(--text-muted)"}}>{importPreview.filter(r=>r.alreadyInIMS).length} already in IMS</strong>.
+              Tick the ones you want to import.
+            </div>
+            <div style={{overflowX:"auto",marginBottom:12}}>
+              <table style={{width:"100%",fontSize:13,borderCollapse:"collapse"}}>
+                <thead>
+                  <tr style={{background:"var(--bg-surface)"}}>
+                    <th style={{padding:"7px 10px",textAlign:"left",fontSize:11,color:"var(--text-muted)",fontWeight:600,borderBottom:"1px solid var(--border)",textTransform:"uppercase",letterSpacing:"0.04em",width:36}}>
+                      <input type="checkbox" checked={importPreview.filter(r=>!r.alreadyInIMS).every(r=>r.selected)}
+                        onChange={e=>setImportPreview(p=>p.map(r=>r.alreadyInIMS?r:{...r,selected:e.target.checked}))} />
+                    </th>
+                    {["Full Name","School Email","Status"].map(h=>(
+                      <th key={h} style={{padding:"7px 10px",textAlign:"left",fontSize:11,color:"var(--text-muted)",fontWeight:600,borderBottom:"1px solid var(--border)",textTransform:"uppercase",letterSpacing:"0.04em"}}>{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {importPreview.map((r,i)=>(
+                    <tr key={i} style={{borderBottom:"1px solid var(--border)",opacity:r.alreadyInIMS?0.5:1}}>
+                      <td style={{padding:"8px 10px"}}>
+                        <input type="checkbox" checked={!!r.selected} disabled={r.alreadyInIMS}
+                          onChange={e=>setImportPreview(p=>p.map((x,j)=>j===i?{...x,selected:e.target.checked}:x))} />
+                      </td>
+                      <td style={{padding:"8px 10px",fontWeight:500,color:"var(--text-primary)"}}>{r.fullname}</td>
+                      <td style={{padding:"8px 10px",fontSize:12,color:"var(--text-muted)"}}>{r.email}</td>
+                      <td style={{padding:"8px 10px"}}>
+                        {r.alreadyInIMS
+                          ? <Badge type="active">Already in IMS</Badge>
+                          : r.selected ? <Badge type="partial">Will Import</Badge>
+                          : <span style={{fontSize:11,color:"var(--text-muted)"}}>Skipped</span>}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div style={{display:"flex",gap:10,alignItems:"center"}}>
+              <button className="btn btn-primary"
+                disabled={!importPreview.some(r=>r.selected)}
+                onClick={()=>{
+                  const toImport=importPreview.filter(r=>r.selected&&!r.alreadyInIMS);
+                  setData(d=>{
+                    const newStudents=toImport.map(r=>({
+                      id:genId("STU"),
+                      firstName:r.firstname,
+                      lastName:r.lastname,
+                      email:"",
+                      schoolEmail:r.email,
+                      phone:"",dob:"",gender:"Male",nationality:"",passportNumber:"",address:"",
+                      programId:"",intake:"",
+                      enrollments:[],
+                      status:"Pending",
+                      agencyId:"",photo:null,documents:[],
+                      enrollDate:new Date().toISOString().slice(0,10),
+                    }));
+                    return {...d,students:[...(d.students||[]),...newStudents]};
+                  });
+                  setImportDone(true);
+                }}>
+                ✓ Import {importPreview.filter(r=>r.selected).length} Students to IMS
+              </button>
+              <button className="btn btn-ghost" onClick={()=>{setImportPreview(null);setImportCourseId("");}}>Cancel</button>
+            </div>
+          </>
+        )}
+        {importDone && (
+          <div style={{padding:"12px 14px",background:"rgba(34,197,94,0.06)",border:"1px solid rgba(34,197,94,0.2)",borderRadius:8,fontSize:13}}>
+            <strong style={{color:"var(--accent-green,#22c55e)"}}>✅ Students imported!</strong> They are now in the Students list with status <strong>Pending</strong>. Go to Students to fill in program enrollment and other details.
+            <div style={{marginTop:8}}><button className="btn btn-ghost" onClick={()=>{setImportPreview(null);setImportCourseId("");setImportDone(false);}}>Import More</button></div>
+          </div>
+        )}
+      </div>
+
+      {/* ── Import School Emails via CSV ── */}
+      <div style={cardStyle}>
+        <div style={{fontWeight:600,fontSize:14,marginBottom:8}}>📧 Import School Emails via CSV</div>
+        <div style={{fontSize:13,color:"var(--text-muted)",marginBottom:12}}>
+          Upload a CSV file with 2 columns: <code style={{background:"var(--bg-input)",padding:"1px 6px",borderRadius:4}}>Student ID</code> and <code style={{background:"var(--bg-input)",padding:"1px 6px",borderRadius:4}}>School Email</code> to bulk-assign school emails to existing students.
+        </div>
+        <div style={{marginBottom:10}}>
+          <div style={{fontSize:12,color:"var(--text-muted)",marginBottom:6}}>Example CSV format:</div>
+          <pre style={{fontSize:11,background:"var(--bg-input)",padding:"8px 12px",borderRadius:6,color:"var(--text-muted)",margin:0}}>{"Student ID,School Email\nSTU-001,natthaphat.cha@campus.advex.ac.th\nSTU-002,chanjiraporn.kea@campus.advex.ac.th"}</pre>
+        </div>
+        <input type="file" accept=".csv"
+          style={{fontSize:13,color:"var(--text-primary)",marginBottom:8}}
+          onChange={e=>{
+            setCsvError(""); setCsvPreview(null); setCsvDone(false);
+            const file=e.target.files[0]; if(!file) return;
+            const reader=new FileReader();
+            reader.onload=ev=>{
+              try {
+                const lines=ev.target.result.trim().split(/?
+/);
+                const rows=[];
+                for(let i=1;i<lines.length;i++){
+                  const [id,email]=(lines[i]||"").split(",").map(s=>s.trim().replace(/^"|"$/g,""));
+                  if(!id||!email) continue;
+                  const student=(data.students||[]).find(s=>s.id===id);
+                  rows.push({studentId:id,name:student?`${student.firstName} ${student.lastName}`:"—",currentEmail:student?.schoolEmail||"",newEmail:email.toLowerCase(),found:!!student});
+                }
+                if(rows.length===0){setCsvError("No valid rows found in CSV.");return;}
+                setCsvPreview(rows);
+              } catch(err){setCsvError("Could not parse CSV: "+err.message);}
+            };
+            reader.readAsText(file);
+          }}
+        />
+        {csvError && <div style={{fontSize:13,color:"var(--accent-rose)",padding:"8px 12px",background:"rgba(239,68,68,0.08)",borderRadius:6,marginBottom:8}}>{csvError}</div>}
+        {csvPreview && !csvDone && (
+          <>
+            <div style={{fontSize:12,color:"var(--text-muted)",marginBottom:8}}>
+              <strong>{csvPreview.filter(r=>r.found).length}</strong> students found,&nbsp;
+              <strong style={{color:"var(--accent-rose)"}}>{csvPreview.filter(r=>!r.found).length}</strong> IDs not found in IMS.
+            </div>
+            <div style={{overflowX:"auto",marginBottom:12,maxHeight:220,overflowY:"auto",border:"1px solid var(--border)",borderRadius:8}}>
+              <table style={{width:"100%",fontSize:13,borderCollapse:"collapse"}}>
+                <thead>
+                  <tr style={{background:"var(--bg-surface)",position:"sticky",top:0}}>
+                    {["Student ID","Name","Current School Email","New School Email","Status"].map(h=>(
+                      <th key={h} style={{padding:"7px 10px",textAlign:"left",fontSize:11,color:"var(--text-muted)",fontWeight:600,borderBottom:"1px solid var(--border)",textTransform:"uppercase",letterSpacing:"0.04em"}}>{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {csvPreview.map((r,i)=>(
+                    <tr key={i} style={{borderBottom:"1px solid var(--border)",opacity:r.found?1:0.5}}>
+                      <td style={{padding:"7px 10px",fontFamily:"monospace",fontSize:12}}>{r.studentId}</td>
+                      <td style={{padding:"7px 10px",fontWeight:500}}>{r.name}</td>
+                      <td style={{padding:"7px 10px",fontSize:12,color:"var(--text-muted)"}}>{r.currentEmail||"—"}</td>
+                      <td style={{padding:"7px 10px",fontSize:12,color:"var(--accent-blue)",fontWeight:500}}>{r.newEmail}</td>
+                      <td style={{padding:"7px 10px"}}>
+                        {r.found ? <Badge type="active">Ready</Badge> : <Badge type="withdrawn">ID not found</Badge>}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div style={{display:"flex",gap:10,alignItems:"center"}}>
+              <button className="btn btn-primary"
+                disabled={!csvPreview.some(r=>r.found)}
+                onClick={()=>{
+                  setData(d=>({...d,students:(d.students||[]).map(s=>{
+                    const match=csvPreview.find(r=>r.studentId===s.id&&r.found);
+                    return match?{...s,schoolEmail:match.newEmail}:s;
+                  })}));
+                  setCsvDone(true);
+                }}>
+                ✓ Apply {csvPreview.filter(r=>r.found).length} School Emails
+              </button>
+              <button className="btn btn-ghost" onClick={()=>setCsvPreview(null)}>Cancel</button>
+            </div>
+          </>
+        )}
+        {csvDone && (
+          <div style={{padding:"12px 14px",background:"rgba(34,197,94,0.06)",border:"1px solid rgba(34,197,94,0.2)",borderRadius:8,fontSize:13}}>
+            <strong style={{color:"var(--accent-green,#22c55e)"}}>✅ School emails updated!</strong> Students can now be matched when pulling grades from Moodle.
+            <div style={{marginTop:8}}><button className="btn btn-ghost" onClick={()=>{setCsvPreview(null);setCsvDone(false);}}>Import Another CSV</button></div>
+          </div>
+        )}
+      </div>
 
       {/* Help box */}
       <div style={{...cardStyle, background:"rgba(59,130,246,0.04)", borderColor:"rgba(59,130,246,0.2)"}}>
