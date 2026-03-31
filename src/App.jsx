@@ -1363,7 +1363,28 @@ const StudentsModule = ({ data, setData, onLog }) => {
                     <option value="">Select program...</option>
                     {(data.programs||[]).map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
                   </select>
-                  <input value={enr.intake||""} onChange={e=>updateEnr({intake:e.target.value})} placeholder="Intake" style={{padding:"8px 10px",background:"var(--bg-input)",border:"1px solid var(--border)",borderRadius:"var(--radius-sm)",color:"var(--text-primary)",fontSize:13,fontFamily:"var(--font-body)"}}/>
+                  {(()=>{
+                    const months=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+                    const curYear=new Date().getFullYear();
+                    const years=Array.from({length:10},(_,i)=>(curYear-2+i));
+                    const parts=(enr.intake||"").split("-");
+                    const selYear=parts[0]||"";
+                    const selMonth=parts[1]||"";
+                    const selStyle={padding:"8px 6px",background:"var(--bg-input)",border:"1px solid var(--border)",borderRadius:"var(--radius-sm)",color:"var(--text-primary)",fontSize:13,fontFamily:"var(--font-body)",flex:1};
+                    const setIntake=(y,m)=>updateEnr({intake:(y&&m)?`${y}-${m}`:y||m||""});
+                    return (
+                      <div style={{display:"flex",gap:4}}>
+                        <select value={selMonth} onChange={e=>setIntake(selYear,e.target.value)} style={selStyle}>
+                          <option value="">Month</option>
+                          {months.map(m=><option key={m} value={m}>{m}</option>)}
+                        </select>
+                        <select value={selYear} onChange={e=>setIntake(e.target.value,selMonth)} style={selStyle}>
+                          <option value="">Year</option>
+                          {years.map(y=><option key={y} value={y}>{y}</option>)}
+                        </select>
+                      </div>
+                    );
+                  })()}
                   <select value={enr.status||"Active"} onChange={e=>updateEnr({status:e.target.value})} style={{padding:"8px 10px",background:"var(--bg-input)",border:"1px solid var(--border)",borderRadius:"var(--radius-sm)",color:"var(--text-primary)",fontSize:13,fontFamily:"var(--font-body)"}}>
                     <option>Active</option><option>Pending</option><option>Completed</option><option>Withdrawn</option>
                   </select>
@@ -2952,7 +2973,28 @@ const AgencyPortalUser = ({ data, setData, user }) => {
                 {(data.programs||[]).map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
               </select>
             </div>
-            <div className="form-group"><label>Intake</label><input value={studentForm.intake||""} onChange={e=>setStudentForm(f=>({...f,intake:e.target.value}))} placeholder="e.g. 2025-Jan"/></div>
+            <div className="form-group"><label>Intake</label>
+              <div style={{display:"flex",gap:6}}>
+                {(()=>{
+                  const months=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+                  const curYear=new Date().getFullYear();
+                  const years=Array.from({length:10},(_,i)=>(curYear-2+i));
+                  const parts=(studentForm.intake||"").split("-");
+                  const selYear=parts[0]||""; const selMonth=parts[1]||"";
+                  const setIntake=(y,m)=>setStudentForm(f=>({...f,intake:(y&&m)?`${y}-${m}`:y||m||""}));
+                  return (<>
+                    <select value={selMonth} onChange={e=>setIntake(selYear,e.target.value)} style={{flex:1,padding:"9px 8px",background:"var(--bg-input)",border:"1px solid var(--border)",borderRadius:"var(--radius-sm)",color:"var(--text-primary)",fontSize:13}}>
+                      <option value="">Month</option>
+                      {months.map(m=><option key={m} value={m}>{m}</option>)}
+                    </select>
+                    <select value={selYear} onChange={e=>setIntake(e.target.value,selMonth)} style={{flex:1,padding:"9px 8px",background:"var(--bg-input)",border:"1px solid var(--border)",borderRadius:"var(--radius-sm)",color:"var(--text-primary)",fontSize:13}}>
+                      <option value="">Year</option>
+                      {years.map(y=><option key={y} value={y}>{y}</option>)}
+                    </select>
+                  </>);
+                })()}
+              </div>
+            </div>
             <div className="form-group full"><label>Notes</label><textarea value={studentForm.notes||""} onChange={e=>setStudentForm(f=>({...f,notes:e.target.value}))} placeholder="Any additional notes for the school..."/></div>
           </div>
           <hr className="divider"/>
