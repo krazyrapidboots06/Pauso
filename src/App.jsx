@@ -1665,6 +1665,8 @@ const MoodleSyncModule = ({ data, setData }) => {
   const [error, setError] = useState("");
   const [confirmed, setConfirmed] = useState(false);
   const [editedScores, setEditedScores] = useState({}); // index → overridden score
+  const [unitSearch, setUnitSearch] = useState("");
+  const [unitDropdownOpen, setUnitDropdownOpen] = useState(false);
 
   const linkedUnits = (data.units||[]).filter(u => u.moodleCourseId);
 
@@ -1808,14 +1810,46 @@ const MoodleSyncModule = ({ data, setData }) => {
           </div>
         ) : (
           <>
-            <div style={{display:"flex",gap:10,alignItems:"center",marginBottom:14}}>
-              <select style={{...inputStyle,flex:1,maxWidth:360}} value={selectedUnit} onChange={e=>{setSelectedUnit(e.target.value);setPullResults(null);setConfirmed(false);}}>
-                <option value="">— Select a unit to pull grades for —</option>
-                {linkedUnits.map(u=>(
-                  <option key={u.id} value={u.id}>{u.name} (Moodle ID: {u.moodleCourseId})</option>
-                ))}
-              </select>
-              <button className="btn btn-primary" onClick={pullGrades} disabled={!selectedUnit||pulling||!configSaved} style={{whiteSpace:"nowrap"}}>
+            <div style={{display:"flex",gap:10,alignItems:"flex-start",marginBottom:14}}>
+              <div style={{flex:1,maxWidth:400,position:"relative"}}>
+                <div style={{position:"relative"}}>
+                  <input
+                    style={{...inputStyle,paddingRight:32,cursor:"pointer"}}
+                    placeholder="Search units..."
+                    value={unitSearch}
+                    onChange={e=>{setUnitSearch(e.target.value);setUnitDropdownOpen(true);}}
+                    onFocus={()=>setUnitDropdownOpen(true)}
+                    onBlur={()=>setTimeout(()=>setUnitDropdownOpen(false),150)}
+                  />
+                  <span style={{position:"absolute",right:10,top:"50%",transform:"translateY(-50%)",color:"var(--text-muted)",pointerEvents:"none",fontSize:11}}>▾</span>
+                </div>
+                {selectedUnit && !unitDropdownOpen && (
+                  <div style={{fontSize:12,marginTop:4,color:"var(--accent-blue)",fontWeight:500}}>
+                    ✓ {linkedUnits.find(u=>u.id===selectedUnit)?.name} (Moodle ID: {linkedUnits.find(u=>u.id===selectedUnit)?.moodleCourseId})
+                    <button onClick={()=>{setSelectedUnit("");setUnitSearch("");setPullResults(null);setConfirmed(false);}} style={{marginLeft:6,fontSize:11,color:"var(--text-muted)",background:"none",border:"none",cursor:"pointer"}}>✕ clear</button>
+                  </div>
+                )}
+                {unitDropdownOpen && (
+                  <div style={{position:"absolute",top:"100%",left:0,right:0,background:"var(--bg-surface)",border:"1px solid var(--border)",borderRadius:8,boxShadow:"0 4px 16px rgba(0,0,0,0.12)",zIndex:200,maxHeight:240,overflowY:"auto",marginTop:2}}>
+                    {linkedUnits.filter(u=>!unitSearch||u.name.toLowerCase().includes(unitSearch.toLowerCase())||String(u.moodleCourseId).includes(unitSearch)).length === 0 ? (
+                      <div style={{padding:"10px 14px",fontSize:13,color:"var(--text-muted)"}}>No units match "{unitSearch}"</div>
+                    ) : (
+                      linkedUnits.filter(u=>!unitSearch||u.name.toLowerCase().includes(unitSearch.toLowerCase())||String(u.moodleCourseId).includes(unitSearch)).map(u=>(
+                        <div key={u.id}
+                          onMouseDown={()=>{setSelectedUnit(u.id);setUnitSearch(u.name);setUnitDropdownOpen(false);setPullResults(null);setConfirmed(false);setEditedScores({});}}
+                          style={{padding:"9px 14px",cursor:"pointer",fontSize:13,borderBottom:"1px solid var(--border)",background:selectedUnit===u.id?"rgba(59,130,246,0.08)":"transparent",display:"flex",justifyContent:"space-between",alignItems:"center"}}
+                          onMouseEnter={e=>e.currentTarget.style.background="var(--bg-hover,rgba(59,130,246,0.06))"}
+                          onMouseLeave={e=>e.currentTarget.style.background=selectedUnit===u.id?"rgba(59,130,246,0.08)":"transparent"}
+                        >
+                          <span style={{fontWeight:500,color:"var(--text-primary)"}}>{u.name}</span>
+                          <span style={{fontSize:11,color:"var(--text-muted)",marginLeft:8,whiteSpace:"nowrap"}}>ID: {u.moodleCourseId}</span>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                )}
+              </div>
+              <button className="btn btn-primary" onClick={pullGrades} disabled={!selectedUnit||pulling||!configSaved} style={{whiteSpace:"nowrap",marginTop:1}}>
                 {pulling ? "Pulling…" : "Pull Grades"}
               </button>
             </div>
