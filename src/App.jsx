@@ -1691,6 +1691,7 @@ const MoodleSyncModule = ({ data, setData }) => {
   const [pullMode, setPullMode] = useState("search"); // "search" | "courseId"
   const [manualCourseId, setManualCourseId] = useState("");
   const [manualUnitIds, setManualUnitIds] = useState(new Set()); // multi-select
+  const [manualUnitSearch, setManualUnitSearch] = useState("");
   // --- Import Students from Moodle ---
   const [importCourseId, setImportCourseId] = useState("");
   const [importLoading, setImportLoading] = useState(false);
@@ -1950,33 +1951,48 @@ const MoodleSyncModule = ({ data, setData }) => {
                   <button onClick={()=>setManualUnitIds(new Set())} style={{marginLeft:8,fontSize:11,color:"var(--text-muted)",background:"none",border:"none",cursor:"pointer"}}>clear all</button>
                 )}
               </div>
+              {/* Search box */}
+              <div style={{position:"relative",marginBottom:6}}>
+                <input
+                  style={{...inputStyle,paddingLeft:30,fontSize:12}}
+                  placeholder="Search units..."
+                  value={manualUnitSearch}
+                  onChange={e=>setManualUnitSearch(e.target.value)}
+                />
+                <span style={{position:"absolute",left:10,top:"50%",transform:"translateY(-50%)",fontSize:12,color:"var(--text-muted)",pointerEvents:"none"}}>🔍</span>
+                {manualUnitSearch && (
+                  <button onClick={()=>setManualUnitSearch("")} style={{position:"absolute",right:8,top:"50%",transform:"translateY(-50%)",background:"none",border:"none",cursor:"pointer",fontSize:12,color:"var(--text-muted)"}}>✕</button>
+                )}
+              </div>
               <div style={{border:"1px solid var(--border)",borderRadius:8,maxHeight:220,overflowY:"auto",background:"var(--bg-input)"}}>
-                {(data.units||[]).length === 0 ? (
-                  <div style={{padding:"12px 14px",fontSize:13,color:"var(--text-muted)"}}>No units in IMS yet.</div>
-                ) : (data.units||[]).map(u=>{
-                  const checked = manualUnitIds.has(u.id);
-                  return (
-                    <label key={u.id} style={{display:"flex",alignItems:"center",gap:10,padding:"9px 14px",cursor:"pointer",borderBottom:"1px solid var(--border)",background:checked?"rgba(59,130,246,0.07)":"transparent",transition:"background 0.1s"}}>
-                      <input type="checkbox" checked={checked}
-                        onChange={()=>{
-                          setManualUnitIds(prev=>{
-                            const next = new Set(prev);
-                            next.has(u.id) ? next.delete(u.id) : next.add(u.id);
-                            return next;
-                          });
-                          setPullResults(null); setConfirmed(false);
-                        }}
-                        style={{accentColor:"var(--accent-blue)",width:15,height:15,cursor:"pointer"}}
-                      />
-                      <span style={{flex:1,fontSize:13,fontWeight:checked?500:400,color:"var(--text-primary)"}}>{u.name}</span>
-                      {u.moodleCourseId && (
-                        <span style={{fontSize:11,color:u.moodleCourseId===manualCourseId?"var(--accent-green)":"var(--text-muted)",whiteSpace:"nowrap"}}>
-                          {u.moodleCourseId===manualCourseId?"✓ linked":"linked: "+u.moodleCourseId}
-                        </span>
-                      )}
-                    </label>
-                  );
-                })}
+                {(()=>{
+                  const filtered = (data.units||[]).filter(u=>!manualUnitSearch||u.name.toLowerCase().includes(manualUnitSearch.toLowerCase()));
+                  if (filtered.length===0) return <div style={{padding:"12px 14px",fontSize:13,color:"var(--text-muted)"}}>No units match "{manualUnitSearch}"</div>;
+                  return filtered.map(u=>{
+                    const checked = manualUnitIds.has(u.id);
+                    return (
+                      <label key={u.id} style={{display:"flex",alignItems:"center",gap:10,padding:"9px 14px",cursor:"pointer",borderBottom:"1px solid var(--border)",background:checked?"rgba(59,130,246,0.07)":"transparent",transition:"background 0.1s"}}>
+                        <input type="checkbox" checked={checked}
+                          onChange={()=>{
+                            setManualUnitIds(prev=>{
+                              const next = new Set(prev);
+                              next.has(u.id) ? next.delete(u.id) : next.add(u.id);
+                              return next;
+                            });
+                            setPullResults(null); setConfirmed(false);
+                          }}
+                          style={{accentColor:"var(--accent-blue)",width:15,height:15,cursor:"pointer"}}
+                        />
+                        <span style={{flex:1,fontSize:13,fontWeight:checked?500:400,color:"var(--text-primary)"}}>{u.name}</span>
+                        {u.moodleCourseId && (
+                          <span style={{fontSize:11,color:u.moodleCourseId===manualCourseId?"var(--accent-green)":"var(--text-muted)",whiteSpace:"nowrap"}}>
+                            {u.moodleCourseId===manualCourseId?"✓ linked":"linked: "+u.moodleCourseId}
+                          </span>
+                        )}
+                      </label>
+                    );
+                  });
+                })()}
               </div>
             </div>
 
