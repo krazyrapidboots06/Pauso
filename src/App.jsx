@@ -1515,26 +1515,33 @@ const ReportsHub = ({ onNavigate }) => {
   );
 };
 
-const ReportsPage = ({ data }) => {
-  const [subPage, setSubPage] = useState(null); // null = hub, "feeReport", "transcripts"
+const ReportsPage = ({ data, user = {} }) => {
+  const [subPage, setSubPage] = useState(null);
   const goBack = () => setSubPage(null);
-  if (subPage === "feeReport")   return <FeeReport data={data} onBack={goBack} />;
-  if (subPage === "transcripts") return <TranscriptModule data={data} onBack={goBack} />;
+  // Build allowed agency IDs for partnershipStaff
+  const isPS = user.role === "partnershipStaff";
+  const assignedIds = isPS && (user.assignedAgencyIds||[]).length > 0 ? new Set(user.assignedAgencyIds) : null;
+  // Scope data: filter students to assigned agencies only (+ their sub-partners)
+  const scopedAgencies = assignedIds ? data.agencies.filter(a => assignedIds.has(a.id) || (a.parentId && assignedIds.has(a.parentId))) : data.agencies;
+  const scopedAgencyIds = new Set(scopedAgencies.map(a=>a.id));
+  const scopedData = assignedIds ? { ...data, students: data.students.filter(s => scopedAgencyIds.has(s.agencyId)), agencies: scopedAgencies } : data;
+  const goBackFn = goBack;
+  if (subPage === "feeReport")   return <FeeReport data={scopedData} onBack={goBackFn} />;
+  if (subPage === "transcripts") return <TranscriptModule data={scopedData} onBack={goBackFn} />;
   if (subPage === "partnerPayment") {
-    const agencies = data.agencies || [];
-    const rows = agencies.map(agency => {
-      const studs = data.students.filter(s => s.agencyId === agency.id);
-      const fees  = (data.fees||[]).filter(f => studs.some(s => s.id === f.studentId));
+    const rows = scopedAgencies.map(agency => {
+      const studs = scopedData.students.filter(s => s.agencyId === agency.id);
+      const fees  = (scopedData.fees||[]).filter(f => studs.some(s => s.id === f.studentId));
       const upcoming = fees.filter(f => f.status !== "Paid").sort((a,b)=>(a.dueDate||"").localeCompare(b.dueDate||""));
       const totalOwed = fees.reduce((s,f)=>s+f.amount,0);
       const totalPaid = fees.reduce((s,f)=>s+f.paid,0);
       return { agency, studs, fees, upcoming, totalOwed, totalPaid, balance: totalOwed - totalPaid };
     });
-    printPaymentSchedulePDF(rows, data);
+    printPaymentSchedulePDF(rows, scopedData);
     goBack();
     return null;
   }
-  if (subPage === "studentPayment") return <StudentPaymentReport data={data} onBack={goBack} />;
+  if (subPage === "studentPayment") return <StudentPaymentReport data={scopedData} onBack={goBackFn} />;
   return <ReportsHub onNavigate={setSubPage} />;
 };
 
@@ -1603,7 +1610,11 @@ const FeeReport = ({ data, onBack }) => {
 
   return (
     <div>
-      <div className="page-header"><h1>Fee Report by Student</h1><p>Outstanding balances, next due dates and payment status per student</p></div>
+      <div className="page-header">
+        <button className="btn btn-ghost btn-sm" onClick={onBack} style={{marginBottom:8,fontSize:12}}>← Back to Reports</button>
+        <h1>Fee Report by Student</h1>
+        <p>Outstanding balances, next due dates and payment status per student</p>
+      </div>
 
       <div className="stat-grid" style={{marginBottom:20}}>
         <div className="stat-card stat-emerald"><div className="label">Total Collected</div><div className="value">{fmtCur(totalCollected)}</div><div className="sub">{filtered.filter(r=>r.payStatus==="Paid").length} fully paid</div></div>
@@ -5222,7 +5233,7 @@ export default function App() {
       case "students": return <StudentsModule data={data} setData={updateData} />;
       case "applications": return <ApplicationsModule data={data} setData={updateData} />;
       case "fees": return <FeesModule data={data} setData={updateData} />;
-      case "reports": return <ReportsPage data={data} setPage={setPage} />;
+      case "reports": return <ReportsPage data={data} setPage={setPage} user={effectiveUser} />;
       case "finance": return <FinanceModule data={data} setData={updateData} />;
       case "agency": return <AgencyPortal data={data} setData={updateData} user={effectiveUser} />;
       case "agencyPortal": {
