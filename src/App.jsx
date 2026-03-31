@@ -74,8 +74,8 @@ const defaultData = () => ({
       ]},
   ],
   students: [
-    { id: "STU-001", firstName: "Somchai", lastName: "Kaewsai", email: "somchai@example.com", phone: "+66 81 234 5678", dob: "2005-03-15", gender: "Male", nationality: "Thai", address: "123 Sukhumvit Rd, Bangkok", programId: "PRG-001", intake: "2025-Jan", status: "Active", agencyId: "AGY-001", enrollDate: "2025-01-10", photo: null, documents: [] },
-    { id: "STU-002", firstName: "Aanya", lastName: "Patel", email: "aanya@example.com", phone: "+91 98765 43210", dob: "2004-07-22", gender: "Female", nationality: "Indian", address: "45 MG Road, Mumbai", programId: "PRG-002", intake: "2025-Jan", status: "Active", agencyId: "AGY-002", enrollDate: "2025-01-12", photo: null, documents: [] },
+    { id: "STU-001", firstName: "Somchai", lastName: "Kaewsai", email: "somchai@example.com", schoolEmail: "somchai@campus.advex.ac.th", phone: "+66 81 234 5678", dob: "2005-03-15", gender: "Male", nationality: "Thai", address: "123 Sukhumvit Rd, Bangkok", programId: "PRG-001", intake: "2025-Jan", status: "Active", agencyId: "AGY-001", enrollDate: "2025-01-10", photo: null, documents: [] },
+    { id: "STU-002", firstName: "Aanya", lastName: "Patel", email: "aanya@example.com", schoolEmail: "", phone: "+91 98765 43210", dob: "2004-07-22", gender: "Female", nationality: "Indian", address: "45 MG Road, Mumbai", programId: "PRG-002", intake: "2025-Jan", status: "Active", agencyId: "AGY-002", enrollDate: "2025-01-12", photo: null, documents: [] },
     { id: "STU-003", firstName: "Wei", lastName: "Chen", email: "wei.chen@example.com", phone: "+86 138 0013 8000", dob: "2003-11-08", gender: "Male", nationality: "Chinese", address: "88 Nanjing Rd, Shanghai", programId: "PRG-003", intake: "2024-Sep", status: "Active", agencyId: "AGY-001", enrollDate: "2024-09-05", photo: null, documents: [] },
     { id: "STU-004", firstName: "Yuki", lastName: "Tanaka", email: "yuki.t@example.com", phone: "+81 90 1234 5678", dob: "2005-01-30", gender: "Female", nationality: "Japanese", address: "7-1 Shibuya, Tokyo", programId: "PRG-001", intake: "2025-May", status: "Pending", agencyId: "AGY-003", enrollDate: "2025-05-01", photo: null, documents: [] },
     { id: "STU-005", firstName: "Nguyen", lastName: "Thi Mai", email: "mai.ng@example.com", phone: "+84 912 345 678", dob: "2004-09-12", gender: "Female", nationality: "Vietnamese", address: "10 Le Loi, HCMC", programId: "PRG-002", intake: "2024-Sep", status: "Graduated", agencyId: "AGY-002", enrollDate: "2024-09-03", photo: null, documents: [] },
@@ -1103,7 +1103,7 @@ const StudentsModule = ({ data, setData, onLog }) => {
     if (search) { const q = search.toLowerCase(); list = list.filter(s => { const allP = (s.enrollments||[{programId:s.programId}]).map(e=>data.programs?.find(p=>p.id===e.programId)?.name||"").join(" "); return `${s.firstName} ${s.lastName} ${s.id} ${s.email} ${allP}`.toLowerCase().includes(q); }); }
     return [...list].sort((a, b) => { let va = (a[sortKey]||"").toString().toLowerCase(), vb = (b[sortKey]||"").toString().toLowerCase(); return sortDir === "asc" ? va.localeCompare(vb) : vb.localeCompare(va); });
   }, [data.students, statusFilter, search, sortKey, sortDir]);
-  const openAdd = () => { setForm({ firstName:"",lastName:"",email:"",phone:"",dob:"",gender:"Male",nationality:"",passportNumber:"",address:"",enrollments:[{id:genId("ENR"),programId:(data.programs||[])[0]?.id||"",intake:"",status:"Active",enrollDate:new Date().toISOString().slice(0,10),applicationFee:"",installments:[{amount:"",dueDate:""}]}],status:"Active",agencyId:"",photo:null,documents:[] }); setModal("add"); };
+  const openAdd = () => { setForm({ firstName:"",lastName:"",email:"",schoolEmail:"",phone:"",dob:"",gender:"Male",nationality:"",passportNumber:"",address:"",enrollments:[{id:genId("ENR"),programId:(data.programs||[])[0]?.id||"",intake:"",status:"Active",enrollDate:new Date().toISOString().slice(0,10),applicationFee:"",installments:[{amount:"",dueDate:""}]}],status:"Active",agencyId:"",photo:null,documents:[] }); setModal("add"); };
   const openEdit = (s) => {
     const enrollments = (s.enrollments && s.enrollments.length > 0)
       ? s.enrollments.map(e => ({ ...e, applicationFee: e.applicationFee !== undefined ? e.applicationFee : "", installments: (e.installments && e.installments.length > 0) ? e.installments : [{amount:"",dueDate:""}] }))
@@ -1243,7 +1243,7 @@ const StudentsModule = ({ data, setData, onLog }) => {
             </div>
           </div>
           <div className="detail-grid">
-            {[["Email",selected.email],["Phone",selected.phone],["Date of Birth",selected.dob],["Gender",selected.gender],["Nationality",selected.nationality],["Passport No.",selected.passportNumber||"—"],["Enrolled",selected.enrollDate],["Partner",agency(selected.agencyId)?.name || "None"]].map(([dt,dd],i)=>(
+            {[["Personal Email",selected.email],["School Email",selected.schoolEmail||"—"],["Phone",selected.phone],["Date of Birth",selected.dob],["Gender",selected.gender],["Nationality",selected.nationality],["Passport No.",selected.passportNumber||"—"],["Enrolled",selected.enrollDate],["Partner",agency(selected.agencyId)?.name || "None"]].map(([dt,dd],i)=>(
               <div key={i} className="detail-item"><div className="dt">{dt}</div><div className="dd">{dd}</div></div>
             ))}
             <div className="detail-item" style={{gridColumn:"1/-1"}}><div className="dt">Address</div><div className="dd">{selected.address}</div></div>
@@ -1333,7 +1333,8 @@ const StudentsModule = ({ data, setData, onLog }) => {
           <div className="form-grid">
             <div className="form-group"><label>First Name</label><input value={form.firstName||""} onChange={e=>setForm(f=>({...f,firstName:e.target.value}))} /></div>
             <div className="form-group"><label>Last Name</label><input value={form.lastName||""} onChange={e=>setForm(f=>({...f,lastName:e.target.value}))} /></div>
-            <div className="form-group"><label>Email</label><input value={form.email||""} onChange={e=>setForm(f=>({...f,email:e.target.value}))} /></div>
+            <div className="form-group"><label>Personal Email</label><input value={form.email||""} onChange={e=>setForm(f=>({...f,email:e.target.value}))} placeholder="e.g. student@gmail.com" /></div>
+            <div className="form-group"><label>School Email <span style={{fontSize:11,color:"var(--text-muted)",fontWeight:400}}>(for Moodle)</span></label><input value={form.schoolEmail||""} onChange={e=>setForm(f=>({...f,schoolEmail:e.target.value}))} placeholder="e.g. name@campus.advex.ac.th" /></div>
             <div className="form-group"><label>Phone</label><input value={form.phone||""} onChange={e=>setForm(f=>({...f,phone:e.target.value}))} /></div>
             <div className="form-group"><label>Date of Birth</label><input type="date" value={form.dob||""} onChange={e=>setForm(f=>({...f,dob:e.target.value}))} /></div>
             <div className="form-group"><label>Gender</label><select value={form.gender||"Male"} onChange={e=>setForm(f=>({...f,gender:e.target.value}))}><option>Male</option><option>Female</option><option>Other</option></select></div>
@@ -1652,6 +1653,229 @@ const ReportsHub = ({ onNavigate }) => {
     </div>
   );
 };
+
+// ─── Moodle Sync Module ────────────────────────────────────────────────────
+const MoodleSyncModule = ({ data, setData }) => {
+  const [moodleUrl, setMoodleUrl] = useState(localStorage.getItem("moodleUrl")||"");
+  const [moodleToken, setMoodleToken] = useState(localStorage.getItem("moodleToken")||"");
+  const [configSaved, setConfigSaved] = useState(!!(localStorage.getItem("moodleUrl")&&localStorage.getItem("moodleToken")));
+  const [pulling, setPulling] = useState(false);
+  const [pullResults, setPullResults] = useState(null); // { unitId, unitName, rows:[{studentId,studentName,email,moodleScore,currentScore,match}] }
+  const [selectedUnit, setSelectedUnit] = useState("");
+  const [error, setError] = useState("");
+  const [confirmed, setConfirmed] = useState(false);
+
+  const linkedUnits = (data.units||[]).filter(u => u.moodleCourseId);
+
+  const saveConfig = () => {
+    if (!moodleUrl.trim()||!moodleToken.trim()) { setError("Please enter both Moodle URL and token."); return; }
+    localStorage.setItem("moodleUrl", moodleUrl.trim().replace(/\/+$/,""));
+    localStorage.setItem("moodleToken", moodleToken.trim());
+    setConfigSaved(true);
+    setError("");
+  };
+
+  const callMoodle = async (wsfunction, params={}) => {
+    const base = localStorage.getItem("moodleUrl");
+    const token = localStorage.getItem("moodleToken");
+    const url = `${base}/webservice/rest/server.php`;
+    const body = new URLSearchParams({ wstoken: token, moodlewsrestformat: "json", wsfunction, ...params });
+    const res = await fetch(url, { method:"POST", headers:{"Content-Type":"application/x-www-form-urlencoded"}, body });
+    const json = await res.json();
+    if (json.exception) throw new Error(json.message || json.exception);
+    return json;
+  };
+
+  const pullGrades = async () => {
+    if (!selectedUnit) { setError("Please select a unit first."); return; }
+    const unit = (data.units||[]).find(u=>u.id===selectedUnit);
+    if (!unit?.moodleCourseId) { setError("This unit has no Moodle Course ID set."); return; }
+    setPulling(true); setError(""); setPullResults(null); setConfirmed(false);
+    try {
+      // Fetch enrolled users + their grades
+      const grades = await callMoodle("gradereport_user_get_grade_items", {
+        courseid: unit.moodleCourseId,
+      });
+      // grades.usergrades = [{ userfullname, useridnumber, useremail, gradeitems:[{graderaw,...}] }]
+      const userGrades = grades.usergrades || [];
+      const rows = userGrades.map(ug => {
+        const email = (ug.useremail||"").toLowerCase();
+        // Match student by schoolEmail first, then personalEmail
+        const student = (data.students||[]).find(s =>
+          (s.schoolEmail||"").toLowerCase()===email ||
+          (s.email||"").toLowerCase()===email
+        );
+        // Course total grade is usually first gradeitem or item with itemtype=course
+        const courseGrade = (ug.gradeitems||[]).find(g=>g.itemtype==="course") || (ug.gradeitems||[])[0];
+        const moodleScore = courseGrade ? Math.round(Number(courseGrade.gradeformatted)||0) : null;
+        // Find existing IMS result for this student+unit
+        const existing = student ? (data.results||[]).find(r=>r.studentId===student.id&&r.unitId===unit.id) : null;
+        return {
+          moodleEmail: email,
+          moodleName: ug.userfullname||"",
+          studentId: student?.id||null,
+          studentName: student ? `${student.firstName} ${student.lastName}` : null,
+          matchedBy: student ? ((student.schoolEmail||"").toLowerCase()===email?"school email":"personal email") : null,
+          moodleScore,
+          currentScore: existing?.score||null,
+          resultId: existing?.id||null,
+        };
+      }).filter(r=>r.moodleScore!==null);
+      setPullResults({ unitId: unit.id, unitName: unit.name, moodleCourseId: unit.moodleCourseId, rows });
+    } catch(e) {
+      setError("Moodle API error: "+e.message);
+    }
+    setPulling(false);
+  };
+
+  const confirmImport = () => {
+    if (!pullResults) return;
+    const matched = pullResults.rows.filter(r=>r.studentId&&r.moodleScore!==null);
+    setData(d => {
+      let results = [...(d.results||[])];
+      matched.forEach(r => {
+        if (r.resultId) {
+          results = results.map(res => res.id===r.resultId ? {...res, score: r.moodleScore, moodleSynced: true, moodleSyncDate: new Date().toISOString().slice(0,10)} : res);
+        } else {
+          results.push({ id: genId("RES"), studentId: r.studentId, unitId: pullResults.unitId, programId: "", grade: r.moodleScore>=80?"Distinction":r.moodleScore>=60?"Merit":r.moodleScore>=50?"Pass":"Fail", score: r.moodleScore, moodleSynced: true, moodleSyncDate: new Date().toISOString().slice(0,10), date: new Date().toISOString().slice(0,10) });
+        }
+      });
+      return { ...d, results };
+    });
+    setConfirmed(true);
+  };
+
+  const cardStyle = { background:"var(--bg-surface)", border:"1px solid var(--border)", borderRadius:10, padding:"18px 20px", marginBottom:18 };
+  const inputStyle = { padding:"9px 12px", background:"var(--bg-input)", border:"1px solid var(--border)", borderRadius:6, color:"var(--text-primary)", fontSize:13, width:"100%", boxSizing:"border-box" };
+
+  return (
+    <div>
+      <div className="page-header">
+        <h1>Moodle Sync</h1>
+        <p>Pull exam results from Moodle into IMS — review before saving</p>
+      </div>
+
+      {/* Config card */}
+      <div style={cardStyle}>
+        <div style={{fontWeight:600,fontSize:14,marginBottom:12,display:"flex",alignItems:"center",gap:8}}>
+          <span>⚙️</span> Moodle Connection
+          {configSaved && <span style={{fontSize:11,background:"rgba(34,197,94,0.12)",color:"var(--accent-green,#22c55e)",borderRadius:4,padding:"2px 8px",fontWeight:600}}>✓ Configured</span>}
+        </div>
+        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr auto",gap:10,alignItems:"end"}}>
+          <div>
+            <div style={{fontSize:12,color:"var(--text-muted)",marginBottom:4}}>Moodle Site URL</div>
+            <input style={inputStyle} value={moodleUrl} onChange={e=>setMoodleUrl(e.target.value)} placeholder="https://moodle.advex.ac.th" />
+          </div>
+          <div>
+            <div style={{fontSize:12,color:"var(--text-muted)",marginBottom:4}}>API Token <span style={{fontSize:11}}>(from Moodle Admin)</span></div>
+            <input style={inputStyle} type="password" value={moodleToken} onChange={e=>setMoodleToken(e.target.value)} placeholder="Paste token here..." />
+          </div>
+          <button className="btn btn-primary" onClick={saveConfig} style={{whiteSpace:"nowrap",height:38}}>Save Config</button>
+        </div>
+        <div style={{fontSize:11,color:"var(--text-muted)",marginTop:8}}>Token is stored locally in your browser only — never sent to any server except your Moodle site.</div>
+      </div>
+
+      {/* Pull grades card */}
+      <div style={cardStyle}>
+        <div style={{fontWeight:600,fontSize:14,marginBottom:12}}>📥 Pull Grades from Moodle</div>
+        {linkedUnits.length === 0 ? (
+          <div style={{fontSize:13,color:"var(--text-muted)",padding:"12px 0"}}>
+            No units have a Moodle Course ID set yet. Go to <strong>Programs → Manage Units</strong> and enter the Moodle Course ID for each unit.
+          </div>
+        ) : (
+          <>
+            <div style={{display:"flex",gap:10,alignItems:"center",marginBottom:14}}>
+              <select style={{...inputStyle,flex:1,maxWidth:360}} value={selectedUnit} onChange={e=>{setSelectedUnit(e.target.value);setPullResults(null);setConfirmed(false);}}>
+                <option value="">— Select a unit to pull grades for —</option>
+                {linkedUnits.map(u=>(
+                  <option key={u.id} value={u.id}>{u.name} (Moodle ID: {u.moodleCourseId})</option>
+                ))}
+              </select>
+              <button className="btn btn-primary" onClick={pullGrades} disabled={!selectedUnit||pulling||!configSaved} style={{whiteSpace:"nowrap"}}>
+                {pulling ? "Pulling…" : "Pull Grades"}
+              </button>
+            </div>
+            {!configSaved && <div style={{fontSize:12,color:"var(--accent-amber)"}}>⚠ Please save Moodle connection config above first.</div>}
+          </>
+        )}
+        {error && <div style={{fontSize:13,color:"var(--accent-rose)",marginTop:8,padding:"8px 12px",background:"rgba(239,68,68,0.08)",borderRadius:6}}>{error}</div>}
+      </div>
+
+      {/* Results preview + confirm */}
+      {pullResults && !confirmed && (
+        <div style={cardStyle}>
+          <div style={{fontWeight:600,fontSize:14,marginBottom:4}}>
+            📋 Review Grades — {pullResults.unitName}
+            <span style={{fontSize:11,fontWeight:400,color:"var(--text-muted)",marginLeft:8}}>Moodle Course ID: {pullResults.moodleCourseId}</span>
+          </div>
+          <div style={{fontSize:12,color:"var(--text-muted)",marginBottom:12}}>
+            {pullResults.rows.filter(r=>r.studentId).length} of {pullResults.rows.length} Moodle students matched to IMS students.
+            Review below, then click <strong>Confirm &amp; Save to IMS</strong>.
+          </div>
+          <div style={{overflowX:"auto"}}>
+            <table style={{width:"100%",fontSize:13,borderCollapse:"collapse"}}>
+              <thead>
+                <tr style={{background:"var(--bg-surface)"}}>
+                  {["Moodle Email","IMS Student","Matched By","Moodle Score","Current IMS Score","Status"].map(h=>(
+                    <th key={h} style={{textAlign:"left",padding:"8px 10px",fontSize:11,color:"var(--text-muted)",fontWeight:600,borderBottom:"1px solid var(--border)",textTransform:"uppercase",letterSpacing:"0.04em"}}>{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {pullResults.rows.map((r,i)=>(
+                  <tr key={i} style={{borderBottom:"1px solid var(--border)",background:r.studentId?"":"rgba(239,68,68,0.04)"}}>
+                    <td style={{padding:"9px 10px",color:"var(--text-muted)",fontSize:12}}>{r.moodleEmail}</td>
+                    <td style={{padding:"9px 10px",fontWeight:r.studentId?500:400,color:r.studentId?"var(--text-primary)":"var(--accent-rose)"}}>
+                      {r.studentId ? r.studentName : <span>⚠ No match</span>}
+                    </td>
+                    <td style={{padding:"9px 10px",fontSize:11,color:"var(--text-muted)"}}>{r.matchedBy||"—"}</td>
+                    <td style={{padding:"9px 10px",fontWeight:600,color:"var(--accent-blue)"}}>{r.moodleScore !== null ? `${r.moodleScore}%` : "—"}</td>
+                    <td style={{padding:"9px 10px",color:"var(--text-muted)"}}>{r.currentScore !== null ? `${r.currentScore}%` : "—"}</td>
+                    <td style={{padding:"9px 10px"}}>
+                      {!r.studentId ? <Badge type="withdrawn">Unmatched</Badge>
+                        : r.currentScore !== null ? <Badge type="partial">Update</Badge>
+                        : <Badge type="active">New</Badge>}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div style={{marginTop:14,display:"flex",gap:10,alignItems:"center"}}>
+            <button className="btn btn-primary" onClick={confirmImport}
+              disabled={!pullResults.rows.some(r=>r.studentId&&r.moodleScore!==null)}>
+              ✓ Confirm &amp; Save to IMS ({pullResults.rows.filter(r=>r.studentId&&r.moodleScore!==null).length} records)
+            </button>
+            <button className="btn btn-ghost" onClick={()=>{setPullResults(null);setConfirmed(false);}}>Discard</button>
+            <span style={{fontSize:12,color:"var(--text-muted)"}}>Unmatched students will be skipped.</span>
+          </div>
+        </div>
+      )}
+
+      {confirmed && (
+        <div style={{...cardStyle, background:"rgba(34,197,94,0.06)", borderColor:"var(--accent-green,#22c55e)"}}>
+          <div style={{fontSize:14,fontWeight:600,color:"var(--accent-green,#22c55e)",marginBottom:4}}>✅ Scores saved to IMS successfully!</div>
+          <div style={{fontSize:13,color:"var(--text-muted)"}}>Results are now visible in each student's profile and in Reports.</div>
+          <button className="btn btn-ghost" style={{marginTop:10}} onClick={()=>{setPullResults(null);setConfirmed(false);setSelectedUnit("");}}>Pull Another Unit</button>
+        </div>
+      )}
+
+      {/* Help box */}
+      <div style={{...cardStyle, background:"rgba(59,130,246,0.04)", borderColor:"rgba(59,130,246,0.2)"}}>
+        <div style={{fontWeight:600,fontSize:13,marginBottom:8}}>ℹ️ How to set up Moodle for grade pulling</div>
+        <ol style={{fontSize:12,color:"var(--text-muted)",lineHeight:1.8,paddingLeft:18,margin:0}}>
+          <li>In Moodle Admin: <strong>Site Administration → Advanced Features</strong> → enable <em>Web Services</em></li>
+          <li>Go to <strong>Plugins → Web Services → Manage Protocols</strong> → enable <em>REST</em></li>
+          <li>Go to <strong>Web Services → External Services</strong> → Add service → enable it → add function <code>gradereport_user_get_grade_items</code></li>
+          <li>Go to <strong>Web Services → Manage Tokens</strong> → create a token for an admin user → paste it above</li>
+          <li>In <strong>Programs → Manage Units</strong>, enter the Moodle Course ID for each unit (find it in the course URL: <code>/course/view.php?id=<strong>42</strong></code>)</li>
+        </ol>
+      </div>
+    </div>
+  );
+};
+// ─── End Moodle Sync Module ────────────────────────────────────────────────
+
 
 const ReportsPage = ({ data, user = {} }) => {
   const [subPage, setSubPage] = useState(null);
@@ -3195,7 +3419,7 @@ const AgencyPortal = ({ data, setData, user }) => {
 /* ─────────────────────── PROGRAMS MODULE (merged Award Bodies + Programs) ─────────────────────── */
 const UNIT_TYPES = ["Core Unit", "Elective Unit", "Elective Unit 1", "Elective Unit 2"];
 
-const ManageUnitsModal = ({ selected, unitForm, setUnitForm, data, results, getProgramUnits, getAB, addNewUnit, linkUnit, removeUnit, editUnit, editAllUnits, UNIT_TYPES, onClose }) => {
+const ManageUnitsModal = ({ selected, unitForm, setUnitForm, data, results, getProgramUnits, getAB, addNewUnit, linkUnit, removeUnit, editUnit, editAllUnits, setUnitMoodleId, UNIT_TYPES, onClose }) => {
   const [editingUnitId, setEditingUnitId] = useState(null);
   const [editForm, setEditForm] = useState({});
   const [bulkLevel, setBulkLevel] = useState("");
@@ -3357,6 +3581,17 @@ const ManageUnitsModal = ({ selected, unitForm, setUnitForm, data, results, getP
                         &nbsp;· {results.filter(r=>r.unitId===u.id&&r.programId===selected.id).length} result(s)
                         {usedInOthers.length>0 && <span style={{marginLeft:6,color:"var(--accent-amber)"}}>shared with {usedInOthers.map(p=>p.name).join(", ")}</span>}
                       </div>
+                      <div style={{display:"flex",alignItems:"center",gap:6,marginTop:5}}>
+                        <span style={{fontSize:11,color:"var(--text-muted)",whiteSpace:"nowrap"}}>Moodle Course ID:</span>
+                        <input
+                          value={u.moodleCourseId||""}
+                          onChange={e=>setUnitMoodleId(u.id,e.target.value)}
+                          placeholder="e.g. 42"
+                          style={{fontSize:11,padding:"2px 7px",width:90,background:"var(--bg-input)",border:"1px solid var(--border)",borderRadius:4,color:u.moodleCourseId?"var(--accent-blue)":"var(--text-muted)",fontFamily:"var(--font-mono,monospace)"}}
+                          title="Moodle course ID — found in Moodle course URL: /course/view.php?id=42"
+                        />
+                        {u.moodleCourseId && <span title="Moodle linked" style={{fontSize:10,background:"rgba(59,130,246,0.12)",color:"var(--accent-blue)",borderRadius:4,padding:"1px 6px",fontWeight:600}}>🔗 Moodle</span>}
+                      </div>
                     </div>
                     <button className="btn btn-sm btn-ghost" style={{fontSize:11,padding:"3px 10px"}} onClick={()=>startEdit(u)} title="Edit unit">
                       <Icon name="edit" size={13}/> Edit
@@ -3504,6 +3739,13 @@ const ProgramsModule = ({ data, setData, user }) => {
       ),
     }));
     setSelected(prev => ({ ...prev, programUnits: [...(prev.programUnits || []), newLink] }));
+  };
+
+  const setUnitMoodleId = (unitId, moodleCourseId) => {
+    setData(d => ({
+      ...d,
+      units: (d.units || []).map(u => u.id === unitId ? { ...u, moodleCourseId: moodleCourseId.trim() } : u),
+    }));
   };
 
   const editUnit = (unitId, { name, level, credit, role }) => {
@@ -3802,6 +4044,7 @@ const ProgramsModule = ({ data, setData, user }) => {
           removeUnit={removeUnit}
           editUnit={editUnit}
           editAllUnits={editAllUnits}
+          setUnitMoodleId={setUnitMoodleId}
           UNIT_TYPES={UNIT_TYPES}
           onClose={() => setModal(null)}
         />
@@ -5499,6 +5742,7 @@ export default function App() {
       { key: "programs", label: "Programs", icon: "award" },
       { key: "users", label: "User Management", icon: "students" },
       { key: "activityLog", label: "Activity Log", icon: "check" },
+      { key: "moodleSync", label: "Moodle Sync", icon: "award" },
     ],
     adminStaff: [
       { key: "dashboard", label: "Dashboard", icon: "dashboard" },
@@ -5515,6 +5759,7 @@ export default function App() {
       { key: "students", label: "Students", icon: "students" },
       { key: "reports", label: "Reports", icon: "fees" },
       { key: "programs", label: "Programs", icon: "award" },
+      { key: "moodleSync", label: "Moodle Sync", icon: "award" },
     ],
     admissionStaff: [
       { key: "dashboard", label: "Dashboard", icon: "dashboard" },
@@ -5571,6 +5816,7 @@ export default function App() {
       case "applications": return <ApplicationsModule data={data} setData={updateData} onEmail={(type,app,extra)=>sendEmail(type,app,data,extra)} />;
       case "fees": return <FeesModule data={data} setData={updateData} onLog={(a,d)=>addLog(user?.email,user?.role,"data_change",a,d)} />;
       case "reports": return <ReportsPage data={data} setPage={setPage} user={effectiveUser} />;
+      case "moodleSync": return <MoodleSyncModule data={data} setData={updateData} />;
       case "finance": return <FinanceModule data={data} setData={updateData} />;
       case "agency": return <AgencyPortal data={data} setData={updateData} user={effectiveUser} />;
       case "agencyPortal": {
