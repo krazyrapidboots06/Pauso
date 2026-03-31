@@ -1690,7 +1690,7 @@ const MoodleSyncModule = ({ data, setData }) => {
   const [unitDropdownOpen, setUnitDropdownOpen] = useState(false);
   const [pullMode, setPullMode] = useState("search"); // "search" | "courseId"
   const [manualCourseId, setManualCourseId] = useState("");
-  const [manualUnitId, setManualUnitId] = useState("");
+  const [manualUnitIds, setManualUnitIds] = useState(new Set()); // multi-select
   // --- Import Students from Moodle ---
   const [importCourseId, setImportCourseId] = useState("");
   const [importLoading, setImportLoading] = useState(false);
@@ -1727,8 +1727,10 @@ const MoodleSyncModule = ({ data, setData }) => {
     let unit, moodleCourseIdToUse;
     if (pullMode === "courseId") {
       if (!manualCourseId.trim()) { setError("Please enter a Moodle Course ID."); return; }
-      if (!manualUnitId) { setError("Please select an IMS unit to save grades to."); return; }
-      unit = (data.units||[]).find(u=>u.id===manualUnitId);
+      if (manualUnitIds.size === 0) { setError("Please select at least one IMS unit to save grades to."); return; }
+      // Use first selected unit just for name/display; all unitIds saved in pullResults
+      const firstUnitId = [...manualUnitIds][0];
+      unit = (data.units||[]).find(u=>u.id===firstUnitId);
       if (!unit) { setError("Unit not found."); return; }
       moodleCourseIdToUse = manualCourseId.trim();
     } else {
@@ -1787,7 +1789,8 @@ const MoodleSyncModule = ({ data, setData }) => {
         };
       }).filter(r=>r.moodleScore!==null);
 
-      setPullResults({ unitId: unit.id, unitName: unit.name, moodleCourseId: moodleCourseIdToUse, rows });
+      const unitIds = pullMode === "courseId" ? [...manualUnitIds] : [unit.id];
+      setPullResults({ unitIds, unitId: unit.id, unitName: unit.name, moodleCourseId: moodleCourseIdToUse, rows });
       setEditedScores({});
     } catch(e) {
       setError("Moodle API error: "+e.message);
@@ -1798,17 +1801,20 @@ const MoodleSyncModule = ({ data, setData }) => {
   const confirmImport = () => {
     if (!pullResults) return;
     const matched = pullResults.rows.filter(r=>r.studentId&&r.moodleScore!==null);
+    const unitIds = pullResults.unitIds || [pullResults.unitId];
     setData(d => {
       let results = [...(d.results||[])];
-      matched.forEach((r, i) => {
-        // Use manually edited score if provided, otherwise use Moodle score
-        const finalScore = editedScores[i] !== undefined ? Number(editedScores[i]) : r.moodleScore;
-        const autoGrade = finalScore>=80?"Distinction":finalScore>=60?"Merit":finalScore>=50?"Pass":"Fail";
-        if (r.resultId) {
-          results = results.map(res => res.id===r.resultId ? {...res, score: finalScore, grade: autoGrade, moodleSynced: true, moodleSyncDate: new Date().toISOString().slice(0,10)} : res);
-        } else {
-          results.push({ id: genId("RES"), studentId: r.studentId, unitId: pullResults.unitId, programId: "", grade: autoGrade, score: finalScore, moodleSynced: true, moodleSyncDate: new Date().toISOString().slice(0,10), date: new Date().toISOString().slice(0,10) });
-        }
+      unitIds.forEach(uid => {
+        matched.forEach((r, i) => {
+          const finalScore = editedScores[i] !== undefined ? Number(editedScores[i]) : r.moodleScore;
+          const autoGrade = finalScore>=80?"Distinction":finalScore>=60?"Merit":finalScore>=50?"Pass":"Fail";
+          const existingIdx = results.findIndex(res=>res.studentId===r.studentId&&res.unitId===uid);
+          if (existingIdx>=0) {
+            results[existingIdx] = {...results[existingIdx], score: finalScore, grade: autoGrade, moodleSynced: true, moodleSyncDate: new Date().toISOString().slice(0,10)};
+          } else {
+            results.push({ id: genId("RES"), studentId: r.studentId, unitId: uid, programId: "", grade: autoGrade, score: finalScore, moodleSynced: true, moodleSyncDate: new Date().toISOString().slice(0,10), date: new Date().toISOString().slice(0,10) });
+          }
+        });
       });
       return { ...d, results };
     });
@@ -1917,38 +1923,65 @@ const MoodleSyncModule = ({ data, setData }) => {
         {/* Course ID mode */}
         {pullMode === "courseId" && (
           <div style={{display:"flex",flexDirection:"column",gap:12}}>
+            {/* Course ID input + Pull button */}
             <div style={{display:"flex",gap:10,alignItems:"flex-end",flexWrap:"wrap"}}>
-              <div style={{flex:"0 0 160px"}}>
+              <div style={{flex:"0 0 180px"}}>
                 <div style={{fontSize:12,color:"var(--text-muted)",marginBottom:4}}>Moodle Course ID</div>
                 <input
                   style={{...inputStyle}}
                   type="number"
                   placeholder="e.g. 139"
                   value={manualCourseId}
-                  onChange={e=>setManualCourseId(e.target.value)}
+                  onChange={e=>{setManualCourseId(e.target.value);setPullResults(null);setConfirmed(false);}}
                 />
               </div>
-              <div style={{flex:1,minWidth:200}}>
-                <div style={{fontSize:12,color:"var(--text-muted)",marginBottom:4}}>Save grades to IMS Unit</div>
-                <select
-                  style={{...inputStyle}}
-                  value={manualUnitId}
-                  onChange={e=>setManualUnitId(e.target.value)}
-                >
-                  <option value="">— Select unit —</option>
-                  {(data.units||[]).map(u=>(
-                    <option key={u.id} value={u.id}>{u.name}{u.moodleCourseId ? ` (linked: ${u.moodleCourseId})` : ""}</option>
-                  ))}
-                </select>
-              </div>
               <button className="btn btn-primary" onClick={pullGrades}
-                disabled={!manualCourseId.trim()||!manualUnitId||pulling||!configSaved}
+                disabled={!manualCourseId.trim()||manualUnitIds.size===0||pulling||!configSaved}
                 style={{whiteSpace:"nowrap",height:38,alignSelf:"flex-end"}}>
-                {pulling ? "Pulling…" : "Pull Grades"}
+                {pulling ? "Pulling…" : `Pull Grades → ${manualUnitIds.size} unit${manualUnitIds.size!==1?"s":""}`}
               </button>
             </div>
+
+            {/* Unit multi-select */}
+            <div>
+              <div style={{fontSize:12,color:"var(--text-muted)",marginBottom:6}}>
+                Save grades to IMS Units <span style={{color:"var(--accent-blue)",fontWeight:500}}>({manualUnitIds.size} selected)</span>
+                {manualUnitIds.size > 0 && (
+                  <button onClick={()=>setManualUnitIds(new Set())} style={{marginLeft:8,fontSize:11,color:"var(--text-muted)",background:"none",border:"none",cursor:"pointer"}}>clear all</button>
+                )}
+              </div>
+              <div style={{border:"1px solid var(--border)",borderRadius:8,maxHeight:220,overflowY:"auto",background:"var(--bg-input)"}}>
+                {(data.units||[]).length === 0 ? (
+                  <div style={{padding:"12px 14px",fontSize:13,color:"var(--text-muted)"}}>No units in IMS yet.</div>
+                ) : (data.units||[]).map(u=>{
+                  const checked = manualUnitIds.has(u.id);
+                  return (
+                    <label key={u.id} style={{display:"flex",alignItems:"center",gap:10,padding:"9px 14px",cursor:"pointer",borderBottom:"1px solid var(--border)",background:checked?"rgba(59,130,246,0.07)":"transparent",transition:"background 0.1s"}}>
+                      <input type="checkbox" checked={checked}
+                        onChange={()=>{
+                          setManualUnitIds(prev=>{
+                            const next = new Set(prev);
+                            next.has(u.id) ? next.delete(u.id) : next.add(u.id);
+                            return next;
+                          });
+                          setPullResults(null); setConfirmed(false);
+                        }}
+                        style={{accentColor:"var(--accent-blue)",width:15,height:15,cursor:"pointer"}}
+                      />
+                      <span style={{flex:1,fontSize:13,fontWeight:checked?500:400,color:"var(--text-primary)"}}>{u.name}</span>
+                      {u.moodleCourseId && (
+                        <span style={{fontSize:11,color:u.moodleCourseId===manualCourseId?"var(--accent-green)":"var(--text-muted)",whiteSpace:"nowrap"}}>
+                          {u.moodleCourseId===manualCourseId?"✓ linked":"linked: "+u.moodleCourseId}
+                        </span>
+                      )}
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+
             {!configSaved && <div style={{fontSize:12,color:"var(--accent-amber)"}}>⚠ Please save Moodle connection config above first.</div>}
-            <div style={{fontSize:12,color:"var(--text-muted)"}}>💡 Find the Course ID in the Moodle course URL: <code>/course/view.php?id=<strong>139</strong></code></div>
+            <div style={{fontSize:12,color:"var(--text-muted)"}}>💡 Find Course ID in Moodle URL: <code>/course/view.php?id=<strong>139</strong></code></div>
           </div>
         )}
 
@@ -2014,13 +2047,22 @@ const MoodleSyncModule = ({ data, setData }) => {
               </tbody>
             </table>
           </div>
-          <div style={{marginTop:14,display:"flex",gap:10,alignItems:"center"}}>
+          <div style={{marginTop:14,display:"flex",gap:10,alignItems:"center",flexWrap:"wrap"}}>
             <button className="btn btn-primary" onClick={confirmImport}
               disabled={!pullResults.rows.some(r=>r.studentId&&r.moodleScore!==null)}>
-              ✓ Confirm &amp; Save to IMS ({pullResults.rows.filter(r=>r.studentId&&r.moodleScore!==null).length} records)
+              ✓ Confirm &amp; Save to IMS
+              {" "}({pullResults.rows.filter(r=>r.studentId&&r.moodleScore!==null).length} students
+              {(pullResults.unitIds||[pullResults.unitId]).length > 1 ? ` × ${(pullResults.unitIds||[pullResults.unitId]).length} units` : ""})
             </button>
             <button className="btn btn-ghost" onClick={()=>{setPullResults(null);setConfirmed(false);setEditedScores({})}}>Discard</button>
-            <span style={{fontSize:12,color:"var(--text-muted)"}}>Unmatched students will be skipped.</span>
+            <span style={{fontSize:12,color:"var(--text-muted)"}}>
+              Unmatched students will be skipped.
+              {(pullResults.unitIds||[pullResults.unitId]).length > 1 && (
+                <span style={{marginLeft:6,color:"var(--accent-blue)"}}>
+                  Saving to: {(pullResults.unitIds||[pullResults.unitId]).map(uid=>(data.units||[]).find(u=>u.id===uid)?.name).filter(Boolean).join(", ")}
+                </span>
+              )}
+            </span>
           </div>
         </div>
       )}
