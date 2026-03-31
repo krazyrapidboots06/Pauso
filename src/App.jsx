@@ -1692,23 +1692,41 @@ const MoodleSyncModule = ({ data, setData }) => {
     if (!unit?.moodleCourseId) { setError("This unit has no Moodle Course ID set."); return; }
     setPulling(true); setError(""); setPullResults(null); setConfirmed(false);
     try {
-      // Fetch enrolled users + their grades
+      // Step 1: Get enrolled users to build userId → email map
+      const enrolled = await callMoodle("core_enrol_get_enrolled_users", {
+        courseid: unit.moodleCourseId,
+      });
+      // enrolled = [{ id, fullname, email, ... }]
+      const userEmailMap = {};
+      (enrolled||[]).forEach(u => {
+        if (u.id && u.email) userEmailMap[u.id] = u.email.toLowerCase();
+      });
+
+      // Step 2: Get grades for the course
       const grades = await callMoodle("gradereport_user_get_grade_items", {
         courseid: unit.moodleCourseId,
       });
-      // grades.usergrades = [{ userfullname, useridnumber, useremail, gradeitems:[{graderaw,...}] }]
       const userGrades = grades.usergrades || [];
+
       const rows = userGrades.map(ug => {
-        const email = (ug.useremail||"").toLowerCase();
-        // Match student by schoolEmail first, then personalEmail
-        const student = (data.students||[]).find(s =>
-          (s.schoolEmail||"").toLowerCase()===email ||
-          (s.email||"").toLowerCase()===email
-        );
-        // Course total grade is usually first gradeitem or item with itemtype=course
-        const courseGrade = (ug.gradeitems||[]).find(g=>g.itemtype==="course") || (ug.gradeitems||[])[0];
-        const moodleScore = courseGrade ? Math.round(Number(courseGrade.gradeformatted)||0) : null;
-        // Find existing IMS result for this student+unit
+        // Get email from our userId→email map (reliable source)
+        const email = userEmailMap[ug.userid] || (ug.useremail||"").toLowerCase();
+
+        // Guard: never match on empty email
+        const student = email ? (data.students||[]).find(s => {
+          const se = (s.schoolEmail||"").toLowerCase();
+          const pe = (s.email||"").toLowerCase();
+          // Only match if the IMS email field is non-empty
+          return (se && se===email) || (pe && pe===email);
+        }) : null;
+
+        // Course total: find itemtype=course, fallback to last item (usually course total)
+        const courseGrade = (ug.gradeitems||[]).find(g=>g.itemtype==="course")
+          || [...(ug.gradeitems||[])].reverse().find(g=>g.gradeformatted&&g.gradeformatted!=="-");
+        const raw = courseGrade?.gradeformatted;
+        // gradeformatted can be "81.25", "-", or empty — parse safely
+        const moodleScore = raw && raw!=="-" ? Math.round(parseFloat(raw)) : null;
+
         const existing = student ? (data.results||[]).find(r=>r.studentId===student.id&&r.unitId===unit.id) : null;
         return {
           moodleEmail: email,
@@ -1721,6 +1739,7 @@ const MoodleSyncModule = ({ data, setData }) => {
           resultId: existing?.id||null,
         };
       }).filter(r=>r.moodleScore!==null);
+
       setPullResults({ unitId: unit.id, unitName: unit.name, moodleCourseId: unit.moodleCourseId, rows });
     } catch(e) {
       setError("Moodle API error: "+e.message);
@@ -1866,7 +1885,7 @@ const MoodleSyncModule = ({ data, setData }) => {
         <ol style={{fontSize:12,color:"var(--text-muted)",lineHeight:1.8,paddingLeft:18,margin:0}}>
           <li>In Moodle Admin: <strong>Site Administration → Advanced Features</strong> → enable <em>Web Services</em></li>
           <li>Go to <strong>Plugins → Web Services → Manage Protocols</strong> → enable <em>REST</em></li>
-          <li>Go to <strong>Web Services → External Services</strong> → Add service → enable it → add function <code>gradereport_user_get_grade_items</code></li>
+          <li>Go to <strong>Web Services → External Services</strong> → Add service → enable it → add functions <code>gradereport_user_get_grade_items</code> and <code>core_enrol_get_enrolled_users</code></li>
           <li>Go to <strong>Web Services → Manage Tokens</strong> → create a token for an admin user → paste it above</li>
           <li>In <strong>Programs → Manage Units</strong>, enter the Moodle Course ID for each unit (find it in the course URL: <code>/course/view.php?id=<strong>42</strong></code>)</li>
         </ol>
