@@ -1664,6 +1664,7 @@ const MoodleSyncModule = ({ data, setData }) => {
   const [selectedUnit, setSelectedUnit] = useState("");
   const [error, setError] = useState("");
   const [confirmed, setConfirmed] = useState(false);
+  const [editedScores, setEditedScores] = useState({}); // index → overridden score
 
   const linkedUnits = (data.units||[]).filter(u => u.moodleCourseId);
 
@@ -1741,6 +1742,7 @@ const MoodleSyncModule = ({ data, setData }) => {
       }).filter(r=>r.moodleScore!==null);
 
       setPullResults({ unitId: unit.id, unitName: unit.name, moodleCourseId: unit.moodleCourseId, rows });
+      setEditedScores({});
     } catch(e) {
       setError("Moodle API error: "+e.message);
     }
@@ -1752,11 +1754,14 @@ const MoodleSyncModule = ({ data, setData }) => {
     const matched = pullResults.rows.filter(r=>r.studentId&&r.moodleScore!==null);
     setData(d => {
       let results = [...(d.results||[])];
-      matched.forEach(r => {
+      matched.forEach((r, i) => {
+        // Use manually edited score if provided, otherwise use Moodle score
+        const finalScore = editedScores[i] !== undefined ? Number(editedScores[i]) : r.moodleScore;
+        const autoGrade = finalScore>=80?"Distinction":finalScore>=60?"Merit":finalScore>=50?"Pass":"Fail";
         if (r.resultId) {
-          results = results.map(res => res.id===r.resultId ? {...res, score: r.moodleScore, moodleSynced: true, moodleSyncDate: new Date().toISOString().slice(0,10)} : res);
+          results = results.map(res => res.id===r.resultId ? {...res, score: finalScore, grade: autoGrade, moodleSynced: true, moodleSyncDate: new Date().toISOString().slice(0,10)} : res);
         } else {
-          results.push({ id: genId("RES"), studentId: r.studentId, unitId: pullResults.unitId, programId: "", grade: r.moodleScore>=80?"Distinction":r.moodleScore>=60?"Merit":r.moodleScore>=50?"Pass":"Fail", score: r.moodleScore, moodleSynced: true, moodleSyncDate: new Date().toISOString().slice(0,10), date: new Date().toISOString().slice(0,10) });
+          results.push({ id: genId("RES"), studentId: r.studentId, unitId: pullResults.unitId, programId: "", grade: autoGrade, score: finalScore, moodleSynced: true, moodleSyncDate: new Date().toISOString().slice(0,10), date: new Date().toISOString().slice(0,10) });
         }
       });
       return { ...d, results };
@@ -1835,7 +1840,7 @@ const MoodleSyncModule = ({ data, setData }) => {
             <table style={{width:"100%",fontSize:13,borderCollapse:"collapse"}}>
               <thead>
                 <tr style={{background:"var(--bg-surface)"}}>
-                  {["Moodle Email","IMS Student","Matched By","Moodle Score","Current IMS Score","Status"].map(h=>(
+                  {["Moodle Email","IMS Student","Matched By","Moodle Score","Final Score (editable)","Current IMS Score","Status"].map(h=>(
                     <th key={h} style={{textAlign:"left",padding:"8px 10px",fontSize:11,color:"var(--text-muted)",fontWeight:600,borderBottom:"1px solid var(--border)",textTransform:"uppercase",letterSpacing:"0.04em"}}>{h}</th>
                   ))}
                 </tr>
@@ -1849,9 +1854,28 @@ const MoodleSyncModule = ({ data, setData }) => {
                     </td>
                     <td style={{padding:"9px 10px",fontSize:11,color:"var(--text-muted)"}}>{r.matchedBy||"—"}</td>
                     <td style={{padding:"9px 10px",fontWeight:600,color:"var(--accent-blue)"}}>{r.moodleScore !== null ? `${r.moodleScore}%` : "—"}</td>
+                    <td style={{padding:"6px 10px"}}>
+                      {r.studentId ? (
+                        <div style={{display:"flex",alignItems:"center",gap:4}}>
+                          <input
+                            type="number" min="0" max="100"
+                            value={editedScores[i] !== undefined ? editedScores[i] : (r.moodleScore ?? "")}
+                            onChange={e=>setEditedScores(s=>({...s,[i]:e.target.value}))}
+                            style={{width:64,padding:"4px 7px",fontSize:13,fontWeight:600,background:"var(--bg-input)",border:"1px solid var(--border)",borderRadius:5,color:editedScores[i]!==undefined?"var(--accent-amber)":"var(--text-primary)",textAlign:"center"}}
+                            title="Edit score before saving"
+                          />
+                          <span style={{fontSize:12,color:"var(--text-muted)"}}>%</span>
+                          {editedScores[i]!==undefined && (
+                            <button onClick={()=>setEditedScores(s=>{const n={...s};delete n[i];return n;})}
+                              style={{fontSize:10,color:"var(--text-muted)",background:"none",border:"none",cursor:"pointer",padding:"0 2px"}} title="Reset to Moodle score">↺</button>
+                          )}
+                        </div>
+                      ) : <span style={{color:"var(--text-muted)"}}>—</span>}
+                    </td>
                     <td style={{padding:"9px 10px",color:"var(--text-muted)"}}>{r.currentScore !== null ? `${r.currentScore}%` : "—"}</td>
                     <td style={{padding:"9px 10px"}}>
                       {!r.studentId ? <Badge type="withdrawn">Unmatched</Badge>
+                        : editedScores[i]!==undefined ? <Badge type="partial">Edited ✏️</Badge>
                         : r.currentScore !== null ? <Badge type="partial">Update</Badge>
                         : <Badge type="active">New</Badge>}
                     </td>
@@ -1865,7 +1889,7 @@ const MoodleSyncModule = ({ data, setData }) => {
               disabled={!pullResults.rows.some(r=>r.studentId&&r.moodleScore!==null)}>
               ✓ Confirm &amp; Save to IMS ({pullResults.rows.filter(r=>r.studentId&&r.moodleScore!==null).length} records)
             </button>
-            <button className="btn btn-ghost" onClick={()=>{setPullResults(null);setConfirmed(false);}}>Discard</button>
+            <button className="btn btn-ghost" onClick={()=>{setPullResults(null);setConfirmed(false);setEditedScores({})}}>Discard</button>
             <span style={{fontSize:12,color:"var(--text-muted)"}}>Unmatched students will be skipped.</span>
           </div>
         </div>
