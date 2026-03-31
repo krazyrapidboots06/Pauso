@@ -772,8 +772,10 @@ const LoginPage = ({ onLogin, onPasswordLogin, loading, programs, awardBodies })
 };
 
 /* ─────────────────────── DASHBOARD ─────────────────────── */
-const Dashboard = ({ data }) => {
+const Dashboard = ({ data, userRole = "admin", userRoles = [] }) => {
   const { students, fees, transactions } = data;
+  // Financial data visible to admin only (or users who have admin in their roles)
+  const canSeeFinance = userRole === "admin" || userRoles.includes("admin");
   const activeStudents = students.filter(s => s.status === "Active").length;
   const totalRevenue = transactions.filter(t => t.type === "Income").reduce((s, t) => s + t.amount, 0);
   const totalExpense = transactions.filter(t => t.type === "Expense").reduce((s, t) => s + t.amount, 0);
@@ -792,25 +794,27 @@ const Dashboard = ({ data }) => {
       <div className="page-header"><h1>Dashboard</h1><p>Overview of your school operations</p></div>
       <div className="stat-grid">
         <div className="stat-card stat-blue"><div className="label">Active Students</div><div className="value">{activeStudents}</div><div className="sub">of {students.length} total</div></div>
-        <div className="stat-card stat-emerald"><div className="label">Total Revenue</div><div className="value">{formatCurrency(totalRevenue)}</div><div className="sub">All time income</div></div>
-        <div className="stat-card stat-rose"><div className="label">Total Expenses</div><div className="value">{formatCurrency(totalExpense)}</div><div className="sub">All time spending</div></div>
+        {canSeeFinance && <div className="stat-card stat-emerald"><div className="label">Total Revenue</div><div className="value">{formatCurrency(totalRevenue)}</div><div className="sub">All time income</div></div>}
+        {canSeeFinance && <div className="stat-card stat-rose"><div className="label">Total Expenses</div><div className="value">{formatCurrency(totalExpense)}</div><div className="sub">All time spending</div></div>}
         <div className="stat-card stat-amber"><div className="label">Overdue Fees</div><div className="value">{overdueFees}</div><div className="sub">{pendingFees} pending</div></div>
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16, marginBottom: 24 }}>
-        <div className="card">
-          <div className="card-header"><h3>Revenue Trend</h3></div>
-          <div className="card-body">
-            <div className="chart-bar-group" style={{ paddingBottom: 28 }}>
-              {months.map((m, i) => (
-                <div key={m} className="chart-bar" style={{ height: `${Math.max((incomeByMonth[i] / maxIncome) * 100, 4)}%`, background: "linear-gradient(180deg, var(--accent-blue), rgba(59,130,246,0.4))" }}>
-                  <span className="chart-value">{incomeByMonth[i] > 0 ? `${(incomeByMonth[i]/1000).toFixed(0)}k` : ""}</span>
-                  <span className="chart-label">{m}</span>
-                </div>
-              ))}
+        {canSeeFinance && (
+          <div className="card">
+            <div className="card-header"><h3>Revenue Trend</h3></div>
+            <div className="card-body">
+              <div className="chart-bar-group" style={{ paddingBottom: 28 }}>
+                {months.map((m, i) => (
+                  <div key={m} className="chart-bar" style={{ height: `${Math.max((incomeByMonth[i] / maxIncome) * 100, 4)}%`, background: "linear-gradient(180deg, var(--accent-blue), rgba(59,130,246,0.4))" }}>
+                    <span className="chart-value">{incomeByMonth[i] > 0 ? `${(incomeByMonth[i]/1000).toFixed(0)}k` : ""}</span>
+                    <span className="chart-label">{m}</span>
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
-        </div>
-        <div className="card">
+        )}
+        <div className="card" style={canSeeFinance ? {} : { gridColumn: "1 / -1" }}>
           <div className="card-header"><h3>Fee Collection</h3></div>
           <div className="card-body">
             <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
@@ -831,14 +835,16 @@ const Dashboard = ({ data }) => {
           </div>
         </div>
       </div>
-      <div className="card">
-        <div className="card-header"><h3>Recent Transactions</h3></div>
-        <div className="table-wrap"><table><thead><tr><th>Date</th><th>Description</th><th>Category</th><th>Type</th><th className="text-right">Amount</th></tr></thead><tbody>
-          {transactions.slice(0, 5).map(t => (
-            <tr key={t.id}><td>{t.date}</td><td style={{color:"var(--text-primary)"}}>{t.description}</td><td>{t.category}</td><td><Badge type={t.type.toLowerCase()}>{t.type}</Badge></td><td className="text-right" style={{fontWeight:600, color: t.type==="Income" ? "var(--accent-emerald)" : "var(--accent-rose)"}}>{t.type==="Income" ? "+" : "-"}{formatCurrency(t.amount)}</td></tr>
-          ))}
-        </tbody></table></div>
-      </div>
+      {canSeeFinance && (
+        <div className="card">
+          <div className="card-header"><h3>Recent Transactions</h3></div>
+          <div className="table-wrap"><table><thead><tr><th>Date</th><th>Description</th><th>Category</th><th>Type</th><th className="text-right">Amount</th></tr></thead><tbody>
+            {transactions.slice(0, 5).map(t => (
+              <tr key={t.id}><td>{t.date}</td><td style={{color:"var(--text-primary)"}}>{t.description}</td><td>{t.category}</td><td><Badge type={t.type.toLowerCase()}>{t.type}</Badge></td><td className="text-right" style={{fontWeight:600, color: t.type==="Income" ? "var(--accent-emerald)" : "var(--accent-rose)"}}>{t.type==="Income" ? "+" : "-"}{formatCurrency(t.amount)}</td></tr>
+            ))}
+          </tbody></table></div>
+        </div>
+      )}
     </div>
   );
 };
@@ -1677,13 +1683,31 @@ const FeeReport = ({ data, onBack }) => {
 const FeesModule = ({ data, setData }) => {
   const [search, setSearch] = useState(""); const [statusFilter, setStatusFilter] = useState("All");
   const [modal, setModal] = useState(null); const [form, setForm] = useState({});
+  const [studentSearch, setStudentSearch] = useState("");
+  const [editFee, setEditFee] = useState(null);
+
   const filtered = useMemo(() => {
     let list = data.fees.map(f => ({ ...f, student: data.students.find(s => s.id === f.studentId) }));
     if (statusFilter !== "All") list = list.filter(f => f.status === statusFilter);
     if (search) { const q = search.toLowerCase(); list = list.filter(f => `${f.student?.firstName||""} ${f.student?.lastName||""} ${f.studentId} ${f.description}`.toLowerCase().includes(q)); }
     return list;
   }, [data.fees, data.students, statusFilter, search]);
-  const openAdd = () => { setForm({ studentId:"",description:"",amount:"",paid:"0",dueDate:"",paidDate:"",status:"Pending",method:"",receipt:null }); setModal("add"); };
+
+  // Filtered student list for search-in-add
+  const filteredStudents = useMemo(() => {
+    if (!studentSearch) return data.students;
+    const q = studentSearch.toLowerCase();
+    return data.students.filter(s => `${s.id} ${s.firstName} ${s.lastName}`.toLowerCase().includes(q));
+  }, [data.students, studentSearch]);
+
+  const openAdd = () => { setForm({ studentId:"",description:"",amount:"",paid:"0",dueDate:"",paidDate:"",status:"Pending",method:"",receipt:null }); setStudentSearch(""); setModal("add"); };
+
+  const openEdit = (fee) => {
+    setEditFee(fee);
+    setForm({ studentId: fee.studentId, description: fee.description, amount: String(fee.amount), paid: String(fee.paid), dueDate: fee.dueDate||"", paidDate: fee.paidDate||"", status: fee.status, method: fee.method||"", receipt: fee.receipt||null });
+    setModal("edit");
+  };
+
   const save = () => {
     const fee = { ...form, id: genId("FEE"), amount: Number(form.amount), paid: Number(form.paid) };
     setData(d => ({ ...d, fees: [...d.fees, fee] }));
@@ -1693,6 +1717,24 @@ const FeesModule = ({ data, setData }) => {
     }
     setModal(null);
   };
+
+  const saveEdit = () => {
+    setData(d => ({
+      ...d,
+      fees: d.fees.map(f => f.id === editFee.id ? { ...f, description: form.description, amount: Number(form.amount), paid: Number(form.paid), dueDate: form.dueDate, paidDate: form.paidDate, status: form.status, method: form.method, receipt: form.receipt } : f),
+    }));
+    setModal(null); setEditFee(null);
+  };
+
+  const reverseFee = (fee) => {
+    if (!confirm(`Reverse payment for "${fee.description}"? This will reset the paid amount to 0 and status to Pending.`)) return;
+    setData(d => ({
+      ...d,
+      fees: d.fees.map(f => f.id === fee.id ? { ...f, paid: 0, status: "Pending", paidDate: null, method: null } : f),
+      transactions: [...d.transactions, { id: genId("TXN"), date: new Date().toISOString().slice(0,10), type: "Expense", category: "Reversal", description: `[REVERSED] ${fee.studentId} - ${fee.description}`, amount: fee.paid, account: "Main Account" }],
+    }));
+  };
+
   const markPaid = (fee) => {
     setData(d => ({
       ...d,
@@ -1700,8 +1742,36 @@ const FeesModule = ({ data, setData }) => {
       transactions: [...d.transactions, { id: genId("TXN"), date: new Date().toISOString().slice(0,10), type: "Income", category: "Tuition", description: `${fee.studentId} - ${fee.description}`, amount: fee.amount - fee.paid, account: "Main Account" }],
     }));
   };
+
   const totalDue = data.fees.reduce((s,f) => s + f.amount, 0);
   const totalPaid = data.fees.reduce((s,f) => s + f.paid, 0);
+
+  const FeeFormFields = () => (
+    <div className="form-grid">
+      <div className="form-group full">
+        <label>Student Search</label>
+        <input placeholder="Type name or ID to filter..." value={studentSearch} onChange={e=>setStudentSearch(e.target.value)} />
+      </div>
+      <div className="form-group">
+        <label>Student</label>
+        <select value={form.studentId} onChange={e=>setForm(f=>({...f,studentId:e.target.value}))}>
+          <option value="">Select student...</option>
+          {filteredStudents.map(s=><option key={s.id} value={s.id}>{s.id} — {s.firstName} {s.lastName}</option>)}
+        </select>
+      </div>
+      <div className="form-group"><label>Status</label><select value={form.status} onChange={e=>setForm(f=>({...f,status:e.target.value}))}><option>Pending</option><option>Paid</option><option>Partial</option><option>Overdue</option></select></div>
+      <div className="form-group full"><label>Description</label><input value={form.description} onChange={e=>setForm(f=>({...f,description:e.target.value}))} placeholder="e.g. Tuition Fee - Term 1" /></div>
+      <div className="form-group"><label>Amount</label><input type="number" value={form.amount} onChange={e=>setForm(f=>({...f,amount:e.target.value}))} /></div>
+      <div className="form-group"><label>Paid Amount</label><input type="number" value={form.paid} onChange={e=>setForm(f=>({...f,paid:e.target.value}))} /></div>
+      <div className="form-group"><label>Due Date</label><input type="date" value={form.dueDate} onChange={e=>setForm(f=>({...f,dueDate:e.target.value}))} /></div>
+      <div className="form-group"><label>Paid Date</label><input type="date" value={form.paidDate} onChange={e=>setForm(f=>({...f,paidDate:e.target.value}))} /></div>
+      <div className="form-group"><label>Payment Method</label><select value={form.method||""} onChange={e=>setForm(f=>({...f,method:e.target.value}))}><option value="">N/A</option><option>Bank Transfer</option><option>Credit Card</option><option>Cash</option><option>Wire Transfer</option></select></div>
+      <div className="form-group full">
+        <FileUpload files={form.receipt ? [form.receipt] : []} onChange={files=>setForm(f=>({...f,receipt:files[0]||null}))} accept=".pdf,.jpg,.jpeg,.png" multiple={false} label="Payment Receipt / Slip (optional)" hint="Upload receipt — PDF or Image, max 5MB" />
+      </div>
+    </div>
+  );
+
   return (
     <div>
       <div className="page-header"><h1>Fee Management</h1><p>Track student fees and payments</p></div>
@@ -1728,32 +1798,35 @@ const FeesModule = ({ data, setData }) => {
             <td className="text-right">{formatCurrency(f.paid)}</td>
             <td>{f.dueDate}</td>
             <td><Badge type={f.status.toLowerCase()}>{f.status}</Badge></td>
-            <td>{f.receipt ? <a href={f.receipt.url} target="_blank" rel="noopener noreferrer" className="btn-icon" title="View receipt in Drive" style={{color:"var(--accent-emerald)"}}><Icon name="file" size={14}/></a> : <span style={{color:"var(--text-muted)",fontSize:12}}>&mdash;</span>}</td>
-            <td>{f.status !== "Paid" && <button className="btn btn-sm btn-primary" onClick={()=>markPaid(f)}><Icon name="check" size={12}/>Pay</button>}</td>
+            <td>{f.receipt ? <a href={f.receipt.url} target="_blank" rel="noopener noreferrer" className="btn-icon" title="View receipt" style={{color:"var(--accent-emerald)"}}><Icon name="file" size={14}/></a> : <span style={{color:"var(--text-muted)",fontSize:12}}>&mdash;</span>}</td>
+            <td>
+              <div style={{display:"flex",gap:4,alignItems:"center"}}>
+                {f.status !== "Paid" && <button className="btn btn-sm btn-primary" onClick={()=>markPaid(f)} title="Mark as Paid"><Icon name="check" size={12}/>Pay</button>}
+                <button className="btn-icon" title="Edit" onClick={()=>openEdit(f)}><Icon name="edit" size={14}/></button>
+                {f.status === "Paid" && <button className="btn-icon" title="Reverse payment" onClick={()=>reverseFee(f)} style={{color:"var(--accent-rose)"}}><Icon name="sync" size={14}/></button>}
+              </div>
+            </td>
           </tr>
         ))}
       </tbody></table></div></div>
       {modal === "add" && (
         <Modal title="Add Fee Record" onClose={()=>setModal(null)} footer={<><button className="btn btn-ghost" onClick={()=>setModal(null)}>Cancel</button><button className="btn btn-primary" onClick={save}>Save</button></>}>
-          <div className="form-grid">
-            <div className="form-group"><label>Student</label><select value={form.studentId} onChange={e=>setForm(f=>({...f,studentId:e.target.value}))}><option value="">Select...</option>{data.students.map(s=><option key={s.id} value={s.id}>{s.id} - {s.firstName} {s.lastName}</option>)}</select></div>
-            <div className="form-group"><label>Status</label><select value={form.status} onChange={e=>setForm(f=>({...f,status:e.target.value}))}><option>Pending</option><option>Paid</option><option>Partial</option><option>Overdue</option></select></div>
-            <div className="form-group full"><label>Description</label><input value={form.description} onChange={e=>setForm(f=>({...f,description:e.target.value}))} placeholder="e.g. Tuition Fee - Term 1" /></div>
-            <div className="form-group"><label>Amount</label><input type="number" value={form.amount} onChange={e=>setForm(f=>({...f,amount:e.target.value}))} /></div>
-            <div className="form-group"><label>Paid Amount</label><input type="number" value={form.paid} onChange={e=>setForm(f=>({...f,paid:e.target.value}))} /></div>
-            <div className="form-group"><label>Due Date</label><input type="date" value={form.dueDate} onChange={e=>setForm(f=>({...f,dueDate:e.target.value}))} /></div>
-            <div className="form-group"><label>Payment Method</label><select value={form.method||""} onChange={e=>setForm(f=>({...f,method:e.target.value}))}><option value="">N/A</option><option>Bank Transfer</option><option>Credit Card</option><option>Cash</option><option>Wire Transfer</option></select></div>
-            <div className="form-group full">
-              <FileUpload
-                files={form.receipt ? [form.receipt] : []}
-                onChange={files=>setForm(f=>({...f,receipt:files[0]||null}))}
-                accept=".pdf,.jpg,.jpeg,.png"
-                multiple={false}
-                label="Payment Receipt / Slip (optional)"
-                hint="Upload receipt — PDF or Image, max 5MB"
-              />
-            </div>
+          <FeeFormFields />
+        </Modal>
+      )}
+      {modal === "edit" && editFee && (
+        <Modal title={`Edit Fee — ${editFee.description}`} onClose={()=>{setModal(null);setEditFee(null);}} footer={
+          <div style={{display:"flex",gap:8,width:"100%"}}>
+            <button className="btn" style={{background:"var(--accent-rose-soft)",color:"var(--accent-rose)",border:"1px solid rgba(244,63,94,0.3)"}} onClick={()=>reverseFee(editFee)}>↩ Reverse Payment</button>
+            <div style={{flex:1}}/>
+            <button className="btn btn-ghost" onClick={()=>{setModal(null);setEditFee(null);}}>Cancel</button>
+            <button className="btn btn-primary" onClick={saveEdit}>Save Changes</button>
           </div>
+        }>
+          <div style={{padding:"8px 12px",background:"rgba(59,130,246,0.07)",border:"1px solid rgba(59,130,246,0.2)",borderRadius:7,marginBottom:14,fontSize:13,color:"var(--accent-blue)"}}>
+            <strong>Editing:</strong> {editFee.id} · Use "Reverse Payment" to reset a mistaken payment to Pending.
+          </div>
+          <FeeFormFields />
         </Modal>
       )}
     </div>
@@ -3327,14 +3400,14 @@ const UsersModule = ({ data, setData }) => {
 
   const openEdit = (u) => {
     setSelected(u);
-    setForm({ role: u.role, agencyId: u.agencyId || "", awardBodyId: u.awardBodyId || "", name: u.name || "", email: u.email || "" });
+    setForm({ role: u.role, roles: u.roles || [u.role], agencyId: u.agencyId || "", awardBodyId: u.awardBodyId || "", name: u.name || "", email: u.email || "" });
     setNewPw(""); setPwMsg("");
     setModal("edit");
   };
 
   const openAdd = () => {
     setSelected(null);
-    setForm({ role: "academicStaff", name: "", email: "", agencyId: "", awardBodyId: "" });
+    setForm({ role: "academicStaff", roles: ["academicStaff"], name: "", email: "", agencyId: "", awardBodyId: "" });
     setNewPw(""); setPwMsg("");
     setModal("add");
   };
@@ -3353,6 +3426,9 @@ const UsersModule = ({ data, setData }) => {
       passwordIsDefault = true;
     }
 
+    // roles array: always include primary role; deduplicate
+    const rolesArr = Array.from(new Set([form.role, ...(form.roles || [])])).filter(Boolean);
+
     if (modal === "add") {
       const exists = users.find(u => u.email?.toLowerCase() === form.email.toLowerCase());
       if (exists) { alert("A user with this email already exists"); return; }
@@ -3361,6 +3437,7 @@ const UsersModule = ({ data, setData }) => {
         email: form.email.trim().toLowerCase(),
         name: form.name.trim() || form.email.split("@")[0],
         role: form.role,
+        roles: rolesArr,
         domain: form.email.split("@")[1],
         agencyId: form.role === "agency" ? form.agencyId : undefined,
         awardBodyId: form.role === "awardBody" ? form.awardBodyId : undefined,
@@ -3376,6 +3453,7 @@ const UsersModule = ({ data, setData }) => {
           ...u,
           name: form.name || u.name,
           role: form.role,
+          roles: rolesArr,
           agencyId: form.role === "agency" ? form.agencyId : undefined,
           awardBodyId: form.role === "awardBody" ? form.awardBodyId : undefined,
           passwordHash,
@@ -3411,7 +3489,8 @@ const UsersModule = ({ data, setData }) => {
   const RoleSelect = ({ value, onChange }) => (
     <select value={value} onChange={onChange}>
       <option value="pending">Pending (no access)</option>
-      <option value="admin">Admin (full access)</option>
+      <option value="admin">Admin — Super (full access)</option>
+      <option value="adminStaff">Admin Staff (operations, no finance/users)</option>
       <option value="academicStaff">Academic Staff</option>
       <option value="admissionStaff">Admission Staff</option>
       <option value="partnershipStaff">Partnership Staff</option>
@@ -3516,9 +3595,32 @@ const UsersModule = ({ data, setData }) => {
               <input value={form.email} onChange={e => setForm(f => ({ ...f, email: e.target.value }))} placeholder="user@advex.ac.th" disabled={modal === "edit"} />
             </div>
             <div className="form-group full">
-              <label>Role</label>
-              <RoleSelect value={form.role} onChange={e => setForm(f => ({ ...f, role: e.target.value }))} />
+              <label>Primary Role</label>
+              <RoleSelect value={form.role} onChange={e => {
+                const r = e.target.value;
+                setForm(f => ({ ...f, role: r, roles: Array.from(new Set([r, ...(f.roles||[])]).values()) }));
+              }} />
             </div>
+            {!(["agency","awardBody","pending","admin"].includes(form.role)) && (
+              <div className="form-group full">
+                <label style={{display:"block",marginBottom:6}}>Additional Roles <span style={{fontSize:11,color:"var(--text-muted)",fontWeight:400}}>(1 user can hold multiple roles)</span></label>
+                <div style={{display:"flex",flexWrap:"wrap",gap:8}}>
+                  {["academicStaff","admissionStaff","partnershipStaff","accountantStaff","adminStaff"].filter(r=>r!==form.role).map(r=>{
+                    const labels = {academicStaff:"Academic Staff",admissionStaff:"Admission Staff",partnershipStaff:"Partnership Staff",accountantStaff:"Accountant Staff",adminStaff:"Admin Staff"};
+                    const checked = (form.roles||[]).includes(r);
+                    return (
+                      <label key={r} style={{display:"flex",alignItems:"center",gap:6,fontSize:13,padding:"5px 10px",border:,borderRadius:6,cursor:"pointer",background:checked?"rgba(59,130,246,0.08)":"transparent",color:checked?"#1E40AF":"var(--text-secondary)",userSelect:"none"}}>
+                        <input type="checkbox" checked={checked} style={{accentColor:"#3B82F6"}} onChange={e=>{
+                          const cur = form.roles||[];
+                          setForm(f=>({...f, roles: e.target.checked ? Array.from(new Set([...cur,r])) : cur.filter(x=>x!==r)}));
+                        }} />
+                        {labels[r]}
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
             {form.role === "agency" && (
               <div className="form-group full">
                 <label>Link to Agency</label>
@@ -3586,7 +3688,7 @@ function StudentApplicationForm({ programs, awardBodies, onClose }) {
   const [form, setForm] = useState({
     firstName: "", lastName: "", email: "", phone: "",
     dob: "", gender: "", nationality: "", passport: "", address: "",
-    programId: "", agencyName: "", howHeard: "",
+    awardBodyId: "", programId: "", agencyName: "", howHeard: "",
     docs: {}, photo: null,
   });
 
@@ -3796,42 +3898,112 @@ function StudentApplicationForm({ programs, awardBodies, onClose }) {
           </div>
         )}
 
-        {/* ── STEP 2 — Program ── */}
-        {step === 2 && (
-          <div>
-            <div style={{ marginBottom: 24 }}>
-              <h2 style={{ fontSize: 22, fontWeight: 700, color: "#1E293B", marginBottom: 4 }}>Choose Your Program</h2>
-              <p style={{ fontSize: 14, color: "#64748B" }}>Select the program and intake you wish to apply for.</p>
-            </div>
-            <div style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 24 }}>
-              {programs.map(p => {
-                const ab = awardBodies.find(a => a.id === p.awardBodyId);
-                const sel = form.programId === p.id;
-                return (
-                  <div key={p.id} onClick={() => set("programId", p.id)} style={{ border: `2px solid ${sel?"#3B82F6":"#E2E8F0"}`, borderRadius: 10, padding: "14px 16px", cursor: "pointer", display: "flex", alignItems: "center", gap: 12, background: sel?"#EFF6FF":"#fff", transition: "all 0.15s" }}>
-                    <div style={{ width: 18, height: 18, borderRadius: "50%", border: `2px solid ${sel?"#3B82F6":"#CBD5E1"}`, background: sel?"#3B82F6":"transparent", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-                      {sel && <div style={{ width: 6, height: 6, borderRadius: "50%", background: "#fff" }} />}
-                    </div>
-                    <div style={{ flex: 1 }}>
-                      <div style={{ fontSize: 14, fontWeight: 600, color: sel?"#1E3A8A":"#475569" }}>{p.name}</div>
-                      <div style={{ fontSize: 12, color: "#94A3B8", marginTop: 2 }}>{p.framework} · {ab?.name || "—"}</div>
-                    </div>
+        {/* ── STEP 2 — Award Body → Program ── */}
+        {step === 2 && (() => {
+          const selABId = form.awardBodyId || "";
+          const selAB = awardBodies.find(a => a.id === selABId);
+          const filteredProgs = selABId ? programs.filter(p => p.awardBodyId === selABId) : [];
+          const selProg = programs.find(p => p.id === form.programId);
+          const docListForAB = selAB?.requiredDocs || [];
+          return (
+            <div>
+              <div style={{ marginBottom: 24 }}>
+                <h2 style={{ fontSize: 22, fontWeight: 700, color: "#1E293B", marginBottom: 4 }}>Choose Your Program</h2>
+                <p style={{ fontSize: 14, color: "#64748B" }}>First select an Award Body, then choose your program.</p>
+              </div>
+
+              {/* 1. Award Body selection */}
+              <div style={{ marginBottom: 20 }}>
+                <div style={{ fontSize: 12, fontWeight: 700, color: "#64748B", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 10 }}>Step 1 — Select Award Body</div>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+                  {awardBodies.filter(ab => programs.some(p => p.awardBodyId === ab.id)).map(ab => {
+                    const sel = selABId === ab.id;
+                    return (
+                      <div key={ab.id} onClick={() => { set("awardBodyId", ab.id); set("programId", ""); }} style={{ border: `2px solid ${sel?"#3B82F6":"#E2E8F0"}`, borderRadius: 10, padding: "14px 16px", cursor: "pointer", background: sel?"#EFF6FF":"#fff", transition: "all 0.15s", display: "flex", alignItems: "center", gap: 10 }}>
+                        <div style={{ width: 32, height: 32, borderRadius: 8, background: sel?"#3B82F6":"#E2E8F0", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, transition: "all 0.15s" }}>
+                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={sel?"#fff":"#64748B"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="8" r="6"/><path d="M12 14v7"/><path d="M9 17h6"/></svg>
+                        </div>
+                        <div>
+                          <div style={{ fontSize: 13, fontWeight: 600, color: sel?"#1E40AF":"#1E293B" }}>{ab.name}</div>
+                          <div style={{ fontSize: 11, color: "#94A3B8", marginTop: 1 }}>{programs.filter(p=>p.awardBodyId===ab.id).length} program(s)</div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+                {awardBodies.filter(ab => programs.some(p => p.awardBodyId === ab.id)).length === 0 && (
+                  <div style={{ padding: "16px", background: "#F8FAFC", borderRadius: 8, color: "#94A3B8", fontSize: 13, textAlign: "center" }}>No programs configured yet.</div>
+                )}
+              </div>
+
+              {/* 2. Program selection (shown after AB selected) */}
+              {selABId && (
+                <div style={{ marginBottom: 20 }}>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: "#64748B", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 10 }}>Step 2 — Select Program ({selAB?.name})</div>
+                  <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                    {filteredProgs.length === 0 ? (
+                      <div style={{ padding: "16px", background: "#F8FAFC", borderRadius: 8, color: "#94A3B8", fontSize: 13, textAlign: "center" }}>No programs available for this award body.</div>
+                    ) : filteredProgs.map(p => {
+                      const sel = form.programId === p.id;
+                      return (
+                        <div key={p.id} onClick={() => set("programId", p.id)} style={{ border: `2px solid ${sel?"#3B82F6":"#E2E8F0"}`, borderRadius: 10, padding: "14px 16px", cursor: "pointer", display: "flex", alignItems: "center", gap: 12, background: sel?"#EFF6FF":"#fff", transition: "all 0.15s" }}>
+                          <div style={{ width: 18, height: 18, borderRadius: "50%", border: `2px solid ${sel?"#3B82F6":"#CBD5E1"}`, background: sel?"#3B82F6":"transparent", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                            {sel && <div style={{ width: 6, height: 6, borderRadius: "50%", background: "#fff" }} />}
+                          </div>
+                          <div style={{ flex: 1 }}>
+                            <div style={{ fontSize: 14, fontWeight: 600, color: sel?"#1E3A8A":"#475569" }}>{p.name}</div>
+                            <div style={{ fontSize: 12, color: "#94A3B8", marginTop: 2 }}>{p.framework}{p.level ? ` · Level ${p.level}` : ""}</div>
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
-                );
-              })}
-              {errors.programId && <span style={{ fontSize: 12, color: "#F43F5E" }}>{errors.programId}</span>}
+                  {errors.programId && <span style={{ fontSize: 12, color: "#F43F5E", marginTop: 4, display: "block" }}>{errors.programId}</span>}
+                </div>
+              )}
+
+              {/* 3. Document info box (shown after program selected) */}
+              {selABId && form.programId && (
+                <div style={{ marginBottom: 20 }}>
+                  <div style={{ background: "#EFF6FF", border: "1.5px solid #BFDBFE", borderRadius: 10, padding: "16px 18px", marginBottom: 10 }}>
+                    <div style={{ fontWeight: 700, fontSize: 13, color: "#1E40AF", marginBottom: 8, display: "flex", alignItems: "center", gap: 6 }}>
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                      Documents to Prepare — {selAB?.name}
+                    </div>
+                    {docListForAB.length > 0 ? (
+                      <ul style={{ paddingLeft: 18, margin: 0, display: "flex", flexDirection: "column", gap: 4 }}>
+                        {docListForAB.map((doc, i) => (
+                          <li key={i} style={{ fontSize: 13, color: "#1E40AF" }}>
+                            <span style={{ fontWeight: 600 }}>{doc.label}</span>
+                            {doc.required ? <span style={{ marginLeft: 4, fontSize: 10, background: "rgba(244,63,94,0.12)", color: "#F43F5E", padding: "1px 6px", borderRadius: 4, fontWeight: 700 }}>Required</span> : <span style={{ marginLeft: 4, fontSize: 10, color: "#94A3B8" }}>(Optional)</span>}
+                            {doc.hint && <div style={{ fontSize: 11, color: "#64748B", marginTop: 1 }}>{doc.hint}</div>}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <div style={{ fontSize: 13, color: "#3B82F6" }}>Our admissions team will contact you with the full document checklist.</div>
+                    )}
+                  </div>
+                  <div style={{ background: "#FFFBEB", border: "1px solid #FDE68A", borderRadius: 8, padding: "10px 14px", fontSize: 12, color: "#92400E" }}>
+                    📧 If documents are not ready, you can email them later to <strong>admission@advex.ac.th</strong>. Just include your reference number.
+                  </div>
+                </div>
+              )}
+
+              {/* Agency referral */}
+              <div style={{ marginBottom: 24 }}>
+                <ApplyField label="Referred by Agency?">
+                  <input style={applyInputStyle} value={form.agencyName} onChange={e=>set("agencyName",e.target.value)} onFocus={applyOnFocus} onBlur={applyOnBlur} placeholder="Agency name (optional)" />
+                </ApplyField>
+              </div>
+
+              <div style={{ display: "flex", justifyContent: "space-between", marginTop: 8 }}>
+                <button onClick={back} style={{ padding: "12px 24px", background: "transparent", border: "1.5px solid #E2E8F0", borderRadius: 10, color: "#64748B", fontSize: 14, fontWeight: 600, cursor: "pointer", fontFamily: "var(--font-body)" }}>← Back</button>
+                <button onClick={next} disabled={!form.programId} style={{ padding: "12px 32px", background: form.programId?"#3B82F6":"#CBD5E1", border: "none", borderRadius: 10, color: "#fff", fontSize: 14, fontWeight: 700, cursor: form.programId?"pointer":"not-allowed", fontFamily: "var(--font-body)" }}>Continue — Documents →</button>
+              </div>
             </div>
-            <div style={{ marginBottom: 24 }}>
-              <ApplyField label="Referred by Agency?">
-                <input style={applyInputStyle} value={form.agencyName} onChange={e=>set("agencyName",e.target.value)} onFocus={applyOnFocus} onBlur={applyOnBlur} placeholder="Agency name (optional)" />
-              </ApplyField>
-            </div>
-            <div style={{ display: "flex", justifyContent: "space-between", marginTop: 8 }}>
-              <button onClick={back} style={{ padding: "12px 24px", background: "transparent", border: "1.5px solid #E2E8F0", borderRadius: 10, color: "#64748B", fontSize: 14, fontWeight: 600, cursor: "pointer", fontFamily: "var(--font-body)" }}>← Back</button>
-              <button onClick={next} style={{ padding: "12px 32px", background: "#3B82F6", border: "none", borderRadius: 10, color: "#fff", fontSize: 14, fontWeight: 700, cursor: "pointer", fontFamily: "var(--font-body)" }}>Continue — Documents →</button>
-            </div>
-          </div>
-        )}
+          );
+        })()}
 
         {/* ── STEP 3 — Documents ── */}
         {step === 3 && (
@@ -4389,7 +4561,7 @@ export default function App() {
     });
   }, [saveToDrive]);
 
-  const startPages = { admin:"dashboard", academicStaff:"students", admissionStaff:"students", accountantStaff:"fees", agency:"agencyPortal", partnershipStaff:"agency", awardBody:"programs" };
+  const startPages = { admin:"dashboard", adminStaff:"dashboard", academicStaff:"students", admissionStaff:"students", accountantStaff:"fees", agency:"agencyPortal", partnershipStaff:"agency", awardBody:"programs" };
 
   // Handle Google Sign-In
   const handleLogin = async (token, googleUser) => {
@@ -4435,6 +4607,7 @@ export default function App() {
         name: googleUser.name,
         picture: googleUser.picture,
         role: userRecord.role,
+        roles: userRecord.roles || [userRecord.role],
         agencyId: userRecord.agencyId,
         awardBodyId: userRecord.awardBodyId,
       });
@@ -4472,6 +4645,7 @@ export default function App() {
         name: userRecord.name || email.split("@")[0],
         picture: null,
         role: userRecord.role,
+        roles: userRecord.roles || [userRecord.role],
         passwordIsDefault: userRecord.passwordIsDefault || false,
       });
       setPage(startPages[userRecord.role] || "dashboard");
@@ -4537,7 +4711,7 @@ export default function App() {
     </>
   );
 
-  const effectiveUser = previewRole ? { ...user, role: previewRole, agencyId: previewRole === "agency" ? (data.agencies[0]?.id || "") : user.agencyId } : user;
+  const effectiveUser = previewRole ? { ...user, role: previewRole, roles: [previewRole], agencyId: previewRole === "agency" ? (data.agencies[0]?.id || "") : user.agencyId } : { ...user, roles: user.roles && user.roles.length > 0 ? user.roles : [user.role] };
 
   const switchPreviewRole = (role) => {
     setPreviewRole(role || null);
@@ -4545,7 +4719,8 @@ export default function App() {
   };
 
   const allRoles = [
-    { value: "admin", label: "Admin" },
+    { value: "admin", label: "Admin (Super)" },
+    { value: "adminStaff", label: "Admin Staff" },
     { value: "academicStaff", label: "Academic Staff" },
     { value: "admissionStaff", label: "Admission Staff" },
     { value: "accountantStaff", label: "Accountant Staff" },
@@ -4566,6 +4741,16 @@ export default function App() {
       { key: "approvalQueue", label: `Approval Queue${(data.approvalQueue||[]).filter(q=>q.status==="pending").length>0?" ●":""}`, icon: "check" },
       { key: "programs", label: "Programs", icon: "award" },
       { key: "users", label: "User Management", icon: "students" },
+    ],
+    adminStaff: [
+      { key: "dashboard", label: "Dashboard", icon: "dashboard" },
+      { key: "students", label: "Students", icon: "students" },
+      { key: "applications", label: `Applications${(data.applications||[]).filter(a=>a.status==="new").length>0?" ●":""}`, icon: "file" },
+      { key: "fees", label: "Fee Management", icon: "fees" },
+      { key: "reports", label: "Reports", icon: "fees" },
+      { key: "agency", label: "Partners", icon: "agency" },
+      { key: "approvalQueue", label: `Approval Queue${(data.approvalQueue||[]).filter(q=>q.status==="pending").length>0?" ●":""}`, icon: "check" },
+      { key: "programs", label: "Programs", icon: "award" },
     ],
     academicStaff: [
       { key: "dashboard", label: "Dashboard", icon: "dashboard" },
@@ -4596,11 +4781,32 @@ export default function App() {
       { key: "programs", label: "Programs", icon: "award" },
     ],
   };
-  const navItems = navItemsByRole[effectiveUser.role] || [];
+
+  // Multi-role: merge nav items from all roles the user has (deduplicated by key)
+  const effectiveRoles = effectiveUser.roles && effectiveUser.roles.length > 0
+    ? effectiveUser.roles
+    : [effectiveUser.role];
+  const mergedNavItems = (() => {
+    const seen = new Set();
+    const result = [];
+    // Use primary role's order as base, then append extras
+    const primaryItems = navItemsByRole[effectiveUser.role] || [];
+    for (const item of primaryItems) {
+      if (!seen.has(item.key)) { seen.add(item.key); result.push(item); }
+    }
+    for (const r of effectiveRoles) {
+      if (r === effectiveUser.role) continue;
+      for (const item of (navItemsByRole[r] || [])) {
+        if (!seen.has(item.key)) { seen.add(item.key); result.push(item); }
+      }
+    }
+    return result;
+  })();
+  const navItems = mergedNavItems;
 
   const renderPage = () => {
     switch (page) {
-      case "dashboard": return <Dashboard data={data} />;
+      case "dashboard": return <Dashboard data={data} userRole={effectiveUser.role} userRoles={effectiveUser.roles || [effectiveUser.role]} />;
       case "students": return <StudentsModule data={data} setData={updateData} />;
       case "applications": return <ApplicationsModule data={data} setData={updateData} />;
       case "fees": return <FeesModule data={data} setData={updateData} />;
@@ -4662,7 +4868,7 @@ export default function App() {
                   onChange={e => switchPreviewRole(e.target.value || null)}
                   style={{width:"100%",padding:"6px 8px",background:"#1E293B",border:"1px solid #334155",borderRadius:6,color:previewRole?"#F59E0B":"#94A3B8",fontSize:12,fontFamily:"var(--font-body)",cursor:"pointer"}}
                 >
-                  <option value="">— My role (Admin) —</option>
+                  <option value="">— My role ({user.role === "admin" ? "Admin (Super)" : user.role}) —</option>
                   {allRoles.filter(r=>r.value!=="admin").map(r=>(
                     <option key={r.value} value={r.value}>{r.label}</option>
                   ))}
