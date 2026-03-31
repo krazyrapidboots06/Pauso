@@ -4205,15 +4205,15 @@ function StudentApplicationForm({ programs, awardBodies, onClose }) {
   const validate = (s) => {
     const e = {};
     if (s === 1) {
+      if (!form.programId) e.programId = "Please select a program";
+    }
+    if (s === 2) {
       if (!form.firstName.trim()) e.firstName = "Required";
       if (!form.lastName.trim()) e.lastName = "Required";
       if (!form.email.trim() || !/\S+@\S+\.\S+/.test(form.email)) e.email = "Valid email required";
       if (!form.phone.trim()) e.phone = "Required";
       if (!form.dob.trim()) e.dob = "Required";
       if (!form.gender) e.gender = "Required";
-    }
-    if (s === 2) {
-      if (!form.programId) e.programId = "Please select a program";
     }
     setErrors(e);
     return Object.keys(e).length === 0;
@@ -4273,7 +4273,7 @@ function StudentApplicationForm({ programs, awardBodies, onClose }) {
 
 
 
-  const stepLabels = ["Personal Info", "Program", "Documents", "Review"];
+  const stepLabels = ["Program", "Personal Info", "Documents", "Review"];
 
   // ── SUCCESS ──
   if (submitted) return (
@@ -4325,86 +4325,8 @@ function StudentApplicationForm({ programs, awardBodies, onClose }) {
       {/* Form content */}
       <div style={{ maxWidth: 680, margin: "0 auto", padding: "32px 24px 80px" }}>
 
-        {/* ── STEP 1 — Personal ── */}
-        {step === 1 && (
-          <div>
-            <div style={{ marginBottom: 24 }}>
-              <h2 style={{ fontSize: 22, fontWeight: 700, color: "#1E293B", marginBottom: 4 }}>Personal Information</h2>
-              <p style={{ fontSize: 14, color: "#64748B" }}>Please fill in your personal details as they appear on your passport or ID.</p>
-            </div>
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
-              <ApplyField label="First Name" req error={errors.firstName}>
-                <input style={applyInputStyle} value={form.firstName} onChange={e=>set("firstName",e.target.value)} onFocus={applyOnFocus} onBlur={applyOnBlur} placeholder="As on passport" />
-              </ApplyField>
-              <ApplyField label="Last Name" req error={errors.lastName}>
-                <input style={applyInputStyle} value={form.lastName} onChange={e=>set("lastName",e.target.value)} onFocus={applyOnFocus} onBlur={applyOnBlur} placeholder="As on passport" />
-              </ApplyField>
-              <ApplyField label="Email Address" req error={errors.email}>
-                <input style={applyInputStyle} type="email" value={form.email} onChange={e=>set("email",e.target.value)} onFocus={applyOnFocus} onBlur={applyOnBlur} placeholder="your@email.com" />
-              </ApplyField>
-              <ApplyField label="Phone / WhatsApp" req error={errors.phone}>
-                <input style={applyInputStyle} type="tel" value={form.phone} onChange={e=>set("phone",e.target.value)} onFocus={applyOnFocus} onBlur={applyOnBlur} placeholder="+66 81 234 5678" />
-              </ApplyField>
-              <ApplyField label="Date of Birth" req error={errors.dob}>
-                <input style={applyInputStyle} value={form.dob} onChange={e=>set("dob",e.target.value)} onFocus={applyOnFocus} onBlur={applyOnBlur} placeholder="mm/dd/yyyy" maxLength={10} />
-              </ApplyField>
-              <ApplyField label="Gender" req error={errors.gender}>
-                <select style={{...applyInputStyle, cursor:"pointer"}} value={form.gender} onChange={e=>set("gender",e.target.value)}>
-                  <option value="">Select...</option>
-                  <option>Male</option><option>Female</option><option>Other</option><option>Prefer not to say</option>
-                </select>
-              </ApplyField>
-              <ApplyField label="Nationality">
-                <input style={applyInputStyle} value={form.nationality} onChange={e=>set("nationality",e.target.value)} onFocus={applyOnFocus} onBlur={applyOnBlur} placeholder="e.g. Thai, Chinese, Indian" />
-              </ApplyField>
-              <ApplyField label="Passport / ID Number">
-                <input style={applyInputStyle} value={form.passport} onChange={e=>set("passport",e.target.value)} onFocus={applyOnFocus} onBlur={applyOnBlur} placeholder="Optional" />
-              </ApplyField>
-              <div style={{ gridColumn: "1 / -1" }}>
-                <ApplyField label="Current Address">
-                  <textarea style={{...applyInputStyle, minHeight:80, resize:"vertical"}} value={form.address} onChange={e=>set("address",e.target.value)} onFocus={applyOnFocus} onBlur={applyOnBlur} placeholder="Street, City, Country (optional)" />
-                </ApplyField>
-              </div>
-              <div style={{ gridColumn: "1 / -1" }}>
-                <ApplyField label="Photo (optional)">
-                  <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
-                    {form.photo ? (
-                      <div style={{ position: "relative" }}>
-                        <img src={form.photo} alt="Preview" style={{ width: 80, height: 80, borderRadius: 8, objectFit: "cover", border: "1.5px solid #E2E8F0", display: "block" }} />
-                        <button type="button" onClick={() => set("photo", null)} style={{ position: "absolute", top: -8, right: -8, width: 20, height: 20, borderRadius: "50%", background: "#F43F5E", border: "none", color: "#fff", fontSize: 10, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>✕</button>
-                      </div>
-                    ) : (
-                      <div style={{ width: 80, height: 80, borderRadius: 8, border: "2px dashed #E2E8F0", background: "#F8FAFC", display: "flex", alignItems: "center", justifyContent: "center", color: "#CBD5E1", fontSize: 32, flexShrink: 0 }}>👤</div>
-                    )}
-                    <div>
-                      <label style={{ display: "inline-block", padding: "9px 20px", background: "#EFF6FF", border: "1.5px solid #BFDBFE", borderRadius: 8, fontSize: 13, fontWeight: 600, color: "#3B82F6", cursor: "pointer" }}>
-                        {form.photo ? "Change Photo" : "Upload Photo"}
-                        <input type="file" accept="image/*" style={{ display: "none" }} onChange={e => {
-                          const file = e.target.files[0];
-                          if (!file) return;
-                          if (file.size > 3 * 1024 * 1024) { alert("Photo must be under 3MB"); return; }
-                          const reader = new FileReader();
-                          reader.onload = ev => set("photo", ev.target.result);
-                          reader.readAsDataURL(file);
-                          e.target.value = "";
-                        }} />
-                      </label>
-                      <div style={{ fontSize: 11, color: "#94A3B8", marginTop: 5 }}>JPG or PNG · Max 3MB</div>
-                    </div>
-                  </div>
-                </ApplyField>
-              </div>
-            </div>
-            <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 8 }}>
-              <button onClick={next} style={{ padding: "12px 32px", background: "#3B82F6", border: "none", borderRadius: 10, color: "#fff", fontSize: 14, fontWeight: 700, cursor: "pointer", fontFamily: "var(--font-body)" }}>
-                Continue — Choose Program →
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* ── STEP 2 — Award Body → Program ── */}
-        {step === 2 && (() => {
+        {/* ── STEP 1 — Award Body → Program ── */}
+        {step === 1 && (() => {
           const selABId = form.awardBodyId || "";
           const selAB = awardBodies.find(a => a.id === selABId);
           const filteredProgs = selABId ? programs.filter(p => p.awardBodyId === selABId) : [];
@@ -4509,6 +4431,84 @@ function StudentApplicationForm({ programs, awardBodies, onClose }) {
             </div>
           );
         })()}
+
+        {/* ── STEP 2 — Personal Info ── */}
+        {step === 2 && (
+          <div>
+            <div style={{ marginBottom: 24 }}>
+              <h2 style={{ fontSize: 22, fontWeight: 700, color: "#1E293B", marginBottom: 4 }}>Personal Information</h2>
+              <p style={{ fontSize: 14, color: "#64748B" }}>Please fill in your personal details as they appear on your passport or ID.</p>
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
+              <ApplyField label="First Name" req error={errors.firstName}>
+                <input style={applyInputStyle} value={form.firstName} onChange={e=>set("firstName",e.target.value)} onFocus={applyOnFocus} onBlur={applyOnBlur} placeholder="As on passport" />
+              </ApplyField>
+              <ApplyField label="Last Name" req error={errors.lastName}>
+                <input style={applyInputStyle} value={form.lastName} onChange={e=>set("lastName",e.target.value)} onFocus={applyOnFocus} onBlur={applyOnBlur} placeholder="As on passport" />
+              </ApplyField>
+              <ApplyField label="Email Address" req error={errors.email}>
+                <input style={applyInputStyle} type="email" value={form.email} onChange={e=>set("email",e.target.value)} onFocus={applyOnFocus} onBlur={applyOnBlur} placeholder="your@email.com" />
+              </ApplyField>
+              <ApplyField label="Phone / WhatsApp" req error={errors.phone}>
+                <input style={applyInputStyle} type="tel" value={form.phone} onChange={e=>set("phone",e.target.value)} onFocus={applyOnFocus} onBlur={applyOnBlur} placeholder="+66 81 234 5678" />
+              </ApplyField>
+              <ApplyField label="Date of Birth" req error={errors.dob}>
+                <input style={applyInputStyle} value={form.dob} onChange={e=>set("dob",e.target.value)} onFocus={applyOnFocus} onBlur={applyOnBlur} placeholder="mm/dd/yyyy" maxLength={10} />
+              </ApplyField>
+              <ApplyField label="Gender" req error={errors.gender}>
+                <select style={{...applyInputStyle, cursor:"pointer"}} value={form.gender} onChange={e=>set("gender",e.target.value)}>
+                  <option value="">Select...</option>
+                  <option>Male</option><option>Female</option><option>Other</option><option>Prefer not to say</option>
+                </select>
+              </ApplyField>
+              <ApplyField label="Nationality">
+                <input style={applyInputStyle} value={form.nationality} onChange={e=>set("nationality",e.target.value)} onFocus={applyOnFocus} onBlur={applyOnBlur} placeholder="e.g. Thai, Chinese, Indian" />
+              </ApplyField>
+              <ApplyField label="Passport / ID Number">
+                <input style={applyInputStyle} value={form.passport} onChange={e=>set("passport",e.target.value)} onFocus={applyOnFocus} onBlur={applyOnBlur} placeholder="Optional" />
+              </ApplyField>
+              <div style={{ gridColumn: "1 / -1" }}>
+                <ApplyField label="Current Address">
+                  <textarea style={{...applyInputStyle, minHeight:80, resize:"vertical"}} value={form.address} onChange={e=>set("address",e.target.value)} onFocus={applyOnFocus} onBlur={applyOnBlur} placeholder="Street, City, Country (optional)" />
+                </ApplyField>
+              </div>
+              <div style={{ gridColumn: "1 / -1" }}>
+                <ApplyField label="Photo (optional)">
+                  <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
+                    {form.photo ? (
+                      <div style={{ position: "relative" }}>
+                        <img src={form.photo} alt="Preview" style={{ width: 80, height: 80, borderRadius: 8, objectFit: "cover", border: "1.5px solid #E2E8F0", display: "block" }} />
+                        <button type="button" onClick={() => set("photo", null)} style={{ position: "absolute", top: -8, right: -8, width: 20, height: 20, borderRadius: "50%", background: "#F43F5E", border: "none", color: "#fff", fontSize: 10, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>✕</button>
+                      </div>
+                    ) : (
+                      <div style={{ width: 80, height: 80, borderRadius: 8, border: "2px dashed #E2E8F0", background: "#F8FAFC", display: "flex", alignItems: "center", justifyContent: "center", color: "#CBD5E1", fontSize: 32, flexShrink: 0 }}>👤</div>
+                    )}
+                    <div>
+                      <label style={{ display: "inline-block", padding: "9px 20px", background: "#EFF6FF", border: "1.5px solid #BFDBFE", borderRadius: 8, fontSize: 13, fontWeight: 600, color: "#3B82F6", cursor: "pointer" }}>
+                        {form.photo ? "Change Photo" : "Upload Photo"}
+                        <input type="file" accept="image/*" style={{ display: "none" }} onChange={e => {
+                          const file = e.target.files[0];
+                          if (!file) return;
+                          if (file.size > 3 * 1024 * 1024) { alert("Photo must be under 3MB"); return; }
+                          const reader = new FileReader();
+                          reader.onload = ev => set("photo", ev.target.result);
+                          reader.readAsDataURL(file);
+                          e.target.value = "";
+                        }} />
+                      </label>
+                      <div style={{ fontSize: 11, color: "#94A3B8", marginTop: 5 }}>JPG or PNG · Max 3MB</div>
+                    </div>
+                  </div>
+                </ApplyField>
+              </div>
+            </div>
+            <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 8 }}>
+              <button onClick={next} style={{ padding: "12px 32px", background: "#3B82F6", border: "none", borderRadius: 10, color: "#fff", fontSize: 14, fontWeight: 700, cursor: "pointer", fontFamily: "var(--font-body)" }}>
+                Continue — Choose Program →
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* ── STEP 3 — Documents ── */}
         {step === 3 && (
