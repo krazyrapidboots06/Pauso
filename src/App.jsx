@@ -132,6 +132,7 @@ const defaultData = () => ({
     { id: "RES-008", studentId: "STU-005", programId: "PRG-002", unitId: "UNT-008", grade: "Merit", date: "2024-12-15" },
   ],
   approvalQueue: [],
+  activityLog: [],
   users: [
     { id: "USR-001", email: "alex@advex.ac.th", role: "admin", name: "Alex", domain: "advex.ac.th", passwordHash: null, passwordIsDefault: true },
     { id: "USR-002", email: "tommy@advex.ac.th", role: "admin", name: "Tommy", domain: "advex.ac.th", passwordHash: null, passwordIsDefault: true },
@@ -1462,6 +1463,14 @@ const ReportsHub = ({ onNavigate }) => {
       color: "var(--accent-amber)",
       bg: "var(--accent-amber-soft)",
     },
+    {
+      key: "studentPayment",
+      title: "Student Payment Detail",
+      desc: "Per-student payment breakdown by program — installments, paid/outstanding amounts, and due dates. Print individual PDF reports.",
+      icon: "fees",
+      color: "var(--accent-violet)",
+      bg: "rgba(139,92,246,0.1)",
+    },
   ];
 
   return (
@@ -1525,6 +1534,7 @@ const ReportsPage = ({ data }) => {
     goBack();
     return null;
   }
+  if (subPage === "studentPayment") return <StudentPaymentReport data={data} onBack={goBack} />;
   return <ReportsHub onNavigate={setSubPage} />;
 };
 
@@ -2435,7 +2445,227 @@ const ApprovalQueue = ({ data, setData }) => {
   );
 };
 
+/* ─────────────────────── PARTNER PORTAL (Partnership Staff wrapper — act on behalf) ─────────────────────── */
+const AgencyPortalWithBehalf = ({ data, setData, user }) => {
+  const [selectedAgencyId, setSelectedAgencyId] = useState("");
+  const agencies = data.agencies || [];
+
+  return (
+    <div>
+      <div className="page-header">
+        <h1>Partner Portal</h1>
+        <p>View portal as any partner — select a partner below to act on their behalf</p>
+      </div>
+      <div style={{background:"rgba(139,92,246,0.08)",border:"1px solid rgba(139,92,246,0.25)",borderRadius:10,padding:"14px 18px",marginBottom:24,display:"flex",alignItems:"center",gap:14,flexWrap:"wrap"}}>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--accent-violet)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        <span style={{fontSize:13,color:"var(--text-secondary)",fontWeight:500}}>Act on behalf of:</span>
+        <select
+          value={selectedAgencyId}
+          onChange={e => setSelectedAgencyId(e.target.value)}
+          style={{padding:"7px 12px",background:"var(--bg-input)",border:"1px solid var(--border)",borderRadius:7,fontSize:13,color:"var(--text-primary)",fontFamily:"var(--font-body)",minWidth:220}}
+        >
+          <option value="">— Select a partner —</option>
+          {agencies.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
+        </select>
+        {selectedAgencyId && (
+          <span style={{fontSize:12,color:"var(--accent-violet)",fontWeight:600,padding:"4px 10px",background:"rgba(139,92,246,0.1)",borderRadius:6}}>
+            Viewing as: {agencies.find(a=>a.id===selectedAgencyId)?.name}
+          </span>
+        )}
+      </div>
+      {selectedAgencyId ? (
+        <AgencyPortalUser
+          data={data}
+          setData={setData}
+          user={{ ...user, role: "agency", agencyId: selectedAgencyId, name: agencies.find(a=>a.id===selectedAgencyId)?.name || "" }}
+        />
+      ) : (
+        <div style={{textAlign:"center",padding:"48px",color:"var(--text-muted)",fontSize:14}}>
+          <div style={{fontSize:32,marginBottom:12}}>🏢</div>
+          Select a partner above to view their portal, students, and payment details.
+        </div>
+      )}
+    </div>
+  );
+};
+
 /* ─────────────────────── PARTNER PORTAL (admin view of all agencies) ─────────────────────── */
+/* ─────────────────────── STUDENT PAYMENT PDF ─────────────────────── */
+const printStudentPaymentPDF = (student, fees, programs, agencyName) => {
+  const fmtCur = n => `฿${Number(n||0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})}`;
+  const printDate = new Date().toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"});
+  const fullName = `${student.firstName} ${student.lastName}`;
+  const progIds = [...new Set(fees.map(f=>f.programId).filter(Boolean))];
+  const grandTotal = fees.reduce((s,f)=>s+f.amount,0);
+  const grandPaid  = fees.reduce((s,f)=>s+f.paid,0);
+  const grandBal   = grandTotal - grandPaid;
+
+  const bodyRows = (progIds.length>0?progIds:[null]).map(pid => {
+    const pf = pid ? fees.filter(f=>f.programId===pid) : fees;
+    const prog = programs?.find(p=>p.id===pid);
+    const pTotal = pf.reduce((s,f)=>s+f.amount,0);
+    const pPaid  = pf.reduce((s,f)=>s+f.paid,0);
+    const pBal   = pTotal - pPaid;
+    const rows = pf.map((f,i) => {
+      const bal = f.amount-f.paid;
+      const over = f.status==="Overdue";
+      return `<tr style="background:${i%2===0?"#fff":"#f9fafb"}">
+        <td style="padding:7px 10px;font-size:12px">${f.description}</td>
+        <td style="padding:7px 10px;text-align:right;font-size:12px">${fmtCur(f.amount)}</td>
+        <td style="padding:7px 10px;text-align:right;font-size:12px;color:#16a34a">${fmtCur(f.paid)}</td>
+        <td style="padding:7px 10px;text-align:right;font-size:12px;font-weight:600;color:${bal>0?"#d97706":"#16a34a"}">${fmtCur(bal)}</td>
+        <td style="padding:7px 10px;font-size:12px;color:${over?"#dc2626":"#555"}">${f.dueDate||"—"}</td>
+        <td style="padding:7px 10px;font-size:12px;font-weight:600;color:${f.status==="Paid"?"#16a34a":over?"#dc2626":"#d97706"}">${f.status}</td>
+      </tr>`;
+    }).join("");
+    return `
+      <tr><td colspan="6" style="padding:10px 10px 4px;font-weight:700;font-size:13px;color:#1e293b;background:#eff6ff;border-top:2px solid #bfdbfe">${prog?.name||"General"}<span style="float:right;font-weight:600;color:${pBal>0?"#d97706":"#16a34a"}">Balance: ${fmtCur(pBal)}</span></td></tr>
+      ${rows}
+      <tr style="background:#f0fdf4"><td style="padding:7px 10px;font-size:12px;font-weight:600">Subtotal</td>
+        <td style="padding:7px 10px;text-align:right;font-size:12px;font-weight:600">${fmtCur(pTotal)}</td>
+        <td style="padding:7px 10px;text-align:right;font-size:12px;font-weight:600;color:#16a34a">${fmtCur(pPaid)}</td>
+        <td style="padding:7px 10px;text-align:right;font-size:12px;font-weight:700;color:${pBal>0?"#d97706":"#16a34a"}">${fmtCur(pBal)}</td>
+        <td colspan="2"></td></tr>`;
+  }).join("");
+
+  const outstanding = fees.filter(f=>f.status!=="Paid");
+  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Payment Details — ${fullName}</title>
+  <style>body{font-family:Arial,sans-serif;margin:0;padding:28px 32px;color:#333}h1{font-size:20px;margin:0 0 2px;color:#1e293b}.sub{font-size:12px;color:#64748b;margin:0 0 20px}table{width:100%;border-collapse:collapse}th{background:#1e2d5a;color:#fff;padding:8px 10px;font-size:11px;font-weight:600;text-transform:uppercase;text-align:left}.r{text-align:right}.grand{margin-top:16px;padding:12px 14px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;display:flex;justify-content:space-between}.grand-val{font-size:18px;font-weight:700;color:${grandBal>0?"#d97706":"#16a34a"}}@media print{body{padding:16px}}</style>
+  </head><body>
+  <h1>Payment Details — ${fullName}</h1>
+  <div class="sub">ID: ${student.id} &nbsp;·&nbsp; Partner: ${agencyName||"—"} &nbsp;·&nbsp; Printed: ${printDate}</div>
+  <table><thead><tr><th>Description</th><th class="r">Amount</th><th class="r">Paid</th><th class="r">Balance</th><th>Due Date</th><th>Status</th></tr></thead>
+  <tbody>${bodyRows}</tbody></table>
+  <div class="grand"><span style="font-size:14px;font-weight:600;color:#475569">Total Outstanding</span><span class="grand-val">${fmtCur(grandBal)}</span></div>
+  ${outstanding.length>0?`<p style="font-size:11px;color:#64748b;margin-top:8px">⚠ ${outstanding.length} installment(s) pending/overdue</p>`:`<p style="font-size:11px;color:#16a34a;margin-top:8px">✓ All fees paid</p>`}
+  <script>window.onload=()=>window.print();</script></body></html>`;
+  const w = window.open("","_blank");
+  if (!w) { alert("Please allow pop-ups to print the report."); return; }
+  w.document.write(html); w.document.close();
+};
+
+/* ─────────────────────── STUDENT PAYMENT REPORT PAGE ─────────────────────── */
+const StudentPaymentReport = ({ data, onBack }) => {
+  const [search, setSearch] = useState("");
+  const [agencyFilter, setAgencyFilter] = useState("All");
+  const [selectedStudent, setSelectedStudent] = useState(null);
+  const fmtCur = n => `฿${Number(n||0).toLocaleString()}`;
+
+  const students = useMemo(() => {
+    let list = data.students || [];
+    if (agencyFilter !== "All") list = list.filter(s => s.agencyId === agencyFilter);
+    if (search) { const q = search.toLowerCase(); list = list.filter(s => `${s.firstName} ${s.lastName} ${s.id}`.toLowerCase().includes(q)); }
+    return list.map(s => {
+      const fees = (data.fees||[]).filter(f=>f.studentId===s.id);
+      const total = fees.reduce((sum,f)=>sum+f.amount,0);
+      const paid  = fees.reduce((sum,f)=>sum+f.paid,0);
+      const bal   = total - paid;
+      const overdue = fees.some(f=>f.status==="Overdue");
+      const agency = data.agencies?.find(a=>a.id===s.agencyId);
+      return {...s, fees, total, paid, bal, overdue, agencyName: agency?.name||"—"};
+    });
+  }, [data, search, agencyFilter]);
+
+  const PayDetailBody = ({ s }) => {
+    const progIds = [...new Set(s.fees.map(f=>f.programId).filter(Boolean))];
+    const grandTotal = s.fees.reduce((sum,f)=>sum+f.amount,0);
+    const grandPaid  = s.fees.reduce((sum,f)=>sum+f.paid,0);
+    const grandBal   = grandTotal - grandPaid;
+    return (
+      <>
+        <div style={{marginBottom:14,display:"flex",gap:12,flexWrap:"wrap"}}>
+          {[["Total Fees",fmtCur(grandTotal),"var(--bg-surface)","var(--text-primary)"],["Paid",fmtCur(grandPaid),"rgba(16,185,129,0.08)","var(--accent-emerald)"],["Outstanding",fmtCur(grandBal),grandBal>0?"rgba(245,158,11,0.08)":"rgba(16,185,129,0.08)",grandBal>0?"var(--accent-amber)":"var(--accent-emerald)"]].map(([lbl,val,bg,col])=>(
+            <div key={lbl} style={{background:bg,borderRadius:8,padding:"8px 14px",flex:1,minWidth:100}}>
+              <div style={{fontSize:11,color:"var(--text-muted)",marginBottom:2}}>{lbl}</div>
+              <div style={{fontWeight:700,fontSize:16,color:col}}>{val}</div>
+            </div>
+          ))}
+        </div>
+        {(progIds.length>0?progIds:[null]).map(pid => {
+          const pf = pid ? s.fees.filter(f=>f.programId===pid) : s.fees;
+          const prog = data.programs?.find(p=>p.id===pid);
+          const pBal = pf.reduce((sum,f)=>sum+(f.amount-f.paid),0);
+          return (
+            <div key={pid||"g"} style={{marginBottom:14}}>
+              <div style={{display:"flex",justifyContent:"space-between",padding:"7px 12px",background:"rgba(59,130,246,0.07)",border:"1px solid rgba(59,130,246,0.15)",borderRadius:"8px 8px 0 0"}}>
+                <span style={{fontWeight:700,fontSize:13,color:"var(--accent-blue)"}}>{prog?.name||"General"}</span>
+                <span style={{fontSize:12,fontWeight:600,color:pBal>0?"var(--accent-amber)":"var(--accent-emerald)"}}>Balance: {fmtCur(pBal)}</span>
+              </div>
+              <div style={{border:"1px solid rgba(59,130,246,0.15)",borderTop:"none",borderRadius:"0 0 8px 8px",overflow:"hidden"}}>
+                <table style={{width:"100%",borderCollapse:"collapse",fontSize:12}}>
+                  <thead><tr style={{background:"var(--bg-surface)"}}>
+                    {["Installment","Amount","Paid","Balance","Due Date","Status"].map((h,i)=>(
+                      <th key={h} style={{padding:"6px 10px",fontWeight:600,color:"var(--text-secondary)",textAlign:i>0&&i<4?"right":"left",fontSize:11}}>{h}</th>
+                    ))}
+                  </tr></thead>
+                  <tbody>
+                    {pf.map((f,i) => {
+                      const bal=f.amount-f.paid; const over=f.status==="Overdue";
+                      return (<tr key={f.id} style={{background:i%2===0?"transparent":"var(--bg-surface)",borderTop:"1px solid var(--border)"}}>
+                        <td style={{padding:"7px 10px",color:"var(--text-primary)"}}>{f.description}</td>
+                        <td style={{padding:"7px 10px",textAlign:"right"}}>{fmtCur(f.amount)}</td>
+                        <td style={{padding:"7px 10px",textAlign:"right",color:"var(--accent-emerald)"}}>{fmtCur(f.paid)}</td>
+                        <td style={{padding:"7px 10px",textAlign:"right",fontWeight:600,color:bal>0?"var(--accent-amber)":"var(--accent-emerald)"}}>{fmtCur(bal)}</td>
+                        <td style={{padding:"7px 10px",fontSize:11,color:over?"var(--accent-rose)":"var(--text-secondary)"}}>{f.dueDate||"—"}</td>
+                        <td style={{padding:"7px 10px"}}><Badge type={f.status==="Paid"?"active":over?"danger":"pending"}>{f.status}</Badge></td>
+                      </tr>);
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          );
+        })}
+        {s.fees.length===0 && <div style={{textAlign:"center",padding:"24px",color:"var(--text-muted)"}}>No fee records found.</div>}
+      </>
+    );
+  };
+
+  return (
+    <div>
+      <div className="page-header">
+        <button className="btn btn-ghost btn-sm" onClick={onBack} style={{marginBottom:8,fontSize:12}}>← Back to Reports</button>
+        <h1>Student Payment Detail</h1>
+        <p>Per-student payment breakdown by program and installment</p>
+      </div>
+      <div className="toolbar">
+        <div className="search-box"><Icon name="search" size={16}/><input placeholder="Search students..." value={search} onChange={e=>setSearch(e.target.value)}/></div>
+        <select className="filter-select" value={agencyFilter} onChange={e=>setAgencyFilter(e.target.value)}>
+          <option value="All">All Partners</option>
+          {(data.agencies||[]).map(a=><option key={a.id} value={a.id}>{a.name}</option>)}
+        </select>
+      </div>
+      <div className="card"><div className="table-wrap"><table>
+        <thead><tr><th>Student</th><th>Partner</th><th>Program(s)</th><th className="text-right">Total</th><th className="text-right">Paid</th><th className="text-right">Outstanding</th><th>Actions</th></tr></thead>
+        <tbody>
+          {students.length===0 ? <tr><td colSpan={7} className="empty-state">No students found</td></tr> :
+          students.map(s => {
+            const progNames = [...new Set(s.fees.map(f=>f.programId).filter(Boolean))].map(pid=>data.programs?.find(p=>p.id===pid)?.name||pid).join(", ")||"—";
+            return (<tr key={s.id}>
+              <td><div style={{fontWeight:600,color:"var(--text-primary)"}}>{s.firstName} {s.lastName}</div><div style={{fontSize:11,color:"var(--text-muted)"}}>{s.id}</div></td>
+              <td style={{fontSize:12,color:"var(--text-secondary)"}}>{s.agencyName}</td>
+              <td style={{fontSize:12,color:"var(--text-secondary)",maxWidth:180}}>{progNames}</td>
+              <td className="text-right" style={{fontWeight:500}}>{fmtCur(s.total)}</td>
+              <td className="text-right" style={{color:"var(--accent-emerald)"}}>{fmtCur(s.paid)}</td>
+              <td className="text-right" style={{fontWeight:600,color:s.bal>0?(s.overdue?"var(--accent-rose)":"var(--accent-amber)"):"var(--accent-emerald)"}}>{fmtCur(s.bal)}{s.overdue?" ⚠":""}</td>
+              <td><div style={{display:"flex",gap:6}}>
+                <button className="btn btn-sm btn-ghost" onClick={()=>setSelectedStudent(s)} style={{fontSize:11}}>Details</button>
+                <button className="btn btn-sm btn-primary" onClick={()=>printStudentPaymentPDF(s,s.fees,data.programs,s.agencyName)} style={{fontSize:11}}>⬇ PDF</button>
+              </div></td>
+            </tr>);
+          })}
+        </tbody>
+      </table></div></div>
+      {selectedStudent && (
+        <Modal title={`Payment Details — ${selectedStudent.firstName} ${selectedStudent.lastName}`} onClose={()=>setSelectedStudent(null)}
+          footer={<div style={{display:"flex",gap:8,width:"100%"}}><button className="btn btn-primary" onClick={()=>printStudentPaymentPDF(selectedStudent,selectedStudent.fees,data.programs,selectedStudent.agencyName)}>⬇ PDF Report</button><div style={{flex:1}}/><button className="btn btn-ghost" onClick={()=>setSelectedStudent(null)}>Close</button></div>}>
+          <PayDetailBody s={selectedStudent} />
+        </Modal>
+      )}
+    </div>
+  );
+};
+
 const printPaymentSchedulePDF = (rows, data) => {
   const fmtCur = n => `฿${Number(n||0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})}`;
   const printDate = new Date().toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"});
@@ -3402,6 +3632,57 @@ const ProgramsModule = ({ data, setData, user }) => {
           </div>
         </Modal>
       )}
+    </div>
+  );
+};
+
+/* ─────────────────────── ACTIVITY LOG ─────────────────────── */
+const ActivityLog = ({ data }) => {
+  const [search, setSearch] = useState("");
+  const [typeFilter, setTypeFilter] = useState("All");
+  const logs = useMemo(() => {
+    let list = [...(data.activityLog || [])].reverse();
+    if (typeFilter !== "All") list = list.filter(l => l.type === typeFilter);
+    if (search) { const q = search.toLowerCase(); list = list.filter(l => `${l.user} ${l.action} ${l.detail||""} ${l.ip||""}`.toLowerCase().includes(q)); }
+    return list;
+  }, [data.activityLog, search, typeFilter]);
+
+  const types = [...new Set((data.activityLog||[]).map(l=>l.type))].filter(Boolean);
+  const typeColor = { login:"var(--accent-blue)", logout:"var(--text-muted)", data_change:"var(--accent-amber)", view:"var(--text-secondary)", error:"var(--accent-rose)" };
+
+  return (
+    <div>
+      <div className="page-header"><h1>Activity Log</h1><p>All user actions — login, data changes, and access events</p></div>
+      <div className="stat-grid">
+        <div className="stat-card stat-blue"><div className="label">Total Events</div><div className="value">{(data.activityLog||[]).length}</div></div>
+        <div className="stat-card stat-amber"><div className="label">Data Changes</div><div className="value">{(data.activityLog||[]).filter(l=>l.type==="data_change").length}</div></div>
+        <div className="stat-card stat-emerald"><div className="label">Logins Today</div><div className="value">{(data.activityLog||[]).filter(l=>l.type==="login"&&l.timestamp?.startsWith(new Date().toISOString().slice(0,10))).length}</div></div>
+        <div className="stat-card stat-rose"><div className="label">Unique Users</div><div className="value">{new Set((data.activityLog||[]).map(l=>l.user)).size}</div></div>
+      </div>
+      <div className="toolbar">
+        <div className="search-box"><Icon name="search" size={16}/><input placeholder="Search logs..." value={search} onChange={e=>setSearch(e.target.value)}/></div>
+        <select className="filter-select" value={typeFilter} onChange={e=>setTypeFilter(e.target.value)}>
+          <option value="All">All Types</option>
+          {types.map(t=><option key={t} value={t}>{t}</option>)}
+        </select>
+      </div>
+      <div className="card"><div className="table-wrap"><table>
+        <thead><tr><th>Time</th><th>User</th><th>Role</th><th>Type</th><th>Action</th><th>Detail</th><th>IP</th></tr></thead>
+        <tbody>
+          {logs.length===0 ? <tr><td colSpan={7} className="empty-state">No activity recorded yet</td></tr> :
+          logs.map((l,i)=>(
+            <tr key={i}>
+              <td style={{fontSize:11,color:"var(--text-muted)",whiteSpace:"nowrap"}}>{l.timestamp ? new Date(l.timestamp).toLocaleString("en-GB",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"}) : "—"}</td>
+              <td style={{fontWeight:500,fontSize:12}}>{l.user||"—"}</td>
+              <td style={{fontSize:11,color:"var(--text-secondary)"}}>{l.role||"—"}</td>
+              <td><span style={{fontSize:11,fontWeight:600,color:typeColor[l.type]||"var(--text-secondary)",background:"var(--bg-surface)",padding:"2px 7px",borderRadius:4}}>{l.type||"—"}</span></td>
+              <td style={{fontSize:12,color:"var(--text-primary)"}}>{l.action||"—"}</td>
+              <td style={{fontSize:11,color:"var(--text-secondary)",maxWidth:220,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{l.detail||"—"}</td>
+              <td style={{fontSize:11,color:"var(--text-muted)",fontFamily:"monospace"}}>{l.ip||"—"}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table></div></div>
     </div>
   );
 };
@@ -4571,10 +4852,35 @@ export default function App() {
   }, []);
 
   // Wrap setData to also trigger Drive save
-  const updateData = useCallback((updater) => {
+  const updateData = useCallback((updater, logAction = "", logDetail = "") => {
     setData(prev => {
       const newData = typeof updater === "function" ? updater(prev) : updater;
+      // Add activity log entry if action provided
+      if (logAction) {
+        const currentUser = prev._currentUser || {};
+        const entry = { timestamp: new Date().toISOString(), user: currentUser.email||"system", role: currentUser.role||"", type: "data_change", action: logAction, detail: logDetail, ip: "client" };
+        newData.activityLog = [...(newData.activityLog||[]), entry];
+      }
       // Debounce saves to Drive (1.5s after last change)
+      if (saveRef.current) clearTimeout(saveRef.current);
+      saveRef.current = setTimeout(() => saveToDrive(newData), 1500);
+      return newData;
+    });
+  }, [saveToDrive]);
+
+  // Activity log helper
+  const addLog = useCallback((userEmail, userRole, type, action, detail = "") => {
+    const entry = {
+      timestamp: new Date().toISOString(),
+      user: userEmail,
+      role: userRole,
+      type,
+      action,
+      detail,
+      ip: "client", // IP is not accessible client-side; server-side logging would need a function
+    };
+    setData(prev => {
+      const newData = { ...prev, activityLog: [...(prev.activityLog||[]), entry] };
       if (saveRef.current) clearTimeout(saveRef.current);
       saveRef.current = setTimeout(() => saveToDrive(newData), 1500);
       return newData;
@@ -4635,6 +4941,12 @@ export default function App() {
       const role = userRecord.role;
       setPage(startPages[role] || "dashboard");
       setSyncStatus("synced");
+
+      // Activity log — login
+      const loginEntry = { timestamp: new Date().toISOString(), user: googleUser.email, role: userRecord.role, type: "login", action: "Signed in via Google", detail: "", ip: "client" };
+      const loggedData = { ...appData, activityLog: [...(appData.activityLog||[]), loginEntry] };
+      setData(loggedData);
+      try { await Netlify.writeData(loggedData); } catch {}
     } catch (e) {
       console.error("Login error:", e);
       alert("Failed to connect to Google Drive: " + e.message);
@@ -4659,7 +4971,9 @@ export default function App() {
       const inputHash = await hashPassword(password);
       if (inputHash !== userRecord.passwordHash) throw new Error("Incorrect password");
 
-      setData(appData);
+      const loginEntry2 = { timestamp: new Date().toISOString(), user: userRecord.email, role: userRecord.role, type: "login", action: "Signed in via password", detail: "", ip: "client" };
+      const loggedData2 = { ...appData, activityLog: [...(appData.activityLog||[]), loginEntry2] };
+      setData(loggedData2);
       setUser({
         email: userRecord.email,
         name: userRecord.name || email.split("@")[0],
@@ -4670,6 +4984,7 @@ export default function App() {
       });
       setPage(startPages[userRecord.role] || "dashboard");
       setSyncStatus("synced");
+      try { await Netlify.writeData(loggedData2); } catch {}
 
       if (userRecord.passwordIsDefault) {
         setTimeout(() => setShowChangePassword(true), 800);
@@ -4700,6 +5015,7 @@ export default function App() {
   };
 
   const logout = () => {
+    if (user) addLog(user.email, user.role, "logout", "Signed out", "");
     Auth.signOut();
     setUser(null);
     setPage("dashboard");
@@ -4761,6 +5077,7 @@ export default function App() {
       { key: "approvalQueue", label: `Approval Queue${(data.approvalQueue||[]).filter(q=>q.status==="pending").length>0?" ●":""}`, icon: "check" },
       { key: "programs", label: "Programs", icon: "award" },
       { key: "users", label: "User Management", icon: "students" },
+      { key: "activityLog", label: "Activity Log", icon: "check" },
     ],
     adminStaff: [
       { key: "dashboard", label: "Dashboard", icon: "dashboard" },
@@ -4835,10 +5152,17 @@ export default function App() {
       case "reports": return <ReportsPage data={data} setPage={setPage} />;
       case "finance": return <FinanceModule data={data} setData={updateData} />;
       case "agency": return <AgencyPortal data={data} setData={updateData} user={effectiveUser} />;
-      case "agencyPortal": return <AgencyPortalUser data={data} setData={updateData} user={effectiveUser} />;
+      case "agencyPortal": {
+        const isPS = effectiveUser.role === "partnershipStaff";
+        if (isPS) {
+          return <AgencyPortalWithBehalf data={data} setData={updateData} user={effectiveUser} />;
+        }
+        return <AgencyPortalUser data={data} setData={updateData} user={effectiveUser} />;
+      }
       case "approvalQueue": return <ApprovalQueue data={data} setData={updateData} />;
       case "programs": return <ProgramsModule data={data} setData={updateData} user={effectiveUser} />;
       case "users": return <UsersModule data={data} setData={updateData} />;
+      case "activityLog": return (effectiveUser.role === "admin" || SUPERADMIN_EMAILS.includes(user?.email)) ? <ActivityLog data={data} /> : <Dashboard data={data} userRole={effectiveUser.role} />;
       default: return <Dashboard data={data} />;
     }
   };
