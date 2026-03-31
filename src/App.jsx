@@ -2135,8 +2135,12 @@ const FinanceModule = ({ data, setData }) => {
 /* ─────────────────────── PARTNER PORTAL (agency role users) ─────────────────────── */
 const AgencyPortalUser = ({ data, setData, user }) => {
   const agency = data.agencies.find(a => a.id === user.agencyId);
-  const myStudents = data.students.filter(s => s.agencyId === user.agencyId);
+  // Sub-partners: agencies whose parentId = this agency
+  const subPartners = (data.agencies||[]).filter(a => a.parentId === user.agencyId);
+  const allAgencyIds = [user.agencyId, ...subPartners.map(a=>a.id)];
+  const myStudents = data.students.filter(s => allAgencyIds.includes(s.agencyId));
   const [tab, setTab] = useState("students");
+  const [actingAsSubId, setActingAsSubId] = useState(null);
   const [modal, setModal] = useState(null);
   const [studentForm, setStudentForm] = useState({});
   const [evidenceForm, setEvidenceForm] = useState({});
@@ -2180,6 +2184,20 @@ const AgencyPortalUser = ({ data, setData, user }) => {
         <div className="stat-card stat-amber"><div className="label">Pending Approval</div><div className="value">{myQueue.filter(q=>q.status==="pending").length}</div></div>
         <div className="stat-card stat-rose"><div className="label">Outstanding Fees</div><div className="value">{myStudents.filter(s=>(data.fees||[]).some(f=>f.studentId===s.id&&f.status!=="Paid"&&f.status!=="")).length}</div></div>
       </div>
+      {subPartners.length > 0 && (
+        <div style={{background:"rgba(59,130,246,0.06)",border:"1px solid rgba(59,130,246,0.15)",borderRadius:9,padding:"12px 16px",marginBottom:16,display:"flex",alignItems:"center",gap:12,flexWrap:"wrap"}}>
+          <span style={{fontSize:13,fontWeight:600,color:"var(--accent-blue)"}}>Sub-Partners ({subPartners.length})</span>
+          <select value={actingAsSubId||""} onChange={e=>setActingAsSubId(e.target.value||null)} style={{padding:"6px 10px",background:"var(--bg-input)",border:"1px solid var(--border)",borderRadius:6,fontSize:13,color:"var(--text-primary)",fontFamily:"var(--font-body)",minWidth:200}}>
+            <option value="">— View all / select sub-partner —</option>
+            {subPartners.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}
+          </select>
+          {actingAsSubId && <span style={{fontSize:12,color:"var(--accent-blue)",fontWeight:600}}>Viewing: {subPartners.find(a=>a.id===actingAsSubId)?.name}</span>}
+        </div>
+      )}
+      {actingAsSubId ? (
+        <AgencyPortalUser data={data} setData={setData} user={{...user, role:"agency", agencyId:actingAsSubId, name:subPartners.find(a=>a.id===actingAsSubId)?.name||""}} />
+      ) : (
+      <>
       <div className="toolbar" style={{marginBottom:20}}>
         {["students","payments","submissions"].map(t=>(
           <button key={t} className={`btn btn-sm ${tab===t?"btn-primary":"btn-ghost"}`} onClick={()=>setTab(t)} style={{textTransform:"capitalize"}}>
@@ -2248,6 +2266,8 @@ const AgencyPortalUser = ({ data, setData, user }) => {
         </table></div></div>
       )}
 
+      </>
+      )}
       {/* Add Student Modal */}
       {modal === "addStudent" && (
         <Modal title="Add New Student" onClose={()=>setModal(null)} footer={<><button className="btn btn-ghost" onClick={()=>setModal(null)}>Cancel</button><button className="btn btn-primary" onClick={submitStudent}>Submit for Approval</button></>}>
@@ -2448,7 +2468,15 @@ const ApprovalQueue = ({ data, setData }) => {
 /* ─────────────────────── PARTNER PORTAL (Partnership Staff wrapper — act on behalf) ─────────────────────── */
 const AgencyPortalWithBehalf = ({ data, setData, user }) => {
   const [selectedAgencyId, setSelectedAgencyId] = useState("");
-  const agencies = data.agencies || [];
+  // Filter agencies based on assignedAgencyIds — empty = all
+  const agencies = (() => {
+    const all = data.agencies || [];
+    if ((user.assignedAgencyIds||[]).length > 0) {
+      const assigned = new Set(user.assignedAgencyIds);
+      return all.filter(a => assigned.has(a.id) || (a.parentId && assigned.has(a.parentId)));
+    }
+    return all;
+  })();
 
   return (
     <div>
@@ -2708,7 +2736,15 @@ const AgencyPortal = ({ data, setData, user }) => {
   const isAdmin = user.role === "admin";
   const isPartnership = user.role === "partnershipStaff";
   const canManage = isAdmin || isPartnership;
-  const agencies = canManage ? data.agencies : data.agencies.filter(a => a.id === user.agencyId);
+  // partnershipStaff: filter by assignedAgencyIds; if empty = all; also include sub-agencies of assigned parents
+  const agencies = (() => {
+    if (!canManage) return data.agencies.filter(a => a.id === user.agencyId);
+    if (isPartnership && (user.assignedAgencyIds||[]).length > 0) {
+      const assigned = new Set(user.assignedAgencyIds);
+      return data.agencies.filter(a => assigned.has(a.id) || (a.parentId && assigned.has(a.parentId)));
+    }
+    return data.agencies;
+  })();
   const agencyIds = agencies.map(a => a.id);
   const myStudents = data.students.filter(s => agencyIds.includes(s.agencyId));
   const [tab, setTab] = useState("agencies");
@@ -2720,13 +2756,13 @@ const AgencyPortal = ({ data, setData, user }) => {
   const filtered = search ? myStudents.filter(s => `${s.firstName} ${s.lastName} ${s.id}`.toLowerCase().includes(search.toLowerCase())) : myStudents;
   const fmtCur = n => `฿${Number(n||0).toLocaleString()}`;
 
-  const openAddAgency = () => { setForm({ name:"",contact:"",email:"",phone:"",country:"",address:"",authorizedSignatory:"",bankAccount:"",commission:"",commissionType:"percent",programCommissions:[],status:"Active",documents:[] }); setModal("addAgency"); };
+  const openAddAgency = () => { setForm({ name:"",contact:"",email:"",phone:"",country:"",address:"",authorizedSignatory:"",bankAccount:"",commission:"",commissionType:"percent",programCommissions:[],status:"Active",documents:[],parentId:"" }); setModal("addAgency"); };
   const openEditAgency = (a) => { setForm({...a, commissionType: a.commissionType||"percent", programCommissions: a.programCommissions||[] }); setSelected(a); setModal("editAgency"); };
   const saveAgency = () => {
     if (modal === "addAgency") {
-      setData(d => ({ ...d, agencies: [...d.agencies, { ...form, id: genId("AGY"), commission: Number(form.commission), commissionType: form.commissionType||"percent", programCommissions: form.programCommissions||[] }] }));
+      setData(d => ({ ...d, agencies: [...d.agencies, { ...form, id: genId("AGY"), commission: Number(form.commission), commissionType: form.commissionType||"percent", programCommissions: form.programCommissions||[], parentId: form.parentId||null }] }));
     } else {
-      setData(d => ({ ...d, agencies: d.agencies.map(a => a.id === selected.id ? { ...a, ...form, commission: Number(form.commission), commissionType: form.commissionType||"percent", programCommissions: form.programCommissions||[] } : a) }));
+      setData(d => ({ ...d, agencies: d.agencies.map(a => a.id === selected.id ? { ...a, ...form, commission: Number(form.commission), commissionType: form.commissionType||"percent", programCommissions: form.programCommissions||[], parentId: form.parentId||null } : a) }));
     }
     setModal(null);
   };
@@ -2780,7 +2816,7 @@ const AgencyPortal = ({ data, setData, user }) => {
           <span style={{fontSize:13,color:"var(--text-secondary)"}}>Act on behalf of:</span>
           <select value={actingAsAgencyId||""} onChange={e=>setActingAsAgencyId(e.target.value||null)} style={{padding:"6px 10px",background:"var(--bg-input)",border:"1px solid var(--border)",borderRadius:6,fontSize:13,color:"var(--text-primary)",fontFamily:"var(--font-body)"}}>
             <option value="">— Select partner —</option>
-            {data.agencies.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}
+            {agencies.map(a=><option key={a.id} value={a.id}>{a.parentId?"↳ ":""}{a.name}</option>)}
           </select>
           {actingAsAgencyId && (
             <button className="btn btn-sm btn-primary" onClick={()=>setModal("actOnBehalf")}>Open Agency Portal</button>
@@ -2951,6 +2987,13 @@ const AgencyPortal = ({ data, setData, user }) => {
             <div className="form-group full"><label>Address</label><textarea value={form.address||""} onChange={e=>setForm(f=>({...f,address:e.target.value}))} placeholder="Full address"/></div>
             <div className="form-group full"><label>Bank Account Details</label><textarea value={form.bankAccount||""} onChange={e=>setForm(f=>({...f,bankAccount:e.target.value}))} placeholder="Bank name, account number, branch, SWIFT code..." style={{minHeight:60}}/></div>
             {modal === "editAgency" && <div className="form-group"><label>Status</label><select value={form.status||"Active"} onChange={e=>setForm(f=>({...f,status:e.target.value}))}><option>Active</option><option>Inactive</option></select></div>}
+            <div className="form-group full">
+              <label>Parent Partner <span style={{fontSize:11,color:"var(--text-muted)",fontWeight:400}}>(leave blank if this is a top-level partner)</span></label>
+              <select value={form.parentId||""} onChange={e=>setForm(f=>({...f,parentId:e.target.value||null}))}>
+                <option value="">— None (top-level partner) —</option>
+                {data.agencies.filter(a=>a.id!==(selected?.id||"")&&!a.parentId).map(a=><option key={a.id} value={a.id}>{a.name}</option>)}
+              </select>
+            </div>
           </div>
           <hr className="divider"/>
           <h4 style={{fontSize:14,marginBottom:12}}>Commission Structure</h4>
@@ -3701,7 +3744,7 @@ const UsersModule = ({ data, setData }) => {
 
   const openEdit = (u) => {
     setSelected(u);
-    setForm({ role: u.role, roles: u.roles || [u.role], agencyId: u.agencyId || "", awardBodyId: u.awardBodyId || "", name: u.name || "", email: u.email || "" });
+    setForm({ role: u.role, roles: u.roles || [u.role], agencyId: u.agencyId || "", awardBodyId: u.awardBodyId || "", assignedAgencyIds: u.assignedAgencyIds || [], name: u.name || "", email: u.email || "" });
     setNewPw(""); setPwMsg("");
     setModal("edit");
   };
@@ -3729,6 +3772,7 @@ const UsersModule = ({ data, setData }) => {
 
     // roles array: always include primary role; deduplicate
     const rolesArr = Array.from(new Set([form.role, ...(form.roles || [])])).filter(Boolean);
+    const assignedIds = form.role === "partnershipStaff" ? (form.assignedAgencyIds || []) : undefined;
 
     if (modal === "add") {
       const exists = users.find(u => u.email?.toLowerCase() === form.email.toLowerCase());
@@ -3742,6 +3786,7 @@ const UsersModule = ({ data, setData }) => {
         domain: form.email.split("@")[1],
         agencyId: form.role === "agency" ? form.agencyId : undefined,
         awardBodyId: form.role === "awardBody" ? form.awardBodyId : undefined,
+        assignedAgencyIds: assignedIds,
         passwordHash,
         passwordIsDefault,
         createdAt: new Date().toISOString().slice(0, 10),
@@ -3757,6 +3802,7 @@ const UsersModule = ({ data, setData }) => {
           roles: rolesArr,
           agencyId: form.role === "agency" ? form.agencyId : undefined,
           awardBodyId: form.role === "awardBody" ? form.awardBodyId : undefined,
+          assignedAgencyIds: assignedIds,
           passwordHash,
           passwordIsDefault,
         } : u),
@@ -3929,6 +3975,31 @@ const UsersModule = ({ data, setData }) => {
                   <option value="">Select partner...</option>
                   {data.agencies.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
                 </select>
+              </div>
+            )}
+            {form.role === "partnershipStaff" && (
+              <div className="form-group full">
+                <label style={{display:"block",marginBottom:6}}>Assigned Partners <span style={{fontSize:11,color:"var(--text-muted)",fontWeight:400}}>(leave empty = access to all partners)</span></label>
+                <div style={{display:"flex",flexDirection:"column",gap:6,padding:"10px 12px",border:"1px solid var(--border)",borderRadius:7,maxHeight:180,overflowY:"auto"}}>
+                  {data.agencies.map(a => {
+                    const checked = (form.assignedAgencyIds||[]).includes(a.id);
+                    const isSubPartner = !!a.parentId;
+                    const parentName = isSubPartner ? data.agencies.find(p=>p.id===a.parentId)?.name : null;
+                    return (
+                      <label key={a.id} style={{display:"flex",alignItems:"center",gap:8,fontSize:13,cursor:"pointer",paddingLeft:isSubPartner?16:0}}>
+                        <input type="checkbox" checked={checked} style={{accentColor:"#3B82F6"}} onChange={e=>{
+                          const cur = form.assignedAgencyIds||[];
+                          setForm(f=>({...f, assignedAgencyIds: e.target.checked ? [...cur,a.id] : cur.filter(x=>x!==a.id)}));
+                        }}/>
+                        <span style={{color:checked?"var(--text-primary)":"var(--text-secondary)"}}>{isSubPartner?"↳ ":""}{a.name}{parentName?<span style={{fontSize:11,color:"var(--text-muted)",marginLeft:4}}>({parentName})</span>:null}</span>
+                      </label>
+                    );
+                  })}
+                  {data.agencies.length===0 && <span style={{fontSize:12,color:"var(--text-muted)"}}>No partners yet</span>}
+                </div>
+                {(form.assignedAgencyIds||[]).length===0 && (
+                  <div style={{fontSize:11,color:"var(--accent-amber)",marginTop:4}}>⚠ No partners assigned — this staff will see ALL partners</div>
+                )}
               </div>
             )}
             {form.role === "awardBody" && (
@@ -4936,6 +5007,7 @@ export default function App() {
         roles: userRecord.roles || [userRecord.role],
         agencyId: userRecord.agencyId,
         awardBodyId: userRecord.awardBodyId,
+        assignedAgencyIds: userRecord.assignedAgencyIds || [],
       });
 
       const role = userRecord.role;
@@ -4981,6 +5053,7 @@ export default function App() {
         role: userRecord.role,
         roles: userRecord.roles || [userRecord.role],
         passwordIsDefault: userRecord.passwordIsDefault || false,
+        assignedAgencyIds: userRecord.assignedAgencyIds || [],
       });
       setPage(startPages[userRecord.role] || "dashboard");
       setSyncStatus("synced");
