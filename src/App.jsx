@@ -851,6 +851,124 @@ const Dashboard = ({ data, userRole = "admin", userRoles = [] }) => {
   );
 };
 
+/* ─────────────────────── STUDENT PROFILE PDF ─────────────────────── */
+const generateStudentProfilePDF = (student, data) => {
+  const fmtCur = n => `฿${Number(n||0).toLocaleString()}`;
+  const printDate = new Date().toLocaleDateString("en-GB",{day:"2-digit",month:"long",year:"numeric"});
+  const agency = data.agencies?.find(a => a.id === student.agencyId);
+  const enrollments = (student.enrollments && student.enrollments.length > 0
+    ? student.enrollments
+    : [{programId: student.programId, intake: student.intake, status: "Active"}]).filter(e=>e.programId);
+
+  const stuFees = (data.fees||[]).filter(f => f.studentId === student.id);
+  const totalFee  = stuFees.reduce((s,f)=>s+f.amount,0);
+  const totalPaid = stuFees.reduce((s,f)=>s+f.paid,0);
+  const balance   = totalFee - totalPaid;
+
+  // Document checklist from award bodies
+  const abIds = [...new Set(enrollments.map(e => data.programs?.find(p=>p.id===e.programId)?.awardBodyId).filter(Boolean))];
+  const requiredDocs = abIds.flatMap(abId => {
+    const ab = data.awardBodies?.find(a=>a.id===abId);
+    return (ab?.requiredDocs||[]).map(d => ({...d, abName: ab.name}));
+  });
+  const uploadedDocIds = new Set(Object.keys(student.docs||{}));
+  const uploadedNames  = new Set((student.documents||[]).map(d=>(d.name||"").toLowerCase()));
+
+  const enrollRows = enrollments.map(e => {
+    const prog = data.programs?.find(p=>p.id===e.programId);
+    return `<tr><td style="padding:6px 10px;font-size:12px;font-weight:500">${prog?.name||"—"}</td><td style="padding:6px 10px;font-size:12px">${e.intake||"—"}</td><td style="padding:6px 10px;font-size:12px">${e.status||"Active"}</td></tr>`;
+  }).join("");
+
+  // Fee rows grouped by program
+  const feeGroups = {};
+  stuFees.forEach(f => { const k=f.programId||"__"; if(!feeGroups[k])feeGroups[k]=[]; feeGroups[k].push(f); });
+  const feeRows = Object.entries(feeGroups).map(([pid,fees]) => {
+    const prog = data.programs?.find(p=>p.id===pid);
+    const gPaid = fees.reduce((s,f)=>s+f.paid,0);
+    const gTotal = fees.reduce((s,f)=>s+f.amount,0);
+    const rows = fees.map((f,i) => `<tr style="background:${i%2===0?"#fff":"#f9fafb"}">
+      <td style="padding:5px 10px;font-size:11px">${f.description}</td>
+      <td style="padding:5px 10px;font-size:11px;text-align:right">${fmtCur(f.amount)}</td>
+      <td style="padding:5px 10px;font-size:11px;text-align:right;color:#16a34a">${fmtCur(f.paid)}</td>
+      <td style="padding:5px 10px;font-size:11px;text-align:right;font-weight:600;color:${f.amount-f.paid>0?"#d97706":"#16a34a"}">${fmtCur(f.amount-f.paid)}</td>
+      <td style="padding:5px 10px;font-size:11px">${f.dueDate||"—"}</td>
+      <td style="padding:5px 10px;font-size:11px;font-weight:600;color:${f.status==="Paid"?"#16a34a":f.status==="Overdue"?"#dc2626":"#d97706"}">${f.status}</td>
+    </tr>`).join("");
+    return `<tr style="background:#eff6ff"><td colspan="6" style="padding:7px 10px;font-size:12px;font-weight:700;color:#1e40af">${prog?.name||"General"} — Paid ${fmtCur(gPaid)} / ${fmtCur(gTotal)}</td></tr>${rows}`;
+  }).join("");
+
+  // Document checklist rows
+  const docCheckRows = requiredDocs.length > 0
+    ? requiredDocs.map(d => {
+        const ok = uploadedDocIds.has(d.id) || [...uploadedNames].some(n=>n.includes((d.label||"").toLowerCase().slice(0,8)));
+        return `<tr>
+          <td style="padding:6px 10px;font-size:12px">${d.label}</td>
+          <td style="padding:6px 10px;font-size:11px;color:#64748b">${d.abName||"—"}</td>
+          <td style="padding:6px 10px;font-size:11px;font-weight:600;color:${d.required?"#dc2626":"#d97706"}">${d.required?"Required":"Optional"}</td>
+          <td style="padding:6px 10px;font-size:12px;font-weight:700;color:${ok?"#16a34a":"#dc2626"}">${ok?"✓ Uploaded":"✗ Missing"}</td>
+        </tr>`;
+      }).join("")
+    : `<tr><td colspan="4" style="padding:10px;color:#94a3b8;font-style:italic;text-align:center">No document requirements configured for this award body.</td></tr>`;
+
+  // Uploaded files rows
+  const uploadedRows = (student.documents||[]).length > 0
+    ? (student.documents||[]).map((f,i) => `<tr style="background:${i%2===0?"#fff":"#f9fafb"}">
+        <td style="padding:6px 10px;font-size:12px">${f.name||"—"}</td>
+        <td style="padding:6px 10px;font-size:11px;color:#64748b">${f.size?(f.size/1024).toFixed(0)+" KB":"—"}</td>
+        <td style="padding:6px 10px;font-size:11px;color:#64748b">${f.uploadedAt?new Date(f.uploadedAt).toLocaleDateString("en-GB"):"—"}</td>
+        <td style="padding:6px 10px;font-size:12px;font-weight:600;color:#16a34a">✓ Uploaded</td>
+      </tr>`).join("")
+    : `<tr><td colspan="4" style="padding:10px;color:#94a3b8;font-style:italic;text-align:center">No documents uploaded yet.</td></tr>`;
+
+  const html = `<!DOCTYPE html><html><head><meta charset="utf-8">
+  <title>Student Profile — ${student.firstName} ${student.lastName}</title>
+  <style>
+    *{margin:0;padding:0;box-sizing:border-box}
+    body{font-family:Arial,Helvetica,sans-serif;font-size:13px;color:#1a1a1a;padding:32px 40px;max-width:800px;margin:0 auto}
+    h3{font-size:14px;color:#1e2d5a;margin:20px 0 8px;padding-bottom:4px;border-bottom:2px solid #e2e8f0}
+    table{width:100%;border-collapse:collapse;margin-bottom:4px}
+    th{background:#1e2d5a;color:#fff;padding:7px 10px;font-size:11px;font-weight:600;text-align:left;text-transform:uppercase;letter-spacing:.03em}
+    tr:hover{background:#f8fafc}
+    .info-grid{display:grid;grid-template-columns:1fr 1fr;gap:0;margin-bottom:4px}
+    .info-item{padding:6px 0;border-bottom:1px solid #f1f5f9;font-size:12px}
+    .info-label{color:#64748b;font-size:11px}
+    .summary-box{display:inline-block;padding:8px 16px;border-radius:8px;margin-right:10px;margin-bottom:10px;font-size:13px}
+    @media print{body{padding:16px}@page{size:A4;margin:15mm 12mm}}
+  </style></head><body>
+  <div style="background:#1e2d5a;padding:20px 24px;border-radius:10px;margin-bottom:20px;color:#fff">
+    <div style="font-size:22px;font-weight:700">${student.firstName} ${student.lastName}</div>
+    <div style="color:#93c5fd;font-size:13px;margin-top:2px">${student.id} · ${enrollments.map(e=>data.programs?.find(p=>p.id===e.programId)?.name||"").filter(Boolean).join(", ")||"—"}</div>
+    <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
+      <span style="background:rgba(255,255,255,0.15);padding:3px 10px;border-radius:20px;font-size:12px">${student.status}</span>
+      ${agency?`<span style="background:rgba(255,255,255,0.15);padding:3px 10px;border-radius:20px;font-size:12px">Partner: ${agency.name}</span>`:""}
+    </div>
+  </div>
+  <h3>Personal Information</h3>
+  <div class="info-grid">
+    ${[["Email",student.email],["Phone",student.phone],["Date of Birth",student.dob],["Gender",student.gender],["Nationality",student.nationality],["Passport No.",student.passportNumber||"—"],["Enrolled",student.enrollDate],["Address",student.address||"—"]].map(([l,v])=>`<div class="info-item"><div class="info-label">${l}</div><div>${v||"—"}</div></div>`).join("")}
+  </div>
+  <h3>Program Enrollments</h3>
+  <table><thead><tr><th>Program</th><th>Intake</th><th>Status</th></tr></thead><tbody>${enrollRows||"<tr><td colspan='3' style='padding:10px;color:#94a3b8;text-align:center'>No enrollments</td></tr>"}</tbody></table>
+  <h3>Fee Summary</h3>
+  <div style="margin-bottom:12px">
+    <span class="summary-box" style="background:#f0fdf4;border:1px solid #a7f3d0">Paid: <strong style="color:#16a34a">${fmtCur(totalPaid)}</strong></span>
+    <span class="summary-box" style="background:${balance>0?"#fffbeb":"#f0fdf4"};border:1px solid ${balance>0?"#fde68a":"#a7f3d0"}">Balance: <strong style="color:${balance>0?"#d97706":"#16a34a"}">${fmtCur(balance)}</strong></span>
+    <span class="summary-box" style="background:#f8fafc;border:1px solid #e2e8f0">Total: <strong>${fmtCur(totalFee)}</strong></span>
+  </div>
+  ${stuFees.length>0?`<table><thead><tr><th>Description</th><th style="text-align:right">Amount</th><th style="text-align:right">Paid</th><th style="text-align:right">Balance</th><th>Due Date</th><th>Status</th></tr></thead><tbody>${feeRows}</tbody></table>`:`<p style="color:#94a3b8;font-style:italic;font-size:12px;margin-bottom:12px">No fee records.</p>`}
+  <h3>Document Checklist</h3>
+  <table><thead><tr><th>Document</th><th>Award Body</th><th>Required?</th><th>Status</th></tr></thead><tbody>${docCheckRows}</tbody></table>
+  <h3>Uploaded Documents (${(student.documents||[]).length})</h3>
+  <table><thead><tr><th>File Name</th><th>Size</th><th>Uploaded</th><th>Status</th></tr></thead><tbody>${uploadedRows}</tbody></table>
+  <div style="margin-top:20px;text-align:center;font-size:10px;color:#94a3b8">ADVEX IMS · Student Profile · Printed: ${printDate}</div>
+  <script>window.onload=()=>window.print();</script>
+  </body></html>`;
+
+  const w = window.open("","_blank");
+  if (!w) { alert("Please allow pop-ups to print the report."); return; }
+  w.document.write(html); w.document.close();
+};
+
 /* ─────────────────────── TRANSCRIPT GENERATOR ─────────────────────── */
 const generateTranscript = (student, enrollment, data) => {
   // Find program: prefer enrollment.programId, fall back to first result's programId
