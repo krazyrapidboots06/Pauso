@@ -1,4 +1,6 @@
 // netlify/functions/create-payment-intent.mjs
+const PROCESSING_FEE_RATE = 0.05; // 5% processing fee passed to customer
+
 export const handler = async (event) => {
   if (event.httpMethod !== "POST") {
     return { statusCode: 405, body: "Method not allowed" };
@@ -17,35 +19,35 @@ export const handler = async (event) => {
 
     const cur = currency.toLowerCase();
 
+    // Add 4% processing fee
+    const processingFee = Math.round(amount * PROCESSING_FEE_RATE * 100) / 100;
+    const totalAmount = Math.round((amount + processingFee) * 100) / 100;
+
     // THB and HKD both use subunit x100 (satang / cent)
-    // Stripe allows THB as presentment currency — settles to HKD automatically
-    // Minimum: THB = 10 THB (1000 satang), HKD = 4 HKD (400 cents)
     let chargeAmount, chargeCurrency;
 
     if (cur === "thb") {
-      chargeAmount = Math.max(1000, Math.round(amount * 100)); // min 10 THB
+      chargeAmount = Math.max(1000, Math.round(totalAmount * 100)); // min 10 THB
       chargeCurrency = "thb";
     } else {
-      // Default: HKD (settlement currency of this account)
-      chargeAmount = Math.max(400, Math.round(amount * 100)); // min HK$4
+      chargeAmount = Math.max(400, Math.round(totalAmount * 100)); // min HK$4
       chargeCurrency = "hkd";
     }
 
     // THB equivalent for accounting
     let thbAmount = null;
     if (cur === "thb") {
-      thbAmount = amount; // already THB
+      thbAmount = totalAmount;
     } else {
-      // HKD → THB approximation for records
       try {
         const rateRes = await fetch("https://open.er-api.com/v6/latest/HKD");
         const rateData = await rateRes.json();
         const thbRate = rateData?.rates?.THB;
-        if (thbRate) thbAmount = Math.round(amount * thbRate);
+        if (thbRate) thbAmount = Math.round(totalAmount * thbRate);
       } catch (e) {
         console.warn("Exchange rate fetch failed:", e.message);
       }
-      if (!thbAmount) thbAmount = Math.round(amount * 4.6); // fallback
+      if (!thbAmount) thbAmount = Math.round(totalAmount * 4.6);
     }
 
     const params = new URLSearchParams({
@@ -56,6 +58,8 @@ export const handler = async (event) => {
       "metadata[source]": "advex-sms",
       "metadata[original_currency]": currency.toUpperCase(),
       "metadata[original_amount]": String(amount),
+      "metadata[processing_fee]": String(processingFee),
+      "metadata[total_charged]": String(totalAmount),
       "metadata[thb_equivalent]": String(thbAmount),
     });
     if (email) params.append("receipt_email", email);
@@ -80,9 +84,11 @@ export const handler = async (event) => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         clientSecret: data.client_secret,
-        thbAmount,
-        chargedAmount: (chargeAmount / 100).toFixed(2),
+        originalAmount: amount,
+        processingFee,
+        totalAmount,
         chargedCurrency: chargeCurrency.toUpperCase(),
+        thbAmount,
       }),
     };
   } catch (err) {

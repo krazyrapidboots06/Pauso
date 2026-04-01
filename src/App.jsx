@@ -5804,9 +5804,9 @@ function StudentApplicationForm({ programs, awardBodies, onClose }) {
                 <div style={{ fontSize: 38, fontWeight: 800, letterSpacing: "-0.5px" }}>{feeCurrency} {appFee.toLocaleString()}</div>
                 {payMethod === "card" && (
                   <div style={{ marginTop: 8, fontSize: 12, opacity: 0.85, background: "rgba(255,255,255,0.12)", borderRadius: 8, padding: "6px 12px", display: "inline-block" }}>
-                    <span>+ Processing fee (4%): {feeCurrency} {(appFee * 0.04).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                    <span>+ Processing fee (5%): {feeCurrency} {(appFee * 0.05).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                     <span style={{ marginLeft: 10, fontWeight: 700, fontSize: 13 }}>
-                      → Total: {feeCurrency} {(appFee * 1.04).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      → Total: {feeCurrency} {(appFee * 1.05).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </span>
                   </div>
                 )}
@@ -5860,10 +5860,10 @@ function StudentApplicationForm({ programs, awardBodies, onClose }) {
                     )}
                     <button onClick={payByCard} disabled={payLoading}
                       style={{ marginTop: 18, width: "100%", padding: "14px", background: payLoading ? "#94A3B8" : "linear-gradient(135deg,#3B82F6,#2563EB)", border: "none", borderRadius: 10, color: "#fff", fontSize: 15, fontWeight: 700, cursor: payLoading ? "not-allowed" : "pointer", fontFamily: "var(--font-body)", display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
-                      {payLoading ? "Processing…" : `🔒 Pay ${feeCurrency} ${(appFee * 1.04).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                      {payLoading ? "Processing…" : `🔒 Pay ${feeCurrency} ${(appFee * 1.05).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
                     </button>
                     <div style={{ marginTop: 10, fontSize: 11, color: "#94A3B8", textAlign: "center" }}>
-                      Includes 4% processing fee · 🔒 Secured by Stripe — card details never stored
+                      Includes 5% processing fee · 🔒 Secured by Stripe — card details never stored
                     </div>
                   </div>
                 )}
