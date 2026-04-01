@@ -5722,6 +5722,13 @@ const ApplicationsModule = ({ data, setData, onEmail }) => {
     }
   };
 
+  const deleteApp = (id) => {
+    if (confirm("Delete this application permanently?")) {
+      setData(d => ({ ...d, applications: (d.applications||[]).filter(a => a.id !== id) }));
+      setModal(null);
+    }
+  };
+
   const convertToStudent = (app) => {
     const prog = data.programs.find(p => p.id === app.programId || p.name === app.programName) || data.programs[0];
     const agency = app.agencyName ? data.agencies.find(a => a.name.toLowerCase().includes(app.agencyName.toLowerCase())) : null;
@@ -5853,6 +5860,7 @@ const ApplicationsModule = ({ data, setData, onEmail }) => {
                       <div style={{ display: "flex", gap: 4 }}>
                         <button className="btn btn-sm btn-ghost" onClick={() => { setSelected(app); setModal("view"); if (app.status === "new") updateStatus(app.id, "reviewing"); }}>View</button>
                         {app.status !== "converted" && <button className="btn btn-sm btn-primary" onClick={() => openConvert(app)}>→ Approve</button>}
+                        <button className="btn-icon" onClick={() => deleteApp(app.id)} style={{ color: "var(--accent-rose)" }} title="Delete application"><Icon name="trash" size={14}/></button>
                       </div>
                     </td>
                   </tr>
@@ -5882,6 +5890,7 @@ const ApplicationsModule = ({ data, setData, onEmail }) => {
                 </>
               )}
               <div style={{flex:1}}/>
+              <button className="btn-icon" onClick={() => deleteApp(selected.id)} style={{ color: "var(--accent-rose)" }} title="Delete application"><Icon name="trash" size={15}/></button>
               <button className="btn btn-ghost" onClick={() => setModal(null)}>Close</button>
               {selected.status !== "rejected" && selected.status !== "converted" && (
                 <button className="btn" style={{ background: "var(--accent-rose-soft)", color: "var(--accent-rose)" }}
