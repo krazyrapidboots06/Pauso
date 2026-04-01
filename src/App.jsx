@@ -1361,7 +1361,7 @@ const StudentsModule = ({ data, setData, onLog }) => {
                 <div style={{display:"grid",gridTemplateColumns:"2fr 1fr 1fr auto",gap:8,padding:"10px 12px",background:"var(--bg-surface)",alignItems:"center"}}>
                   <select value={enr.programId||""} onChange={e=>updateEnr({programId:e.target.value})} style={{padding:"8px 10px",background:"var(--bg-input)",border:"1px solid var(--border)",borderRadius:"var(--radius-sm)",color:"var(--text-primary)",fontSize:13,fontFamily:"var(--font-body)"}}>
                     <option value="">Select program...</option>
-                    {(data.programs||[]).map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
+                    {(data.programs||[]).filter(p => { const ab = (data.awardBodies||[]).find(a=>a.id===p.awardBodyId); return !ab || ab.status !== "Inactive"; }).map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
                   </select>
                   {(()=>{
                     const months=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
@@ -3093,7 +3093,7 @@ const AgencyPortalUser = ({ data, setData, user }) => {
             <div className="form-group"><label>Program *</label>
               <select value={studentForm.programId||""} onChange={e=>setStudentForm(f=>({...f,programId:e.target.value}))}>
                 <option value="">Select program...</option>
-                {(data.programs||[]).map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
+                {(data.programs||[]).filter(p => { const ab = (data.awardBodies||[]).find(a=>a.id===p.awardBodyId); return !ab || ab.status !== "Inactive"; }).map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
               </select>
             </div>
             <div className="form-group"><label>Intake</label>
@@ -4243,14 +4243,14 @@ const ProgramsModule = ({ data, setData, user }) => {
   };
 
   // ── Award Body CRUD ──
-  const openAddAB = () => { setAbForm({ name: "", contact: "", email: "", logo: "" }); setModal("addAB"); };
-  const openEditAB = (ab) => { setSelected(ab); setAbForm({ name: ab.name, contact: ab.contact||"", email: ab.email||"", status: ab.status||"Active", logo: ab.logo||"" }); setModal("editAB"); };
+  const openAddAB = () => { setAbForm({ name: "", contact: "", email: "" }); setModal("addAB"); };
+  const openEditAB = (ab) => { setSelected(ab); setAbForm({ name: ab.name, contact: ab.contact||"", email: ab.email||"", status: ab.status||"Active" }); setModal("editAB"); };
   const saveEditAB = () => {
-    setData(d => ({ ...d, awardBodies: (d.awardBodies||[]).map(a => a.id===selected.id ? { ...a, name: abForm.name, contact: abForm.contact, email: abForm.email, status: abForm.status||"Active", logo: abForm.logo||"" } : a) }));
+    setData(d => ({ ...d, awardBodies: (d.awardBodies||[]).map(a => a.id===selected.id ? { ...a, name: abForm.name, contact: abForm.contact, email: abForm.email, status: abForm.status||"Active" } : a) }));
     setModal(null);
   };
   const saveAB = () => {
-    const ab = { id: genId("AWB"), name: abForm.name, contact: abForm.contact, email: abForm.email, status: "Active", logo: abForm.logo||"" };
+    const ab = { id: genId("AWB"), name: abForm.name, contact: abForm.contact, email: abForm.email, status: "Active" };
     setData(d => ({ ...d, awardBodies: [...(d.awardBodies || []), ab] }));
     setModal(null);
   };
@@ -4258,16 +4258,6 @@ const ProgramsModule = ({ data, setData, user }) => {
     const linked = programs.filter(p => p.awardBodyId === id).length;
     if (linked > 0 && !confirm(`${linked} program(s) linked to this award body. Remove anyway?`)) return;
     setData(d => ({ ...d, awardBodies: (d.awardBodies || []).filter(a => a.id !== id) }));
-  };
-  const moveAB = (id, dir) => {
-    setData(d => {
-      const arr = [...(d.awardBodies || [])];
-      const idx = arr.findIndex(a => a.id === id);
-      const swap = idx + dir;
-      if (swap < 0 || swap >= arr.length) return d;
-      [arr[idx], arr[swap]] = [arr[swap], arr[idx]];
-      return { ...d, awardBodies: arr };
-    });
   };
 
   // ── Add Result ──
@@ -4387,20 +4377,11 @@ const ProgramsModule = ({ data, setData, user }) => {
           <div className="card">
             <div className="table-wrap">
               <table>
-                <thead><tr><th>Order</th><th>Logo</th><th>ID</th><th>Name</th><th>Contact</th><th>Programs</th><th>Status</th><th>Actions</th></tr></thead>
+                <thead><tr><th>ID</th><th>Name</th><th>Contact</th><th>Programs</th><th>Status</th><th>Actions</th></tr></thead>
                 <tbody>
-                  {awardBodies.length === 0 ? <tr><td colSpan={8} className="empty-state">No award bodies</td></tr> :
-                  awardBodies.map((a, idx) => (
+                  {awardBodies.length === 0 ? <tr><td colSpan={6} className="empty-state">No award bodies</td></tr> :
+                  awardBodies.map(a => (
                     <tr key={a.id}>
-                      <td style={{whiteSpace:"nowrap"}}>
-                        {user.role === "admin" && <div style={{display:"flex",flexDirection:"column",gap:2}}>
-                          <button className="btn-icon" onClick={() => moveAB(a.id, -1)} disabled={idx===0} style={{opacity:idx===0?0.3:1,padding:"1px 4px",fontSize:10}} title="Move up">▲</button>
-                          <button className="btn-icon" onClick={() => moveAB(a.id, 1)} disabled={idx===awardBodies.length-1} style={{opacity:idx===awardBodies.length-1?0.3:1,padding:"1px 4px",fontSize:10}} title="Move down">▼</button>
-                        </div>}
-                      </td>
-                      <td>
-                        {a.logo ? <img src={a.logo} alt={a.name} style={{width:40,height:40,objectFit:"contain",borderRadius:6,border:"1px solid #E2E8F0",background:"#fff",padding:2}} /> : <div style={{width:40,height:40,borderRadius:6,background:"#F1F5F9",display:"flex",alignItems:"center",justifyContent:"center",color:"#CBD5E1",fontSize:10}}>No logo</div>}
-                      </td>
                       <td style={{ fontWeight: 600, color: "var(--text-primary)" }}>{a.id}</td>
                       <td style={{ color: "var(--text-primary)" }}>{a.name}</td>
                       <td>{a.contact} ({a.email})</td>
@@ -4487,17 +4468,6 @@ const ProgramsModule = ({ data, setData, user }) => {
             <div className="form-group full"><label>Name</label><input value={abForm.name} onChange={e => setAbForm(f => ({ ...f, name: e.target.value }))} placeholder="e.g. Pearson (Edexcel)" /></div>
             <div className="form-group"><label>Contact</label><input value={abForm.contact} onChange={e => setAbForm(f => ({ ...f, contact: e.target.value }))} /></div>
             <div className="form-group"><label>Email</label><input value={abForm.email} onChange={e => setAbForm(f => ({ ...f, email: e.target.value }))} /></div>
-            <div className="form-group full"><label>Logo (optional)</label>
-              <div style={{display:"flex",alignItems:"center",gap:12}}>
-                {abForm.logo && <img src={abForm.logo} alt="logo preview" style={{width:56,height:56,objectFit:"contain",borderRadius:8,border:"1px solid #E2E8F0",background:"#fff",padding:4}}/>}
-                <div>
-                  <input type="file" accept="image/*" style={{display:"none"}} id="ab-logo-add" onChange={e=>{const f=e.target.files?.[0];if(!f)return;const r=new FileReader();r.onload=ev=>setAbForm(fm=>({...fm,logo:ev.target.result}));r.readAsDataURL(f);}}/>
-                  <label htmlFor="ab-logo-add" className="btn btn-ghost" style={{cursor:"pointer",fontSize:13}}>📁 Upload Logo</label>
-                  {abForm.logo && <button className="btn btn-ghost" style={{marginLeft:6,fontSize:12,color:"var(--accent-rose)"}} onClick={()=>setAbForm(f=>({...f,logo:""}))}>Remove</button>}
-                  <div style={{fontSize:11,color:"#94A3B8",marginTop:4}}>PNG, JPG — shown on Application Form</div>
-                </div>
-              </div>
-            </div>
           </div>
         </Modal>
       )}
@@ -4509,17 +4479,6 @@ const ProgramsModule = ({ data, setData, user }) => {
             <div className="form-group"><label>Contact</label><input value={abForm.contact} onChange={e => setAbForm(f => ({ ...f, contact: e.target.value }))} /></div>
             <div className="form-group"><label>Email</label><input value={abForm.email} onChange={e => setAbForm(f => ({ ...f, email: e.target.value }))} /></div>
             <div className="form-group"><label>Status</label><select value={abForm.status||"Active"} onChange={e => setAbForm(f => ({ ...f, status: e.target.value }))}><option>Active</option><option>Inactive</option></select></div>
-            <div className="form-group full"><label>Logo (optional)</label>
-              <div style={{display:"flex",alignItems:"center",gap:12}}>
-                {abForm.logo && <img src={abForm.logo} alt="logo preview" style={{width:56,height:56,objectFit:"contain",borderRadius:8,border:"1px solid #E2E8F0",background:"#fff",padding:4}}/>}
-                <div>
-                  <input type="file" accept="image/*" style={{display:"none"}} id="ab-logo-edit" onChange={e=>{const f=e.target.files?.[0];if(!f)return;const r=new FileReader();r.onload=ev=>setAbForm(fm=>({...fm,logo:ev.target.result}));r.readAsDataURL(f);}}/>
-                  <label htmlFor="ab-logo-edit" className="btn btn-ghost" style={{cursor:"pointer",fontSize:13}}>📁 Upload Logo</label>
-                  {abForm.logo && <button className="btn btn-ghost" style={{marginLeft:6,fontSize:12,color:"var(--accent-rose)"}} onClick={()=>setAbForm(f=>({...f,logo:""}))}>Remove</button>}
-                  <div style={{fontSize:11,color:"#94A3B8",marginTop:4}}>PNG, JPG — shown on Application Form</div>
-                </div>
-              </div>
-            </div>
           </div>
         </Modal>
       )}
@@ -5204,15 +5163,12 @@ function StudentApplicationForm({ programs, awardBodies, onClose }) {
               <div style={{ marginBottom: 20 }}>
                 <div style={{ fontSize: 12, fontWeight: 700, color: "#64748B", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 10 }}>Step 1 — Select Award Body</div>
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-                  {awardBodies.filter(ab => programs.some(p => p.awardBodyId === ab.id)).map(ab => {
+                  {awardBodies.filter(ab => ab.status !== "Inactive" && programs.some(p => p.awardBodyId === ab.id)).map(ab => {
                     const sel = selABId === ab.id;
                     return (
                       <div key={ab.id} onClick={() => { set("awardBodyId", ab.id); set("programId", ""); }} style={{ border: `2px solid ${sel?"#3B82F6":"#E2E8F0"}`, borderRadius: 10, padding: "14px 16px", cursor: "pointer", background: sel?"#EFF6FF":"#fff", transition: "all 0.15s", display: "flex", alignItems: "center", gap: 10 }}>
-                        <div style={{ width: 44, height: 44, borderRadius: 8, background: sel?"#EFF6FF":"#F8FAFC", border: `1px solid ${sel?"#BFDBFE":"#E2E8F0"}`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, overflow: "hidden" }}>
-                          {ab.logo
-                            ? <img src={ab.logo} alt={ab.name} style={{width:"100%",height:"100%",objectFit:"contain",padding:4}} />
-                            : <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={sel?"#3B82F6":"#94A3B8"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="8" r="6"/><path d="M12 14v7"/><path d="M9 17h6"/></svg>
-                          }
+                        <div style={{ width: 32, height: 32, borderRadius: 8, background: sel?"#3B82F6":"#E2E8F0", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, transition: "all 0.15s" }}>
+                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={sel?"#fff":"#64748B"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="8" r="6"/><path d="M12 14v7"/><path d="M9 17h6"/></svg>
                         </div>
                         <div>
                           <div style={{ fontSize: 13, fontWeight: 600, color: sel?"#1E40AF":"#1E293B" }}>{ab.name}</div>
@@ -5222,7 +5178,7 @@ function StudentApplicationForm({ programs, awardBodies, onClose }) {
                     );
                   })}
                 </div>
-                {awardBodies.filter(ab => programs.some(p => p.awardBodyId === ab.id)).length === 0 && (
+                {awardBodies.filter(ab => ab.status !== "Inactive" && programs.some(p => p.awardBodyId === ab.id)).length === 0 && (
                   <div style={{ padding: "16px", background: "#F8FAFC", borderRadius: 8, color: "#94A3B8", fontSize: 13, textAlign: "center" }}>No programs configured yet.</div>
                 )}
               </div>
@@ -5992,8 +5948,6 @@ export default function App() {
   // Initialize Google Auth
   useEffect(() => {
     Auth.initGoogleAuth().then(() => setAuthReady(true));
-    // Pre-load Blobs data so the public Application Form shows current programs/award bodies
-    Netlify.readData().then(stored => { if (stored) setData(stored); }).catch(() => {});
   }, []);
 
   // Debounced save to Drive
