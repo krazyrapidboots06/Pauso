@@ -1270,25 +1270,50 @@ const StudentsModule = ({ data, setData, onLog }) => {
           <h4 style={{fontSize:14,marginBottom:12,display:"flex",alignItems:"center",gap:8}}><Icon name="fees" size={16}/>Fee Records by Program</h4>
           {(()=>{
             const stuFees = data.fees.filter(f=>f.studentId===selected.id);
-            if (stuFees.length === 0) return <p className="text-sm" style={{color:"var(--text-muted)"}}>No fee records</p>;
-            const groups = {};
-            stuFees.forEach(f => { const key = f.programId || "__general__"; if (!groups[key]) groups[key] = []; groups[key].push(f); });
-            return Object.entries(groups).map(([progId, gFees]) => {
-              const prog = data.programs?.find(p=>p.id===progId);
-              const gTotal = gFees.reduce((s,f)=>s+f.amount,0);
-              const gPaid  = gFees.reduce((s,f)=>s+f.paid,0);
-              return (
-                <div key={progId} style={{marginBottom:16}}>
-                  <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:6}}>
-                    <span style={{fontSize:13,fontWeight:600,color:"var(--text-primary)"}}>{prog?.name||"General"}</span>
-                    <span style={{fontSize:12,color:gTotal-gPaid>0?"var(--accent-rose)":"var(--accent-emerald)"}}>Paid {formatCurrency(gPaid)} / {formatCurrency(gTotal)}</span>
+            const totalAmt = stuFees.reduce((s,f)=>s+f.amount,0);
+            const totalPaid = stuFees.reduce((s,f)=>s+f.paid,0);
+            const outstanding = totalAmt - totalPaid;
+            return (
+              <>
+                {stuFees.length > 0 && (
+                  <div style={{display:"flex",gap:10,marginBottom:14,flexWrap:"wrap"}}>
+                    <div style={{flex:1,minWidth:120,padding:"10px 14px",background:"rgba(245,158,11,0.08)",border:"1px solid rgba(245,158,11,0.25)",borderRadius:10}}>
+                      <div style={{fontSize:11,color:"var(--accent-amber)",fontWeight:600,marginBottom:2}}>ยอดค้างจ่าย (ลูกหนี้)</div>
+                      <div style={{fontSize:20,fontWeight:700,color:outstanding>0?"var(--accent-amber)":"var(--accent-emerald)"}}>{formatCurrency(outstanding)}</div>
+                    </div>
+                    <div style={{flex:1,minWidth:120,padding:"10px 14px",background:"rgba(16,185,129,0.07)",border:"1px solid rgba(16,185,129,0.2)",borderRadius:10}}>
+                      <div style={{fontSize:11,color:"var(--accent-emerald)",fontWeight:600,marginBottom:2}}>ชำระแล้ว</div>
+                      <div style={{fontSize:20,fontWeight:700,color:"var(--accent-emerald)"}}>{formatCurrency(totalPaid)}</div>
+                    </div>
+                    <div style={{flex:1,minWidth:120,padding:"10px 14px",background:"var(--bg-surface)",border:"1px solid var(--border)",borderRadius:10}}>
+                      <div style={{fontSize:11,color:"var(--text-muted)",fontWeight:600,marginBottom:2}}>ยอดรวมทั้งหมด</div>
+                      <div style={{fontSize:20,fontWeight:700,color:"var(--text-primary)"}}>{formatCurrency(totalAmt)}</div>
+                    </div>
                   </div>
-                  <table style={{width:"100%"}}><thead><tr><th>Description</th><th>Amount</th><th>Paid</th><th>Due</th><th>Status</th></tr></thead><tbody>
-                    {gFees.map(f=>(<tr key={f.id}><td>{f.description}</td><td>{formatCurrency(f.amount)}</td><td>{formatCurrency(f.paid)}</td><td style={{fontSize:12,color:f.status==="Overdue"?"var(--accent-rose)":"var(--text-secondary)"}}>{f.dueDate||"—"}</td><td><Badge type={f.status.toLowerCase()}>{f.status}</Badge></td></tr>))}
-                  </tbody></table>
-                </div>
-              );
-            });
+                )}
+                {stuFees.length === 0 && <p className="text-sm" style={{color:"var(--text-muted)"}}>No fee records yet</p>}
+                {(()=>{
+                  if (stuFees.length === 0) return null;
+                  const groups = {};
+                  stuFees.forEach(f => { const key = f.programId || "__general__"; if (!groups[key]) groups[key] = []; groups[key].push(f); });
+                  return Object.entries(groups).map(([progId, gFees]) => {
+                    const prog = data.programs?.find(p=>p.id===progId);
+                    const gTotal = gFees.reduce((s,f)=>s+f.amount,0);
+                    const gPaid  = gFees.reduce((s,f)=>s+f.paid,0);
+                    return (
+                      <div key={progId} style={{marginBottom:16}}>
+                        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:6}}>
+                          <span style={{fontSize:13,fontWeight:600,color:"var(--text-primary)"}}>{prog?.name||"General"}</span>
+                          <span style={{fontSize:12,color:gTotal-gPaid>0?"var(--accent-rose)":"var(--accent-emerald)"}}>Paid {formatCurrency(gPaid)} / {formatCurrency(gTotal)}</span>
+                        </div>
+                        <table style={{width:"100%"}}><thead><tr><th>Description</th><th>Amount</th><th>Paid</th><th>Due</th><th>Status</th></tr></thead><tbody>
+                          {gFees.map(f=>(<tr key={f.id}><td>{f.description}</td><td>{formatCurrency(f.amount)}</td><td>{formatCurrency(f.paid)}</td><td style={{fontSize:12,color:f.status==="Overdue"?"var(--accent-rose)":"var(--text-secondary)"}}>{f.dueDate||"—"}</td><td><Badge type={f.status.toLowerCase()}>{f.status}</Badge></td></tr>))}
+                        </tbody></table>
+                      </div>
+                    );
+                  });
+                })()}
+              </>);
           })()}
           <hr className="divider" />
           <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:12}}>
@@ -5586,6 +5611,12 @@ const ApplicationsModule = ({ data, setData, onEmail }) => {
   const [selected, setSelected] = useState(null);
   const [fetching, setFetching] = useState(false);
   const [lastFetched, setLastFetched] = useState(null);
+  const [feePlan, setFeePlan] = useState({ applicationFee: "", installments: [{ amount: "", dueDate: "" }] });
+
+  const addInstallment = () => setFeePlan(f => ({ ...f, installments: [...f.installments, { amount: "", dueDate: "" }] }));
+  const removeInstallment = (i) => setFeePlan(f => ({ ...f, installments: f.installments.filter((_,j) => j !== i) }));
+  const updateInstallment = (i, field, val) => setFeePlan(f => ({ ...f, installments: f.installments.map((ins,j) => j===i ? {...ins,[field]:val} : ins) }));
+  const openConvert = (app) => { setSelected(app); setFeePlan({ applicationFee: app.feePlan?.applicationFee||"", installments: app.feePlan?.installments||[{ amount: "", dueDate: "" }] }); setModal("convert"); };
 
   const apps = (data.applications || []);
   const filtered = apps.filter(a => {
@@ -5683,28 +5714,45 @@ const ApplicationsModule = ({ data, setData, onEmail }) => {
   const convertToStudent = (app) => {
     const prog = data.programs.find(p => p.id === app.programId || p.name === app.programName) || data.programs[0];
     const agency = app.agencyName ? data.agencies.find(a => a.name.toLowerCase().includes(app.agencyName.toLowerCase())) : null;
+    const studentId = genId("STU");
+    const enrollId = genId("ENR");
+    const now = new Date().toISOString().slice(0, 10);
     const newStudent = {
-      id: genId("STU"),
+      id: studentId,
       firstName: app.firstName, lastName: app.lastName,
       email: app.email, phone: app.phone || "",
       dob: app.dob || "", gender: app.gender || "",
-      nationality: app.nationality || "", passport: app.passport || "",
+      nationality: app.nationality || "", passportNumber: app.passport || "",
       address: app.address || "",
+      enrollments: [{ id: enrollId, programId: prog?.id || "", intake: app.intake || "", status: "Active", enrollDate: now }],
       programId: prog?.id || "",
       intake: app.intake || "",
-      status: "Pending",
+      status: "Active",
       agencyId: agency?.id || "",
-      enrollDate: new Date().toISOString().slice(0, 10),
+      enrollDate: now,
       photo: null, documents: [],
       applicationRef: app.ref || app.id,
     };
+
+    // Build fee records from feePlan
+    const newFees = [];
+    const progName = prog?.name || "Program";
+    if (Number(feePlan.applicationFee) > 0) {
+      newFees.push({ id: genId("FEE"), studentId, enrollmentId: enrollId, programId: prog?.id||"", description: `Application Fee — ${progName}`, amount: Number(feePlan.applicationFee), paid: 0, dueDate: now, paidDate: null, status: "Pending", method: null, receipt: null });
+    }
+    (feePlan.installments || []).forEach((inst, i) => {
+      if (!Number(inst.amount)) return;
+      newFees.push({ id: genId("FEE"), studentId, enrollmentId: enrollId, programId: prog?.id||"", description: `Installment ${i + 1} — ${progName}`, amount: Number(inst.amount), paid: 0, dueDate: inst.dueDate || "", paidDate: null, status: "Pending", method: null, receipt: null });
+    });
+
     setData(d => ({
       ...d,
       students: [...(d.students || []), newStudent],
-      applications: (d.applications||[]).map(a => a.id === app.id ? { ...a, status: "converted", convertedStudentId: newStudent.id } : a),
+      fees: [...(d.fees || []), ...newFees],
+      applications: (d.applications||[]).map(a => a.id === app.id ? { ...a, status: "converted", convertedStudentId: newStudent.id, feePlan } : a),
     }));
     setModal(null);
-    alert(`✓ Student created: ${newStudent.firstName} ${newStudent.lastName} (${newStudent.id})`);
+    alert(`✓ Student created: ${newStudent.firstName} ${newStudent.lastName} (${newStudent.id})${newFees.length > 0 ? ` · ${newFees.length} fee record(s) added` : ""}`);
     if (onEmail) onEmail("status_changed", { ...app, status: "converted" }, {});
   };
 
@@ -5793,7 +5841,7 @@ const ApplicationsModule = ({ data, setData, onEmail }) => {
                     <td>
                       <div style={{ display: "flex", gap: 4 }}>
                         <button className="btn btn-sm btn-ghost" onClick={() => { setSelected(app); setModal("view"); if (app.status === "new") updateStatus(app.id, "reviewing"); }}>View</button>
-                        {app.status !== "converted" && <button className="btn btn-sm btn-primary" onClick={() => { setSelected(app); setModal("convert"); }}>→ Student</button>}
+                        {app.status !== "converted" && <button className="btn btn-sm btn-primary" onClick={() => openConvert(app)}>→ Approve</button>}
                       </div>
                     </td>
                   </tr>
@@ -5829,7 +5877,7 @@ const ApplicationsModule = ({ data, setData, onEmail }) => {
                   onClick={() => { updateStatus(selected.id, "rejected"); setModal(null); }}>Reject</button>
               )}
               {selected.status !== "converted" && (
-                <button className="btn btn-primary" onClick={() => setModal("convert")}>Convert to Student →</button>
+                <button className="btn btn-primary" onClick={() => openConvert(selected)}>Approve → Create Student</button>
               )}
             </div>
           }>
@@ -5858,14 +5906,58 @@ const ApplicationsModule = ({ data, setData, onEmail }) => {
       )}
 
       {modal === "convert" && selected && (
-        <Modal title="Convert to Student Record" onClose={() => setModal(null)}
-          footer={<><button className="btn btn-ghost" onClick={() => setModal(null)}>Cancel</button><button className="btn btn-primary" onClick={() => convertToStudent(selected)}>Create Student Record</button></>}>
-          <p style={{ color: "var(--text-secondary)", fontSize: 14, marginBottom: 16 }}>
-            This will create a new student record for <strong style={{ color: "var(--text-primary)" }}>{selected.firstName} {selected.lastName}</strong>. All data will be transferred automatically.
-          </p>
-          <div style={{ padding: "10px 14px", background: "var(--accent-blue-soft)", borderRadius: 8, border: "1px solid rgba(59,130,246,0.2)", fontSize: 13, color: "var(--accent-blue)" }}>
-            Program: <strong>{selected.programName || "—"}</strong> · Intake: <strong>{selected.intake || "—"}</strong>
+        <Modal title={`Approve Application — ${selected.firstName} ${selected.lastName}`} onClose={() => setModal(null)}
+          footer={<><button className="btn btn-ghost" onClick={() => setModal(null)}>Cancel</button><button className="btn btn-primary" onClick={() => convertToStudent(selected)}>✓ Approve &amp; Create Student</button></>}>
+          {/* Summary */}
+          <div style={{ padding: "10px 14px", background: "var(--accent-blue-soft)", borderRadius: 8, border: "1px solid rgba(59,130,246,0.2)", fontSize: 13, color: "var(--accent-blue)", marginBottom: 20 }}>
+            <strong>{selected.programName || "—"}</strong> · Intake: <strong>{selected.intake || "—"}</strong> · {selected.awardBodyName || ""}
           </div>
+          {/* Fee Plan */}
+          <div style={{ marginBottom: 6, fontSize: 13, fontWeight: 700, color: "var(--text-primary)", display: "flex", alignItems: "center", gap: 6 }}>
+            <Icon name="fees" size={15}/> Fee Plan (ลูกหนี้)
+          </div>
+          <p style={{ fontSize: 12, color: "var(--text-muted)", marginBottom: 14 }}>กรอก installment และ due date — จะถูกบันทึกเป็นลูกหนี้ทันทีที่ Approve</p>
+          {/* Application Fee */}
+          <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 12 }}>
+            <div style={{ fontSize: 12, fontWeight: 600, color: "var(--text-secondary)", width: 110, flexShrink: 0 }}>Application Fee</div>
+            <input
+              type="number" placeholder="0" value={feePlan.applicationFee}
+              onChange={e => setFeePlan(f => ({ ...f, applicationFee: e.target.value }))}
+              style={{ width: 130, padding: "7px 10px", background: "var(--bg-input)", border: "1px solid var(--border)", borderRadius: "var(--radius-sm)", fontSize: 13 }}
+            />
+            <span style={{ fontSize: 12, color: "var(--text-muted)" }}>THB (due immediately)</span>
+          </div>
+          {/* Installments */}
+          <div style={{ fontSize: 12, fontWeight: 600, color: "var(--text-secondary)", marginBottom: 8 }}>Installments</div>
+          {feePlan.installments.map((inst, i) => (
+            <div key={i} style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
+              <span style={{ fontSize: 12, color: "var(--text-muted)", width: 24, textAlign: "right", flexShrink: 0 }}>#{i+1}</span>
+              <input
+                type="number" placeholder="Amount (THB)" value={inst.amount}
+                onChange={e => updateInstallment(i, "amount", e.target.value)}
+                style={{ flex: 1, padding: "7px 10px", background: "var(--bg-input)", border: "1px solid var(--border)", borderRadius: "var(--radius-sm)", fontSize: 13 }}
+              />
+              <input
+                type="date" value={inst.dueDate}
+                onChange={e => updateInstallment(i, "dueDate", e.target.value)}
+                style={{ flex: 1, padding: "7px 10px", background: "var(--bg-input)", border: "1px solid var(--border)", borderRadius: "var(--radius-sm)", fontSize: 13 }}
+              />
+              {feePlan.installments.length > 1 && (
+                <button className="btn-icon" onClick={() => removeInstallment(i)} style={{ color: "var(--accent-rose)", flexShrink: 0 }}><Icon name="trash" size={14}/></button>
+              )}
+            </div>
+          ))}
+          <button className="btn btn-ghost" onClick={addInstallment} style={{ fontSize: 12, marginTop: 4 }}>+ Add Installment</button>
+          {/* Total */}
+          {(() => {
+            const total = Number(feePlan.applicationFee||0) + feePlan.installments.reduce((s,i)=>s+Number(i.amount||0),0);
+            return total > 0 ? (
+              <div style={{ marginTop: 16, padding: "10px 14px", background: "rgba(245,158,11,0.08)", border: "1px solid rgba(245,158,11,0.25)", borderRadius: 8, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <span style={{ fontSize: 13, fontWeight: 600, color: "var(--accent-amber)" }}>ยอดลูกหนี้ทั้งหมด</span>
+                <span style={{ fontSize: 16, fontWeight: 700, color: "var(--accent-amber)" }}>฿{total.toLocaleString()}</span>
+              </div>
+            ) : null;
+          })()}
         </Modal>
       )}
     </div>
