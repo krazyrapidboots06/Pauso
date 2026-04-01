@@ -5126,6 +5126,32 @@ const UsersModule = ({ data, setData, onLog }) => {
   const [form, setForm] = useState({});
   const [newPw, setNewPw] = useState("");
   const [pwMsg, setPwMsg] = useState("");
+  const [resetConfirm, setResetConfirm] = useState("");
+  const [resetDone, setResetDone] = useState(false);
+
+  const doReset = () => {
+    if (resetConfirm !== "RESET") return;
+    // Clear operational data, keep structural data
+    setData(d => ({
+      ...d,
+      fees: [],
+      transactions: [],
+      applications: [],
+      approvalQueue: [],
+      results: [],
+      activityLog: [],
+      students: (d.students || []).map(s => ({
+        ...s,
+        enrollments: [],
+        documents: [],
+        photo: null,
+      })),
+    }));
+    if (onLog) onLog("Reset Operational Data", "Cleared: fees, transactions, applications, approvalQueue, results, activityLog, student enrollments & documents");
+    setResetDone(true);
+    setResetConfirm("");
+    setTimeout(() => { setModal(null); setResetDone(false); }, 2500);
+  };
 
   const users = data.users || [];
   const pendingUsers = users.filter(u => u.role === "pending");
@@ -5243,7 +5269,10 @@ const UsersModule = ({ data, setData, onLog }) => {
       <div className="page-header">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
           <div><h1>User Management</h1><p>Manage staff accounts and access roles</p></div>
-          <button className="btn btn-primary" onClick={openAdd}><Icon name="plus" size={15} /> Add User</button>
+          <div style={{display:"flex",gap:8}}>
+            <button className="btn btn-primary" onClick={openAdd}><Icon name="plus" size={15} /> Add User</button>
+            <button className="btn" style={{background:"rgba(244,63,94,0.1)",color:"var(--accent-rose)",border:"1px solid rgba(244,63,94,0.3)"}} onClick={()=>{setResetConfirm("");setResetDone(false);setModal("reset");}}>🗑 Reset Data</button>
+          </div>
         </div>
       </div>
 
@@ -5318,6 +5347,59 @@ const UsersModule = ({ data, setData, onLog }) => {
       </div>
 
       </>)}
+      {modal === "reset" && (
+        <PagePanel title="Reset Operational Data" onClose={()=>setModal(null)}>
+          <div style={{maxWidth:520}}>
+            <div style={{background:"rgba(244,63,94,0.07)",border:"1px solid rgba(244,63,94,0.25)",borderRadius:12,padding:"20px 24px",marginBottom:24}}>
+              <div style={{fontSize:16,fontWeight:700,color:"var(--accent-rose)",marginBottom:10}}>⚠️ This action cannot be undone</div>
+              <div style={{fontSize:13,color:"var(--text-secondary)",lineHeight:1.7}}>
+                The following data will be <strong>permanently deleted</strong>:
+              </div>
+              <ul style={{fontSize:13,color:"var(--accent-rose)",marginTop:10,paddingLeft:20,lineHeight:2}}>
+                <li>Student enrollments &amp; documents</li>
+                <li>All fee records</li>
+                <li>All finance transactions</li>
+                <li>All applications</li>
+                <li>Approval queue</li>
+                <li>All student results / grades</li>
+                <li>Activity log</li>
+              </ul>
+            </div>
+            <div style={{background:"rgba(16,185,129,0.07)",border:"1px solid rgba(16,185,129,0.25)",borderRadius:12,padding:"16px 20px",marginBottom:24}}>
+              <div style={{fontSize:13,fontWeight:600,color:"#10B981",marginBottom:8}}>✅ The following will be KEPT:</div>
+              <div style={{fontSize:13,color:"var(--text-secondary)",lineHeight:2}}>
+                Students (names, profiles) · Programs &amp; Units · Award Bodies &amp; Frameworks · Users &amp; Roles · Partners / Agencies
+              </div>
+            </div>
+            {!resetDone ? (
+              <div className="form-group">
+                <label style={{fontWeight:600,color:"var(--text-primary)"}}>Type <span style={{fontFamily:"monospace",background:"var(--bg-surface)",padding:"2px 8px",borderRadius:4,color:"var(--accent-rose)"}}>RESET</span> to confirm</label>
+                <input
+                  value={resetConfirm}
+                  onChange={e=>setResetConfirm(e.target.value)}
+                  placeholder="Type RESET here..."
+                  style={{fontFamily:"monospace",fontSize:15,letterSpacing:2}}
+                  autoFocus
+                />
+                <button
+                  className="btn"
+                  style={{marginTop:12,width:"100%",padding:"12px",background:resetConfirm==="RESET"?"var(--accent-rose)":"var(--bg-surface)",color:resetConfirm==="RESET"?"#fff":"var(--text-muted)",border:"none",fontSize:14,fontWeight:600,borderRadius:8,cursor:resetConfirm==="RESET"?"pointer":"default",transition:"all 0.2s"}}
+                  onClick={doReset}
+                  disabled={resetConfirm !== "RESET"}
+                >
+                  🗑 Permanently Reset Operational Data
+                </button>
+              </div>
+            ) : (
+              <div style={{textAlign:"center",padding:"24px 0"}}>
+                <div style={{fontSize:40,marginBottom:12}}>✅</div>
+                <div style={{fontSize:16,fontWeight:700,color:"#10B981"}}>Reset Complete</div>
+                <div style={{fontSize:13,color:"var(--text-secondary)",marginTop:6}}>All operational data has been cleared. System is ready for live use.</div>
+              </div>
+            )}
+          </div>
+        </PagePanel>
+      )}
       {(modal === "edit" || modal === "add") && (
         <PagePanel
           title={modal === "add" ? "Add New User" : `Edit User — ${selected?.name || selected?.email}`}
