@@ -280,6 +280,12 @@ body, #root { font-family: var(--font-body); background: var(--bg-deep); color: 
 .sidebar-user .info .role { color: #64748B; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; }
 .main-content { flex: 1; margin-left: 260px; padding: 28px 32px; min-height: 100vh; }
 .page-header { margin-bottom: 28px; }
+.capacity-banner { display: flex; align-items: flex-start; gap: 14px; padding: 14px 18px; border-radius: 12px; margin-bottom: 20px; font-size: 13px; line-height: 1.5; }
+.capacity-banner.warn { background: rgba(245,158,11,0.1); border: 1px solid rgba(245,158,11,0.35); color: var(--accent-amber); }
+.capacity-banner.danger { background: rgba(239,68,68,0.08); border: 1px solid rgba(239,68,68,0.3); color: #DC2626; }
+.capacity-banner-icon { font-size: 20px; flex-shrink: 0; line-height: 1; }
+.capacity-banner-title { font-weight: 700; margin-bottom: 2px; }
+.capacity-banner-body { color: var(--text-secondary); font-size: 12px; }
 .page-header h1 { font-family: var(--font-display); font-size: 28px; margin-bottom: 4px; }
 .page-header p { color: var(--text-secondary); font-size: 14px; }
 
@@ -818,6 +824,28 @@ const Dashboard = ({ data, userRole = "admin", userRoles = [] }) => {
   return (
     <div>
       <div className="page-header"><h1>Dashboard</h1><p>Overview of your school operations</p></div>
+      {(()=>{
+        const total = students.length;
+        if (total >= 500) return (
+          <div className="capacity-banner danger">
+            <div className="capacity-banner-icon">🔴</div>
+            <div>
+              <div className="capacity-banner-title">ระบบมีนักเรียน {total} คน — ถึงเวลา Optimize แล้ว</div>
+              <div className="capacity-banner-body">ขนาดข้อมูลเริ่มส่งผลต่อความเร็ว แนะนำปรึกษาการแยก Blob หรือย้ายไป Supabase เพื่อประสิทธิภาพระยะยาว</div>
+            </div>
+          </div>
+        );
+        if (total >= 300) return (
+          <div className="capacity-banner warn">
+            <div className="capacity-banner-icon">⚠️</div>
+            <div>
+              <div className="capacity-banner-title">นักเรียน {total} คน — เริ่มเข้าใกล้ 500 คน</div>
+              <div className="capacity-banner-body">ระบบยังทำงานได้ดี แต่ควรเริ่มวางแผน optimize ก่อนถึง 500 คน — ปรึกษา Claude เพื่อเตรียมการได้เลย</div>
+            </div>
+          </div>
+        );
+        return null;
+      })()}
       <div className="stat-grid">
         <div className="stat-card stat-blue"><div className="label">Active Students</div><div className="value">{activeStudents}</div><div className="sub">of {students.length} total</div></div>
         {canSeeFinance && <div className="stat-card stat-emerald"><div className="label">Total Revenue</div><div className="value">{formatCurrency(totalRevenue)}</div><div className="sub">All time income</div></div>}
