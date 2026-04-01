@@ -5620,14 +5620,20 @@ const ApplicationsModule = ({ data, setData, onEmail }) => {
   const [filter, setFilter] = useState("all");
   const [modal, setModal] = useState(null);
   const [selected, setSelected] = useState(null);
+  const [step, setStep] = useState(1); // 1=review, 2=payment, 3=evidence
   const [fetching, setFetching] = useState(false);
   const [lastFetched, setLastFetched] = useState(null);
-  const [feePlan, setFeePlan] = useState({ applicationFee: "", installments: [{ amount: "", dueDate: "" }] });
 
-  const addInstallment = () => setFeePlan(f => ({ ...f, installments: [...f.installments, { amount: "", dueDate: "" }] }));
+  // Step 1 state
+  const [docChecklist, setDocChecklist] = useState({});
+  const [reviewDecision, setReviewDecision] = useState("");
+  const [reviewComment, setReviewComment] = useState("");
+
+  // Step 2 state
+  const [feePlan, setFeePlan] = useState({ applicationFee: "", installments: [{ id: genId("INS"), amount: "", dueDate: "", note: "" }] });
+  const addInstallment = () => setFeePlan(f => ({ ...f, installments: [...f.installments, { id: genId("INS"), amount: "", dueDate: "", note: "" }] }));
   const removeInstallment = (i) => setFeePlan(f => ({ ...f, installments: f.installments.filter((_,j) => j !== i) }));
   const updateInstallment = (i, field, val) => setFeePlan(f => ({ ...f, installments: f.installments.map((ins,j) => j===i ? {...ins,[field]:val} : ins) }));
-  const openConvert = (app) => { setSelected(app); setFeePlan({ applicationFee: app.feePlan?.applicationFee||"", installments: app.feePlan?.installments||[{ amount: "", dueDate: "" }] }); setModal("convert"); };
 
   const apps = (data.applications || []);
   const filtered = apps.filter(a => {
@@ -5637,89 +5643,126 @@ const ApplicationsModule = ({ data, setData, onEmail }) => {
     return mQ && mS;
   });
 
+  // Status config
+  const STATUS_CONFIG = {
+    new:               { label: "New",               badge: "pending",  color: "#F59E0B" },
+    reviewing:         { label: "Reviewing",          badge: "partial",  color: "#8B5CF6" },
+    accepted:          { label: "Accepted",           badge: "active",   color: "#10B981" },
+    accepted_condition:{ label: "Accepted (Cond.)",   badge: "partial",  color: "#3B82F6" },
+    under_review:      { label: "Under Review",       badge: "pending",  color: "#F59E0B" },
+    rejected:          { label: "Rejected",           badge: "inactive", color: "#EF4444" },
+    payment_scheduled: { label: "Payment Scheduled",  badge: "partial",  color: "#06B6D4" },
+    converted:         { label: "Converted",          badge: "active",   color: "#10B981" },
+  };
+
   const counts = {
     total: apps.length,
     new: apps.filter(a => a.status === "new").length,
-    reviewing: apps.filter(a => a.status === "reviewing").length,
+    pending_review: apps.filter(a => ["reviewing","under_review"].includes(a.status)).length,
+    accepted: apps.filter(a => ["accepted","accepted_condition","payment_scheduled"].includes(a.status)).length,
     converted: apps.filter(a => a.status === "converted").length,
   };
 
-  // Fetch from Netlify Forms API
-  const fetchFromNetlify = async () => {
-    setFetching(true);
-    try {
-      // 1. Get list of forms
-      const formsRes = await fetch(
-        `https://api.netlify.com/api/v1/sites/${NETLIFY_SITE_ID}/forms`,
-        { headers: { Authorization: `Bearer ${NETLIFY_API_TOKEN}` } }
-      );
-      if (!formsRes.ok) throw new Error("Cannot reach Netlify API");
-      const forms = await formsRes.json();
-      const appForm = forms.find(f => f.name === "student-application");
-      if (!appForm) { alert("No form submissions found yet. Share the application URL with prospective students."); setFetching(false); return; }
-
-      // 2. Get submissions
-      const subsRes = await fetch(
-        `https://api.netlify.com/api/v1/forms/${appForm.id}/submissions?per_page=100`,
-        { headers: { Authorization: `Bearer ${NETLIFY_API_TOKEN}` } }
-      );
-      if (!subsRes.ok) throw new Error("Cannot fetch submissions");
-      const submissions = await subsRes.json();
-
-      // 3. Convert to application objects and merge (avoid duplicates by ref)
-      const existingRefs = new Set(apps.map(a => a.ref));
-      const newApps = [];
-      for (const sub of submissions) {
-        const d = sub.data || {};
-        const ref = d.ref || sub.id;
-        if (existingRefs.has(ref)) continue;
-        newApps.push({
-          id: ref, ref,
-          status: "new",
-          submittedAt: sub.created_at || new Date().toISOString(),
-          firstName: d.firstName || "",
-          lastName: d.lastName || "",
-          email: d.email || "",
-          phone: d.phone || "",
-          dob: d.dob || "",
-          gender: d.gender || "",
-          nationality: d.nationality || "",
-          passport: d.passport || "",
-          address: d.address || "",
-          programId: d.programId || "",
-          programName: d.programName || "",
-          awardBodyId: d.awardBodyId || "",
-          awardBodyName: d.awardBodyName || "",
-          intake: d.intake || "",
-          agencyName: d.agencyName || "",
-          howHeard: d.howHeard || "",
-          docCount: d.docCount || "0",
-          docs: {},
-        });
-      }
-
-      if (newApps.length > 0) {
-        setData(d => ({ ...d, applications: [...newApps, ...(d.applications || [])] }));
-        setLastFetched(new Date());
-        alert(`✓ Imported ${newApps.length} new application${newApps.length > 1 ? "s" : ""} from Netlify Forms.`);
-        // Send email notification for each new application
-        if (onEmail) newApps.forEach(app => onEmail("new_application", app));
-      } else {
-        setLastFetched(new Date());
-        alert("No new applications to import. All submissions are already synced.");
-      }
-    } catch (e) {
-      alert("Error fetching from Netlify: " + e.message);
+  // Open modal helpers
+  const openApp = (app) => {
+    setSelected(app);
+    setStep(1);
+    setDocChecklist(app.docChecklist || {});
+    setReviewDecision(app.reviewDecision || "");
+    setReviewComment(app.reviewComment || "");
+    setFeePlan(app.feePlan || { applicationFee: "", installments: [{ id: genId("INS"), amount: "", dueDate: "", note: "" }] });
+    setModal("app");
+    if (app.status === "new") {
+      setData(d => ({ ...d, applications: (d.applications||[]).map(a => a.id === app.id ? { ...a, status: "reviewing" } : a) }));
     }
-    setFetching(false);
   };
 
-  const updateStatus = (id, status, reviewNote = "") => {
-    setData(d => ({ ...d, applications: (d.applications||[]).map(a => a.id === id ? { ...a, status, reviewNote } : a) }));
-    if (onEmail && (status === "rejected" || status === "converted" || status === "approved")) {
-      const app = (data.applications||[]).find(a => a.id === id);
-      if (app) onEmail("status_changed", { ...app, status }, { reviewNote });
+  const saveStep1 = () => {
+    if (!reviewDecision) { alert("Please select a decision before saving."); return; }
+    const statusMap = { accepted: "accepted", accepted_condition: "accepted_condition", under_review: "under_review", rejected: "rejected" };
+    const newStatus = statusMap[reviewDecision] || "reviewing";
+    setData(d => ({ ...d, applications: (d.applications||[]).map(a =>
+      a.id === selected.id ? { ...a, status: newStatus, reviewDecision, reviewComment, docChecklist, reviewedAt: new Date().toISOString().slice(0,10) } : a
+    )}));
+    setSelected(s => ({ ...s, status: newStatus, reviewDecision, reviewComment, docChecklist }));
+    if (onEmail && (reviewDecision === "rejected" || reviewDecision === "accepted" || reviewDecision === "accepted_condition")) {
+      onEmail("status_changed", { ...selected, status: newStatus }, { reviewComment });
     }
+    if (reviewDecision !== "rejected") setStep(2);
+  };
+
+  const saveStep2 = () => {
+    const hasInstallments = feePlan.installments.some(i => Number(i.amount) > 0);
+    const hasFees = Number(feePlan.applicationFee) > 0 || hasInstallments;
+    if (!hasFees) { alert("Please enter at least one fee amount."); return; }
+    setData(d => ({ ...d, applications: (d.applications||[]).map(a =>
+      a.id === selected.id ? { ...a, feePlan, status: "payment_scheduled" } : a
+    )}));
+    setSelected(s => ({ ...s, feePlan, status: "payment_scheduled" }));
+    setStep(3);
+  };
+
+  const uploadEvidence = (instId, file) => {
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const updatedFeePlan = {
+        ...selected.feePlan,
+        installments: (selected.feePlan?.installments||[]).map(i =>
+          i.id === instId ? { ...i, evidenceFile: file.name, evidenceData: ev.target.result, evidenceUploadedAt: new Date().toISOString() } : i
+        ),
+      };
+      setData(d => ({ ...d, applications: (d.applications||[]).map(a =>
+        a.id === selected.id ? { ...a, feePlan: updatedFeePlan } : a
+      )}));
+      setSelected(s => ({ ...s, feePlan: updatedFeePlan }));
+      setFeePlan(updatedFeePlan);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const convertToStudent = () => {
+    const app = selected;
+    const prog = data.programs.find(p => p.id === app.programId || p.name === app.programName) || data.programs[0];
+    const agency = app.agencyName ? data.agencies.find(a => a.name.toLowerCase().includes(app.agencyName.toLowerCase())) : null;
+    const studentId = genId("STU");
+    const enrollId = genId("ENR");
+    const now = new Date().toISOString().slice(0,10);
+    const fp = app.feePlan || feePlan;
+    const progName = prog?.name || "Program";
+
+    const newStudent = {
+      id: studentId,
+      firstName: app.firstName, lastName: app.lastName,
+      email: app.email, phone: app.phone || "",
+      dob: app.dob || "", gender: app.gender || "",
+      nationality: app.nationality || "", passportNumber: app.passport || "",
+      address: app.address || "",
+      enrollments: [{ id: enrollId, programId: prog?.id || "", intake: app.intake || "", status: "Active", enrollDate: now }],
+      programId: prog?.id || "", intake: app.intake || "",
+      status: "Active", agencyId: agency?.id || "",
+      enrollDate: now, photo: null, documents: [],
+      applicationRef: app.ref || app.id,
+    };
+
+    const newFees = [];
+    if (Number(fp.applicationFee) > 0) {
+      newFees.push({ id: genId("FEE"), studentId, enrollmentId: enrollId, programId: prog?.id||"", description: `Application Fee — ${progName}`, amount: Number(fp.applicationFee), paid: 0, dueDate: now, paidDate: null, status: "Pending", method: null, receipt: null });
+    }
+    (fp.installments||[]).forEach((inst,i) => {
+      if (!Number(inst.amount)) return;
+      const hasPaid = !!inst.evidenceFile;
+      newFees.push({ id: genId("FEE"), studentId, enrollmentId: enrollId, programId: prog?.id||"", description: `Installment ${i+1} — ${progName}`, amount: Number(inst.amount), paid: hasPaid ? Number(inst.amount) : 0, dueDate: inst.dueDate||"", paidDate: hasPaid ? now : null, status: hasPaid ? "Paid" : "Pending", method: hasPaid ? "Evidence" : null, receipt: inst.evidenceFile || null });
+    });
+
+    setData(d => ({
+      ...d,
+      students: [...(d.students||[]), newStudent],
+      fees: [...(d.fees||[]), ...newFees],
+      applications: (d.applications||[]).map(a => a.id === app.id ? { ...a, status: "converted", convertedStudentId: newStudent.id } : a),
+    }));
+    setModal(null);
+    alert(`✓ Student created: ${newStudent.firstName} ${newStudent.lastName} (${newStudent.id}) · ${newFees.length} fee record(s) added`);
+    if (onEmail) onEmail("status_changed", { ...app, status: "converted" }, {});
   };
 
   const deleteApp = (id) => {
@@ -5729,257 +5772,503 @@ const ApplicationsModule = ({ data, setData, onEmail }) => {
     }
   };
 
-  const convertToStudent = (app) => {
-    const prog = data.programs.find(p => p.id === app.programId || p.name === app.programName) || data.programs[0];
-    const agency = app.agencyName ? data.agencies.find(a => a.name.toLowerCase().includes(app.agencyName.toLowerCase())) : null;
-    const studentId = genId("STU");
-    const enrollId = genId("ENR");
-    const now = new Date().toISOString().slice(0, 10);
-    const newStudent = {
-      id: studentId,
-      firstName: app.firstName, lastName: app.lastName,
-      email: app.email, phone: app.phone || "",
-      dob: app.dob || "", gender: app.gender || "",
-      nationality: app.nationality || "", passportNumber: app.passport || "",
-      address: app.address || "",
-      enrollments: [{ id: enrollId, programId: prog?.id || "", intake: app.intake || "", status: "Active", enrollDate: now }],
-      programId: prog?.id || "",
-      intake: app.intake || "",
-      status: "Active",
-      agencyId: agency?.id || "",
-      enrollDate: now,
-      photo: null, documents: [],
-      applicationRef: app.ref || app.id,
-    };
-
-    // Build fee records from feePlan
-    const newFees = [];
-    const progName = prog?.name || "Program";
-    if (Number(feePlan.applicationFee) > 0) {
-      newFees.push({ id: genId("FEE"), studentId, enrollmentId: enrollId, programId: prog?.id||"", description: `Application Fee — ${progName}`, amount: Number(feePlan.applicationFee), paid: 0, dueDate: now, paidDate: null, status: "Pending", method: null, receipt: null });
-    }
-    (feePlan.installments || []).forEach((inst, i) => {
-      if (!Number(inst.amount)) return;
-      newFees.push({ id: genId("FEE"), studentId, enrollmentId: enrollId, programId: prog?.id||"", description: `Installment ${i + 1} — ${progName}`, amount: Number(inst.amount), paid: 0, dueDate: inst.dueDate || "", paidDate: null, status: "Pending", method: null, receipt: null });
-    });
-
-    setData(d => ({
-      ...d,
-      students: [...(d.students || []), newStudent],
-      fees: [...(d.fees || []), ...newFees],
-      applications: (d.applications||[]).map(a => a.id === app.id ? { ...a, status: "converted", convertedStudentId: newStudent.id, feePlan } : a),
-    }));
-    setModal(null);
-    alert(`✓ Student created: ${newStudent.firstName} ${newStudent.lastName} (${newStudent.id})${newFees.length > 0 ? ` · ${newFees.length} fee record(s) added` : ""}`);
-    if (onEmail) onEmail("status_changed", { ...app, status: "converted" }, {});
+  // Fetch from Netlify Forms
+  const fetchFromNetlify = async () => {
+    setFetching(true);
+    try {
+      const formsRes = await fetch(`https://api.netlify.com/api/v1/sites/${NETLIFY_SITE_ID}/forms`, { headers: { Authorization: `Bearer ${NETLIFY_API_TOKEN}` } });
+      if (!formsRes.ok) throw new Error("Cannot reach Netlify API");
+      const forms = await formsRes.json();
+      const appForm = forms.find(f => f.name === "student-application");
+      if (!appForm) { alert("No form submissions found yet."); setFetching(false); return; }
+      const subsRes = await fetch(`https://api.netlify.com/api/v1/forms/${appForm.id}/submissions?per_page=100`, { headers: { Authorization: `Bearer ${NETLIFY_API_TOKEN}` } });
+      if (!subsRes.ok) throw new Error("Cannot fetch submissions");
+      const submissions = await subsRes.json();
+      const existingRefs = new Set(apps.map(a => a.ref));
+      const newApps = [];
+      for (const sub of submissions) {
+        const d = sub.data || {};
+        const ref = d.ref || sub.id;
+        if (existingRefs.has(ref)) continue;
+        newApps.push({ id: ref, ref, status: "new", submittedAt: sub.created_at || new Date().toISOString(), firstName: d.firstName||"", lastName: d.lastName||"", email: d.email||"", phone: d.phone||"", dob: d.dob||"", gender: d.gender||"", nationality: d.nationality||"", passport: d.passport||"", address: d.address||"", programId: d.programId||"", programName: d.programName||"", awardBodyId: d.awardBodyId||"", awardBodyName: d.awardBodyName||"", intake: d.intake||"", agencyName: d.agencyName||"", howHeard: d.howHeard||"", docCount: d.docCount||"0", docs: {} });
+      }
+      if (newApps.length > 0) {
+        setData(d => ({ ...d, applications: [...newApps, ...(d.applications||[])] }));
+        setLastFetched(new Date());
+        alert(`✓ Imported ${newApps.length} new application(s)`);
+        if (onEmail) newApps.forEach(app => onEmail("new_application", app));
+      } else { setLastFetched(new Date()); alert("No new applications. All synced."); }
+    } catch (e) { alert("Error: " + e.message); }
+    setFetching(false);
   };
+
+  // PDF helpers
+  const printAcceptanceLetter = (app) => {
+    const ab = data.awardBodies?.find(a => a.id === app.awardBodyId);
+    const unticked = Object.entries(app.docChecklist||{}).filter(([,v])=>!v).map(([k])=>k);
+    const reqDocs = ab?.requiredDocs || [];
+    const missingDocs = reqDocs.filter(d => unticked.includes(d.id) || !app.docChecklist?.[d.id]);
+    const decisionText = { accepted: "Unconditionally Accepted", accepted_condition: "Accepted with Conditions", under_review: "Under Review — Conditional Offer" }[app.reviewDecision] || "Decision Pending";
+    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Acceptance Letter</title><style>
+      body{font-family:Arial,sans-serif;margin:40px;color:#1E293B;font-size:13px}
+      h1{color:#1E3A5F;font-size:20px;margin-bottom:4px}
+      .logo{font-weight:900;font-size:22px;color:#1E3A5F;margin-bottom:20px}
+      .section{margin:18px 0}
+      .label{font-weight:700;font-size:11px;text-transform:uppercase;color:#64748B;letter-spacing:0.5px}
+      .decision{padding:10px 16px;border-radius:6px;background:#EFF6FF;border:1px solid #BFDBFE;font-weight:700;font-size:15px;color:#1E40AF;margin:12px 0}
+      .doc-missing{padding:6px 10px;margin:4px 0;background:#FEF9C3;border-left:3px solid #F59E0B;font-size:12px}
+      .comment{background:#F8FAFC;border:1px solid #E2E8F0;padding:10px;border-radius:6px;font-size:12px;color:#475569}
+      .footer{margin-top:40px;padding-top:16px;border-top:1px solid #E2E8F0;font-size:11px;color:#94A3B8}
+      @media print{button{display:none}}
+    </style></head><body>
+      <div class="logo">ADVEX Management School</div>
+      <h1>Application Decision Letter</h1>
+      <p>Date: ${new Date().toLocaleDateString("en-GB", {day:"numeric",month:"long",year:"numeric"})}</p>
+      <div class="section">
+        <div class="label">Applicant</div>
+        <p style="font-size:15px;font-weight:600;margin:4px 0">${app.firstName} ${app.lastName}</p>
+        <p style="margin:2px 0">${app.email} ${app.phone ? "· " + app.phone : ""}</p>
+      </div>
+      <div class="section">
+        <div class="label">Program Applied</div>
+        <p style="font-weight:600;margin:4px 0">${app.programName || "—"}</p>
+        <p style="margin:2px 0">Award Body: ${app.awardBodyName || "—"} · Intake: ${app.intake || "—"}</p>
+      </div>
+      <div class="section">
+        <div class="label">Admission Decision</div>
+        <div class="decision">${decisionText}</div>
+        ${app.reviewComment ? `<div class="comment"><strong>Notes / Conditions:</strong><br>${app.reviewComment}</div>` : ""}
+      </div>
+      ${missingDocs.length > 0 ? `
+      <div class="section">
+        <div class="label">Required Documents (Outstanding)</div>
+        <p style="font-size:12px;color:#64748B;margin-bottom:8px">Please send the following documents to <strong>admission@advex.ac.th</strong>:</p>
+        ${missingDocs.map(d=>`<div class="doc-missing">⚠ ${d.label}${d.hint?" — "+d.hint:""}</div>`).join("")}
+      </div>` : `<div class="section"><p style="color:#10B981;font-weight:600">✓ All required documents received.</p></div>`}
+      <div class="footer">
+        <p>Ref: ${app.ref||app.id} · ADVEX Management School · www.advex.ac.th · admission@advex.ac.th</p>
+        <p>This letter is computer-generated and does not require a signature.</p>
+      </div>
+      <br><button onclick="window.print()">🖨 Print / Save PDF</button>
+    </body></html>`;
+    const w = window.open("","_blank"); w.document.write(html); w.document.close();
+  };
+
+  const printPaymentSchedule = (app) => {
+    const fp = app.feePlan || feePlan;
+    const total = Number(fp.applicationFee||0) + (fp.installments||[]).reduce((s,i)=>s+Number(i.amount||0),0);
+    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Payment Schedule</title><style>
+      body{font-family:Arial,sans-serif;margin:40px;color:#1E293B;font-size:13px}
+      h1{color:#1E3A5F;font-size:20px;margin-bottom:4px}
+      .logo{font-weight:900;font-size:22px;color:#1E3A5F;margin-bottom:20px}
+      table{width:100%;border-collapse:collapse;margin:16px 0}
+      th{background:#F1F5F9;padding:8px 12px;text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:0.5px;color:#64748B;border-bottom:2px solid #E2E8F0}
+      td{padding:10px 12px;border-bottom:1px solid #F1F5F9;font-size:13px}
+      .total-row td{font-weight:700;font-size:14px;border-top:2px solid #E2E8F0;background:#F8FAFC}
+      .footer{margin-top:40px;padding-top:16px;border-top:1px solid #E2E8F0;font-size:11px;color:#94A3B8}
+      @media print{button{display:none}}
+    </style></head><body>
+      <div class="logo">ADVEX Management School</div>
+      <h1>Payment Schedule</h1>
+      <p>Date: ${new Date().toLocaleDateString("en-GB", {day:"numeric",month:"long",year:"numeric"})}</p>
+      <p><strong>${app.firstName} ${app.lastName}</strong> · ${app.programName||"—"} · Intake: ${app.intake||"—"}</p>
+      <table>
+        <thead><tr><th>#</th><th>Description</th><th>Due Date</th><th>Note</th><th style="text-align:right">Amount (THB)</th></tr></thead>
+        <tbody>
+          ${Number(fp.applicationFee||0) > 0 ? `<tr><td>—</td><td>Application Fee</td><td>Due immediately</td><td></td><td style="text-align:right;font-weight:600">฿${Number(fp.applicationFee).toLocaleString()}</td></tr>` : ""}
+          ${(fp.installments||[]).filter(i=>Number(i.amount)).map((i,idx)=>`<tr><td>${idx+1}</td><td>Installment ${idx+1}</td><td>${i.dueDate||"—"}</td><td>${i.note||""}</td><td style="text-align:right;font-weight:600">฿${Number(i.amount).toLocaleString()}</td></tr>`).join("")}
+          <tr class="total-row"><td colspan="4">Total</td><td style="text-align:right">฿${total.toLocaleString()}</td></tr>
+        </tbody>
+      </table>
+      <p style="font-size:11px;color:#64748B">Please make payment by the due dates above. Upload payment evidence via your admission portal or send to <strong>admission@advex.ac.th</strong>.</p>
+      <div class="footer"><p>Ref: ${app.ref||app.id} · ADVEX Management School · admission@advex.ac.th</p></div>
+      <br><button onclick="window.print()">🖨 Print / Save PDF</button>
+    </body></html>`;
+    const w = window.open("","_blank"); w.document.write(html); w.document.close();
+  };
+
+  // Step badge colors
+  const stepDone = (s) => ({ background:"#10B981",color:"#fff",borderRadius:"50%",width:22,height:22,display:"flex",alignItems:"center",justifyContent:"center",fontSize:12,fontWeight:700,flexShrink:0 });
+  const stepActive = (s) => ({ background:"#3B82F6",color:"#fff",borderRadius:"50%",width:22,height:22,display:"flex",alignItems:"center",justifyContent:"center",fontSize:12,fontWeight:700,flexShrink:0 });
+  const stepIdle = (s) => ({ background:"#E2E8F0",color:"#94A3B8",borderRadius:"50%",width:22,height:22,display:"flex",alignItems:"center",justifyContent:"center",fontSize:12,fontWeight:700,flexShrink:0 });
 
   return (
     <div>
       <div className="page-header">
-        <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
-          <div>
-            <h1>Student Applications</h1>
-            <p>Review applications submitted via the online form</p>
-          </div>
-          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-            <div style={{ fontSize: 12, color: "var(--text-muted)", background: "var(--bg-surface)", border: "1px solid var(--border)", borderRadius: 8, padding: "8px 12px" }}>
-              Form URL: <strong style={{ color: "var(--accent-blue)" }}>sms.advex.ac.th</strong> → Apply for Admission
+        <div style={{ display:"flex",alignItems:"flex-start",justifyContent:"space-between",flexWrap:"wrap",gap:12 }}>
+          <div><h1>Student Applications</h1><p>Review applications via 3-step workflow</p></div>
+          <div style={{ display:"flex",gap:8,alignItems:"center",flexWrap:"wrap" }}>
+            <div style={{ fontSize:12,color:"var(--text-muted)",background:"var(--bg-surface)",border:"1px solid var(--border)",borderRadius:8,padding:"8px 12px" }}>
+              Form URL: <strong style={{ color:"var(--accent-blue)" }}>sms.advex.ac.th</strong> → Apply for Admission
             </div>
-            <button
-              className="btn btn-primary"
-              onClick={fetchFromNetlify}
-              disabled={fetching}
-              style={{ display: "flex", alignItems: "center", gap: 6 }}
-            >
-              <Icon name="sync" size={15} />
-              {fetching ? "Syncing..." : "Sync from Netlify"}
+            <button className="btn btn-primary" onClick={fetchFromNetlify} disabled={fetching} style={{ display:"flex",alignItems:"center",gap:6 }}>
+              <Icon name="sync" size={15}/>{fetching ? "Syncing..." : "Sync from Netlify"}
             </button>
           </div>
         </div>
-        {lastFetched && (
-          <div style={{ fontSize: 11, color: "var(--text-muted)", marginTop: 6 }}>
-            Last synced: {lastFetched.toLocaleTimeString()}
-          </div>
-        )}
+        {lastFetched && <div style={{ fontSize:11,color:"var(--text-muted)",marginTop:6 }}>Last synced: {lastFetched.toLocaleTimeString()}</div>}
       </div>
 
       <div className="stat-grid">
         <div className="stat-card stat-blue"><div className="label">Total</div><div className="value">{counts.total}</div></div>
         <div className="stat-card stat-amber"><div className="label">New</div><div className="value">{counts.new}</div></div>
-        <div className="stat-card stat-violet"><div className="label">Reviewing</div><div className="value">{counts.reviewing}</div></div>
+        <div className="stat-card stat-violet"><div className="label">Reviewing</div><div className="value">{counts.pending_review}</div></div>
         <div className="stat-card stat-emerald"><div className="label">Converted</div><div className="value">{counts.converted}</div></div>
       </div>
 
       {apps.length === 0 && (
-        <div style={{ background: "var(--bg-card)", border: "1px solid var(--border)", borderRadius: 12, padding: "48px 32px", textAlign: "center", marginBottom: 24 }}>
-          <div style={{ fontSize: 40, marginBottom: 12 }}>📋</div>
-          <div style={{ fontSize: 16, fontWeight: 600, color: "var(--text-primary)", marginBottom: 8 }}>No applications yet</div>
-          <div style={{ fontSize: 14, color: "var(--text-muted)", marginBottom: 20 }}>
-            Share the application form with prospective students:<br />
-            <code style={{ background: "var(--bg-surface)", padding: "4px 10px", borderRadius: 6, color: "var(--accent-blue)", fontSize: 13, display: "inline-block", marginTop: 8 }}>sms.advex.ac.th → Apply for Admission</code>
-          </div>
-          <button className="btn btn-primary" onClick={fetchFromNetlify} disabled={fetching}>
-            <Icon name="sync" size={15} /> {fetching ? "Syncing..." : "Sync from Netlify Forms"}
-          </button>
+        <div style={{ background:"var(--bg-card)",border:"1px solid var(--border)",borderRadius:12,padding:"48px 32px",textAlign:"center" }}>
+          <div style={{ fontSize:40,marginBottom:12 }}>📋</div>
+          <div style={{ fontSize:16,fontWeight:600,color:"var(--text-primary)",marginBottom:8 }}>No applications yet</div>
+          <button className="btn btn-primary" onClick={fetchFromNetlify} disabled={fetching}><Icon name="sync" size={15}/> Sync from Netlify Forms</button>
         </div>
       )}
 
       {apps.length > 0 && (
         <div className="card">
           <div className="card-header"><h3>Applications</h3></div>
-          <div className="card-body" style={{ paddingBottom: 0 }}>
+          <div className="card-body" style={{ paddingBottom:0 }}>
             <div className="toolbar">
-              <div className="search-box"><Icon name="search" size={16} /><input placeholder="Search name or email…" value={search} onChange={e => setSearch(e.target.value)} /></div>
-              <select className="filter-select" value={filter} onChange={e => setFilter(e.target.value)}>
+              <div className="search-box"><Icon name="search" size={16}/><input placeholder="Search name or email…" value={search} onChange={e=>setSearch(e.target.value)}/></div>
+              <select className="filter-select" value={filter} onChange={e=>setFilter(e.target.value)}>
                 <option value="all">All Statuses</option>
                 <option value="new">New</option>
                 <option value="reviewing">Reviewing</option>
-                <option value="converted">Converted</option>
+                <option value="under_review">Under Review</option>
+                <option value="accepted">Accepted</option>
+                <option value="accepted_condition">Accepted (Condition)</option>
+                <option value="payment_scheduled">Payment Scheduled</option>
                 <option value="rejected">Rejected</option>
+                <option value="converted">Converted</option>
               </select>
             </div>
           </div>
           <div className="table-wrap">
             <table>
-              <thead><tr><th>Applicant</th><th>Program</th><th>Intake</th><th>Submitted</th><th>Status</th><th>Actions</th></tr></thead>
+              <thead><tr><th>Applicant</th><th>Program</th><th>Intake</th><th>Submitted</th><th>Step</th><th>Status</th><th>Actions</th></tr></thead>
               <tbody>
                 {filtered.length === 0 ? (
-                  <tr><td colSpan={6} className="empty-state">No applications match your filter</td></tr>
-                ) : filtered.map(app => (
-                  <tr key={app.id}>
-                    <td>
-                      <div style={{ fontWeight: 600, color: "var(--text-primary)" }}>{app.firstName} {app.lastName}</div>
-                      <div style={{ fontSize: 11, color: "var(--text-muted)" }}>{app.email}</div>
-                    </td>
-                    <td style={{ fontSize: 12 }}>{app.programName || "—"}</td>
-                    <td><span style={{ background: "var(--accent-blue-soft)", color: "var(--accent-blue)", fontSize: 11, fontWeight: 600, padding: "2px 8px", borderRadius: 10 }}>{app.intake || "—"}</span></td>
-                    <td style={{ fontSize: 11, color: "var(--text-muted)" }}>{app.submittedAt ? new Date(app.submittedAt).toLocaleDateString() : "—"}</td>
-                    <td><Badge type={app.status === "new" ? "pending" : app.status === "reviewing" ? "partial" : app.status === "converted" ? "active" : "inactive"}>{app.status}</Badge></td>
-                    <td>
-                      <div style={{ display: "flex", gap: 4 }}>
-                        <button className="btn btn-sm btn-ghost" onClick={() => { setSelected(app); setModal("view"); if (app.status === "new") updateStatus(app.id, "reviewing"); }}>View</button>
-                        {app.status !== "converted" && <button className="btn btn-sm btn-primary" onClick={() => openConvert(app)}>→ Approve</button>}
-                        <button className="btn-icon" onClick={() => deleteApp(app.id)} style={{ color: "var(--accent-rose)" }} title="Delete application"><Icon name="trash" size={14}/></button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                  <tr><td colSpan={7} className="empty-state">No applications match your filter</td></tr>
+                ) : filtered.map(app => {
+                  const sc = STATUS_CONFIG[app.status] || STATUS_CONFIG.new;
+                  const appStep = ["new","reviewing","under_review"].includes(app.status) ? 1 : ["accepted","accepted_condition","rejected"].includes(app.status) ? 2 : app.status === "payment_scheduled" ? 3 : app.status === "converted" ? "✓" : 1;
+                  const hasEvidence = (app.feePlan?.installments||[]).some(i=>i.evidenceFile);
+                  return (
+                    <tr key={app.id}>
+                      <td>
+                        <div style={{ fontWeight:600,color:"var(--text-primary)" }}>{app.firstName} {app.lastName}</div>
+                        <div style={{ fontSize:11,color:"var(--text-muted)" }}>{app.email}</div>
+                      </td>
+                      <td style={{ fontSize:12 }}>{app.programName||"—"}</td>
+                      <td><span style={{ background:"var(--accent-blue-soft)",color:"var(--accent-blue)",fontSize:11,fontWeight:600,padding:"2px 8px",borderRadius:10 }}>{app.intake||"—"}</span></td>
+                      <td style={{ fontSize:11,color:"var(--text-muted)" }}>{app.submittedAt ? new Date(app.submittedAt).toLocaleDateString() : "—"}</td>
+                      <td>
+                        <div style={{ display:"flex",alignItems:"center",gap:4 }}>
+                          {app.status === "converted" ? <span style={{ fontSize:12,color:"#10B981",fontWeight:700 }}>✓ Done</span> : (
+                            <>
+                              <span style={{ fontSize:11,fontWeight:600,color:appStep===1?"#3B82F6":"#10B981" }}>Step {appStep}</span>
+                              {hasEvidence && <span style={{ fontSize:10,background:"#ECFDF5",color:"#10B981",padding:"1px 6px",borderRadius:8,fontWeight:600 }}>Evidence ✓</span>}
+                            </>
+                          )}
+                        </div>
+                      </td>
+                      <td><span style={{ background:`${sc.color}18`,color:sc.color,borderRadius:10,padding:"2px 10px",fontSize:11,fontWeight:600 }}>{sc.label}</span></td>
+                      <td>
+                        <div style={{ display:"flex",gap:4 }}>
+                          <button className="btn btn-sm btn-primary" onClick={() => openApp(app)}>Open</button>
+                          <button className="btn-icon" onClick={() => deleteApp(app.id)} style={{ color:"var(--accent-rose)" }} title="Delete"><Icon name="trash" size={14}/></button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
         </div>
       )}
 
-      {modal === "view" && selected && (
-        <Modal title={`Application — ${selected.firstName} ${selected.lastName}`} onClose={() => setModal(null)}
-          footer={
-            <div style={{display:"flex",gap:8,flexWrap:"wrap",width:"100%",alignItems:"center"}}>
-              {onEmail && selected.status !== "converted" && (
-                <>
-                  <button className="btn btn-sm btn-ghost" title="Send missing docs reminder"
-                    onClick={()=>onEmail("docs_missing", selected)}
-                    style={{fontSize:11,color:"var(--accent-amber)"}}>
-                    ⚠ Missing Docs Reminder
-                  </button>
-                  <button className="btn btn-sm btn-ghost" title="Notify documents complete"
-                    onClick={()=>onEmail("docs_complete", selected)}
-                    style={{fontSize:11,color:"var(--accent-emerald)"}}>
-                    ✓ Docs Complete Notify
-                  </button>
-                </>
-              )}
-              <div style={{flex:1}}/>
-              <button className="btn-icon" onClick={() => deleteApp(selected.id)} style={{ color: "var(--accent-rose)" }} title="Delete application"><Icon name="trash" size={15}/></button>
-              <button className="btn btn-ghost" onClick={() => setModal(null)}>Close</button>
-              {selected.status !== "rejected" && selected.status !== "converted" && (
-                <button className="btn" style={{ background: "var(--accent-rose-soft)", color: "var(--accent-rose)" }}
-                  onClick={() => { updateStatus(selected.id, "rejected"); setModal(null); }}>Reject</button>
-              )}
-              {selected.status !== "converted" && (
-                <button className="btn btn-primary" onClick={() => openConvert(selected)}>Approve → Create Student</button>
-              )}
-            </div>
-          }>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
-            <div>
-              <div style={{ fontSize: 11, fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 8 }}>Personal</div>
-              {[["Name", `${selected.firstName} ${selected.lastName}`], ["Email", selected.email], ["Phone", selected.phone], ["DOB", selected.dob], ["Gender", selected.gender], ["Nationality", selected.nationality], ["Passport", selected.passport]].filter(([,v])=>v).map(([l,v])=>(
-                <div key={l} style={{ display: "flex", justifyContent: "space-between", padding: "5px 0", borderBottom: "1px solid var(--border)", fontSize: 13 }}>
-                  <span style={{ color: "var(--text-muted)" }}>{l}</span><span style={{ color: "var(--text-primary)", fontWeight: 500 }}>{v}</span>
-                </div>
-              ))}
-            </div>
-            <div>
-              <div style={{ fontSize: 11, fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 8 }}>Program</div>
-              {[["Program", selected.programName], ["Award Body", selected.awardBodyName], ["Intake", selected.intake], ["Agency", selected.agencyName], ["How heard", selected.howHeard]].filter(([,v])=>v).map(([l,v])=>(
-                <div key={l} style={{ display: "flex", justifyContent: "space-between", padding: "5px 0", borderBottom: "1px solid var(--border)", fontSize: 13 }}>
-                  <span style={{ color: "var(--text-muted)" }}>{l}</span><span style={{ color: "var(--text-primary)", fontWeight: 500 }}>{v}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-          <div style={{ marginTop: 8, fontSize: 11, color: "var(--text-muted)" }}>
-            Ref: {selected.ref || selected.id} · {selected.submittedAt ? new Date(selected.submittedAt).toLocaleString() : "—"}
-          </div>
-        </Modal>
-      )}
+      {/* ── 3-Step Application Modal ── */}
+      {modal === "app" && selected && (() => {
+        const app = selected;
+        const ab = data.awardBodies?.find(a => a.id === app.awardBodyId);
+        const requiredDocs = ab?.requiredDocs || [];
+        const fp = app.feePlan || feePlan;
+        const feeTotal = Number(fp.applicationFee||0) + (fp.installments||[]).reduce((s,i)=>s+Number(i.amount||0),0);
+        const allEvidenceUploaded = (fp.installments||[]).filter(i=>Number(i.amount)>0).every(i=>i.evidenceFile);
+        const hasAnyEvidence = (fp.installments||[]).some(i=>i.evidenceFile);
+        const canConvert = app.status === "payment_scheduled" && hasAnyEvidence;
 
-      {modal === "convert" && selected && (
-        <Modal title={`Approve Application — ${selected.firstName} ${selected.lastName}`} onClose={() => setModal(null)}
-          footer={<><button className="btn btn-ghost" onClick={() => setModal(null)}>Cancel</button><button className="btn btn-primary" onClick={() => convertToStudent(selected)}>✓ Approve &amp; Create Student</button></>}>
-          {/* Summary */}
-          <div style={{ padding: "10px 14px", background: "var(--accent-blue-soft)", borderRadius: 8, border: "1px solid rgba(59,130,246,0.2)", fontSize: 13, color: "var(--accent-blue)", marginBottom: 20 }}>
-            <strong>{selected.programName || "—"}</strong> · Intake: <strong>{selected.intake || "—"}</strong> · {selected.awardBodyName || ""}
-          </div>
-          {/* Fee Plan */}
-          <div style={{ marginBottom: 6, fontSize: 13, fontWeight: 700, color: "var(--text-primary)", display: "flex", alignItems: "center", gap: 6 }}>
-            <Icon name="fees" size={15}/> Fee Plan (ลูกหนี้)
-          </div>
-          <p style={{ fontSize: 12, color: "var(--text-muted)", marginBottom: 14 }}>กรอก installment และ due date — จะถูกบันทึกเป็นลูกหนี้ทันทีที่ Approve</p>
-          {/* Application Fee */}
-          <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 12 }}>
-            <div style={{ fontSize: 12, fontWeight: 600, color: "var(--text-secondary)", width: 110, flexShrink: 0 }}>Application Fee</div>
-            <input
-              type="number" placeholder="0" value={feePlan.applicationFee}
-              onChange={e => setFeePlan(f => ({ ...f, applicationFee: e.target.value }))}
-              style={{ width: 130, padding: "7px 10px", background: "var(--bg-input)", border: "1px solid var(--border)", borderRadius: "var(--radius-sm)", fontSize: 13 }}
-            />
-            <span style={{ fontSize: 12, color: "var(--text-muted)" }}>THB (due immediately)</span>
-          </div>
-          {/* Installments */}
-          <div style={{ fontSize: 12, fontWeight: 600, color: "var(--text-secondary)", marginBottom: 8 }}>Installments</div>
-          {feePlan.installments.map((inst, i) => (
-            <div key={i} style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
-              <span style={{ fontSize: 12, color: "var(--text-muted)", width: 24, textAlign: "right", flexShrink: 0 }}>#{i+1}</span>
-              <input
-                type="number" placeholder="Amount (THB)" value={inst.amount}
-                onChange={e => updateInstallment(i, "amount", e.target.value)}
-                style={{ flex: 1, padding: "7px 10px", background: "var(--bg-input)", border: "1px solid var(--border)", borderRadius: "var(--radius-sm)", fontSize: 13, color: "var(--text-primary)" }}
-              />
-              <input
-                type="date" value={inst.dueDate}
-                onChange={e => updateInstallment(i, "dueDate", e.target.value)}
-                style={{ flex: "0 0 160px", padding: "7px 10px", background: "var(--bg-input)", border: "1px solid var(--border)", borderRadius: "var(--radius-sm)", fontSize: 13 }}
-              />
-              {feePlan.installments.length > 1 && (
-                <button className="btn-icon" onClick={() => removeInstallment(i)} style={{ color: "var(--accent-rose)", flexShrink: 0 }}><Icon name="trash" size={14}/></button>
-              )}
-            </div>
-          ))}
-          <button className="btn btn-ghost" onClick={addInstallment} style={{ fontSize: 12, marginTop: 4 }}>+ Add Installment</button>
-          {/* Total */}
-          {(() => {
-            const total = Number(feePlan.applicationFee||0) + feePlan.installments.reduce((s,i)=>s+Number(i.amount||0),0);
-            return total > 0 ? (
-              <div style={{ marginTop: 16, padding: "10px 14px", background: "rgba(245,158,11,0.08)", border: "1px solid rgba(245,158,11,0.25)", borderRadius: 8, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <span style={{ fontSize: 13, fontWeight: 600, color: "var(--accent-amber)" }}>ยอดลูกหนี้ทั้งหมด</span>
-                <span style={{ fontSize: 16, fontWeight: 700, color: "var(--accent-amber)" }}>฿{total.toLocaleString()}</span>
+        const stepLabels = ["1. Document Review", "2. Payment Schedule", "3. Evidence & Enrol"];
+
+        return (
+          <div className="modal-overlay" onClick={() => setModal(null)}>
+            <div className="modal" style={{ maxWidth:720,width:"95vw",maxHeight:"90vh",overflow:"hidden",display:"flex",flexDirection:"column" }} onClick={e=>e.stopPropagation()}>
+              {/* Header */}
+              <div className="modal-header" style={{ flexShrink:0 }}>
+                <div>
+                  <h3 style={{ margin:0 }}>{app.firstName} {app.lastName}</h3>
+                  <div style={{ fontSize:12,color:"var(--text-muted)",marginTop:2 }}>{app.programName||"—"} · {app.awardBodyName||"—"} · Intake: {app.intake||"—"}</div>
+                </div>
+                <button className="btn-icon" onClick={() => setModal(null)}><Icon name="x" size={18}/></button>
               </div>
-            ) : null;
-          })()}
-        </Modal>
-      )}
+
+              {/* Step indicator */}
+              <div style={{ display:"flex",alignItems:"center",gap:0,padding:"12px 20px",background:"var(--bg-surface)",borderBottom:"1px solid var(--border)",flexShrink:0 }}>
+                {stepLabels.map((label,i) => {
+                  const sn = i+1;
+                  const isDone = step > sn || (sn===1 && ["accepted","accepted_condition","under_review","rejected","payment_scheduled","converted"].includes(app.status)) || (sn===2 && ["payment_scheduled","converted"].includes(app.status)) || app.status==="converted";
+                  const isActive = step === sn;
+                  return (
+                    <React.Fragment key={sn}>
+                      <div
+                        style={{ display:"flex",alignItems:"center",gap:8,cursor:(isDone||isActive)?"pointer":"default",opacity:(!isDone&&!isActive)?0.4:1,padding:"4px 8px",borderRadius:8,background:isActive?"var(--accent-blue-soft)":"transparent" }}
+                        onClick={() => { if (isDone || isActive) setStep(sn); }}
+                      >
+                        <div style={isDone ? stepDone(sn) : isActive ? stepActive(sn) : stepIdle(sn)}>{isDone ? "✓" : sn}</div>
+                        <span style={{ fontSize:12,fontWeight:600,color:isActive?"var(--accent-blue)":isDone?"#10B981":"var(--text-muted)",whiteSpace:"nowrap" }}>{label}</span>
+                      </div>
+                      {i < 2 && <div style={{ flex:1,height:2,background:isDone?"#10B981":"var(--border)",margin:"0 4px",borderRadius:2 }}/>}
+                    </React.Fragment>
+                  );
+                })}
+              </div>
+
+              {/* Body */}
+              <div className="modal-body" style={{ overflowY:"auto",flex:1 }}>
+
+                {/* ── STEP 1: Document Review + Decision ── */}
+                {step === 1 && (
+                  <div>
+                    {/* Personal Info */}
+                    <div style={{ display:"grid",gridTemplateColumns:"1fr 1fr",gap:16,marginBottom:20 }}>
+                      <div>
+                        <div style={{ fontSize:11,fontWeight:700,color:"var(--text-muted)",textTransform:"uppercase",letterSpacing:"0.5px",marginBottom:8 }}>Personal Info</div>
+                        {[["Name",`${app.firstName} ${app.lastName}`],["Email",app.email],["Phone",app.phone],["DOB",app.dob],["Gender",app.gender],["Nationality",app.nationality],["Passport",app.passport]].filter(([,v])=>v).map(([l,v])=>(
+                          <div key={l} style={{ display:"flex",justifyContent:"space-between",padding:"4px 0",borderBottom:"1px solid var(--border)",fontSize:12 }}>
+                            <span style={{ color:"var(--text-muted)" }}>{l}</span><span style={{ color:"var(--text-primary)",fontWeight:500 }}>{v}</span>
+                          </div>
+                        ))}
+                      </div>
+                      <div>
+                        <div style={{ fontSize:11,fontWeight:700,color:"var(--text-muted)",textTransform:"uppercase",letterSpacing:"0.5px",marginBottom:8 }}>Application Info</div>
+                        {[["Agency",app.agencyName],["How Heard",app.howHeard],["Submitted",app.submittedAt?new Date(app.submittedAt).toLocaleDateString():"—"],["Ref",app.ref||app.id]].filter(([,v])=>v).map(([l,v])=>(
+                          <div key={l} style={{ display:"flex",justifyContent:"space-between",padding:"4px 0",borderBottom:"1px solid var(--border)",fontSize:12 }}>
+                            <span style={{ color:"var(--text-muted)" }}>{l}</span><span style={{ color:"var(--text-primary)",fontWeight:500 }}>{v}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Document Checklist */}
+                    <div style={{ marginBottom:20 }}>
+                      <div style={{ fontSize:12,fontWeight:700,color:"var(--text-primary)",marginBottom:10,display:"flex",alignItems:"center",gap:6 }}>
+                        <Icon name="file" size={14}/> Document Checklist
+                        <span style={{ fontSize:11,color:"var(--text-muted)",fontWeight:400 }}>— tick each document you have verified ✓</span>
+                      </div>
+                      {requiredDocs.length === 0 ? (
+                        <div style={{ fontSize:12,color:"var(--text-muted)",fontStyle:"italic" }}>No documents configured for this award body.</div>
+                      ) : requiredDocs.map(doc => (
+                        <div key={doc.id} style={{ display:"flex",alignItems:"center",gap:10,padding:"8px 12px",borderRadius:8,border:`1px solid ${docChecklist[doc.id]?"#10B981":"var(--border)"}`,background:docChecklist[doc.id]?"#ECFDF5":"var(--bg-surface)",marginBottom:6,cursor:"pointer" }}
+                          onClick={() => setDocChecklist(c => ({ ...c, [doc.id]: !c[doc.id] }))}>
+                          <div style={{ width:20,height:20,borderRadius:4,border:`2px solid ${docChecklist[doc.id]?"#10B981":"var(--border)"}`,background:docChecklist[doc.id]?"#10B981":"transparent",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0 }}>
+                            {docChecklist[doc.id] && <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="3"><polyline points="20 6 9 17 4 12"/></svg>}
+                          </div>
+                          <div style={{ flex:1 }}>
+                            <div style={{ fontSize:13,fontWeight:600,color:"var(--text-primary)" }}>{doc.label}{doc.required && <span style={{ color:"var(--accent-rose)",marginLeft:4 }}>*</span>}</div>
+                            {doc.hint && <div style={{ fontSize:11,color:"var(--text-muted)" }}>{doc.hint}</div>}
+                          </div>
+                          <span style={{ fontSize:11,fontWeight:600,color:docChecklist[doc.id]?"#10B981":"var(--text-muted)" }}>{docChecklist[doc.id]?"✓ Verified":"Pending"}</span>
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* Decision */}
+                    <div style={{ marginBottom:16 }}>
+                      <div style={{ fontSize:12,fontWeight:700,color:"var(--text-primary)",marginBottom:10 }}>Admission Decision</div>
+                      <div style={{ display:"grid",gridTemplateColumns:"1fr 1fr",gap:8,marginBottom:12 }}>
+                        {[
+                          { key:"accepted",       label:"✓ Accept",           color:"#10B981", bg:"#ECFDF5", border:"#6EE7B7" },
+                          { key:"accepted_condition", label:"◎ Accept with Condition", color:"#3B82F6", bg:"#EFF6FF", border:"#93C5FD" },
+                          { key:"under_review",   label:"⏳ Under Review",    color:"#F59E0B", bg:"#FFFBEB", border:"#FCD34D" },
+                          { key:"rejected",       label:"✕ Reject",           color:"#EF4444", bg:"#FEF2F2", border:"#FCA5A5" },
+                        ].map(opt => (
+                          <div key={opt.key} onClick={() => setReviewDecision(opt.key)}
+                            style={{ padding:"10px 14px",borderRadius:8,border:`2px solid ${reviewDecision===opt.key?opt.border:"var(--border)"}`,background:reviewDecision===opt.key?opt.bg:"var(--bg-surface)",cursor:"pointer",display:"flex",alignItems:"center",gap:8 }}>
+                            <div style={{ width:16,height:16,borderRadius:"50%",border:`2px solid ${reviewDecision===opt.key?opt.color:"var(--border)"}`,background:reviewDecision===opt.key?opt.color:"transparent",flexShrink:0 }}/>
+                            <span style={{ fontSize:13,fontWeight:600,color:reviewDecision===opt.key?opt.color:"var(--text-primary)" }}>{opt.label}</span>
+                          </div>
+                        ))}
+                      </div>
+                      <label style={{ fontSize:12,fontWeight:600,color:"var(--text-secondary)",display:"block",marginBottom:4 }}>Comment / Conditions</label>
+                      <textarea value={reviewComment} onChange={e=>setReviewComment(e.target.value)} placeholder="Notes, conditions, or reason for rejection…"
+                        style={{ width:"100%",minHeight:72,padding:"8px 10px",background:"var(--bg-input)",border:"1px solid var(--border)",borderRadius:"var(--radius-sm)",fontSize:13,fontFamily:"var(--font-body)",resize:"vertical",boxSizing:"border-box",color:"var(--text-primary)" }}/>
+                    </div>
+                  </div>
+                )}
+
+                {/* ── STEP 2: Payment Schedule ── */}
+                {step === 2 && (
+                  <div>
+                    <div style={{ padding:"10px 14px",background:"var(--accent-blue-soft)",borderRadius:8,border:"1px solid rgba(59,130,246,0.2)",fontSize:13,color:"var(--accent-blue)",marginBottom:20 }}>
+                      Decision: <strong>{{ accepted:"Accepted",accepted_condition:"Accepted with Conditions",under_review:"Under Review" }[app.reviewDecision]||app.reviewDecision}</strong>
+                      {app.reviewComment && <span style={{ color:"var(--text-muted)",fontSize:12,marginLeft:8 }}>— {app.reviewComment}</span>}
+                    </div>
+
+                    {/* Application Fee */}
+                    <div style={{ fontSize:12,fontWeight:700,color:"var(--text-primary)",marginBottom:10 }}>Payment Plan</div>
+                    <div style={{ display:"flex",alignItems:"center",gap:10,marginBottom:12,padding:"8px 12px",background:"var(--bg-surface)",borderRadius:8,border:"1px solid var(--border)" }}>
+                      <div style={{ fontSize:12,fontWeight:600,color:"var(--text-secondary)",width:130,flexShrink:0 }}>Application Fee</div>
+                      <input type="number" placeholder="0" value={feePlan.applicationFee}
+                        onChange={e=>setFeePlan(f=>({...f,applicationFee:e.target.value}))}
+                        style={{ width:120,padding:"6px 10px",background:"var(--bg-input)",border:"1px solid var(--border)",borderRadius:"var(--radius-sm)",fontSize:13,color:"var(--text-primary)" }}/>
+                      <span style={{ fontSize:12,color:"var(--text-muted)" }}>THB — due immediately</span>
+                    </div>
+
+                    {/* Installments */}
+                    <div style={{ fontSize:12,fontWeight:600,color:"var(--text-secondary)",marginBottom:8 }}>Installments</div>
+                    {feePlan.installments.map((inst,i) => (
+                      <div key={i} style={{ display:"flex",alignItems:"center",gap:8,marginBottom:8,padding:"8px 12px",background:"var(--bg-surface)",borderRadius:8,border:"1px solid var(--border)" }}>
+                        <span style={{ fontSize:12,color:"var(--text-muted)",width:26,textAlign:"center",flexShrink:0,fontWeight:600 }}>#{i+1}</span>
+                        <input type="number" placeholder="Amount (THB)" value={inst.amount}
+                          onChange={e=>updateInstallment(i,"amount",e.target.value)}
+                          style={{ flex:1,padding:"6px 10px",background:"var(--bg-input)",border:"1px solid var(--border)",borderRadius:"var(--radius-sm)",fontSize:13,color:"var(--text-primary)" }}/>
+                        <input type="date" value={inst.dueDate}
+                          onChange={e=>updateInstallment(i,"dueDate",e.target.value)}
+                          style={{ flex:"0 0 150px",padding:"6px 10px",background:"var(--bg-input)",border:"1px solid var(--border)",borderRadius:"var(--radius-sm)",fontSize:13,color:"var(--text-primary)" }}/>
+                        <input type="text" placeholder="Note (optional)" value={inst.note||""}
+                          onChange={e=>updateInstallment(i,"note",e.target.value)}
+                          style={{ flex:1,padding:"6px 10px",background:"var(--bg-input)",border:"1px solid var(--border)",borderRadius:"var(--radius-sm)",fontSize:13,color:"var(--text-primary)" }}/>
+                        {feePlan.installments.length > 1 && (
+                          <button className="btn-icon" onClick={()=>removeInstallment(i)} style={{ color:"var(--accent-rose)",flexShrink:0 }}><Icon name="trash" size={14}/></button>
+                        )}
+                      </div>
+                    ))}
+                    <button className="btn btn-ghost" onClick={addInstallment} style={{ fontSize:12,marginBottom:16 }}>+ Add Installment</button>
+
+                    {/* Total */}
+                    {feeTotal > 0 && (
+                      <div style={{ padding:"12px 16px",background:"rgba(245,158,11,0.08)",border:"1px solid rgba(245,158,11,0.25)",borderRadius:8,display:"flex",justifyContent:"space-between",alignItems:"center" }}>
+                        <span style={{ fontSize:13,fontWeight:600,color:"var(--accent-amber)" }}>ยอดรวมทั้งหมด</span>
+                        <span style={{ fontSize:18,fontWeight:700,color:"var(--accent-amber)" }}>฿{feeTotal.toLocaleString()}</span>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* ── STEP 3: Payment Evidence + Convert ── */}
+                {step === 3 && (
+                  <div>
+                    <div style={{ padding:"10px 14px",background:"var(--bg-surface)",borderRadius:8,border:"1px solid var(--border)",fontSize:13,marginBottom:20 }}>
+                      <strong>{app.programName}</strong> · Total: <strong style={{ color:"var(--accent-amber)" }}>฿{feeTotal.toLocaleString()}</strong>
+                    </div>
+
+                    <div style={{ fontSize:12,fontWeight:700,color:"var(--text-primary)",marginBottom:12 }}>Payment Evidence — Upload per Installment</div>
+
+                    {Number(fp.applicationFee||0) > 0 && (
+                      <div style={{ padding:"10px 14px",background:"var(--bg-surface)",border:"1px solid var(--border)",borderRadius:8,marginBottom:8,display:"flex",justifyContent:"space-between",alignItems:"center" }}>
+                        <div>
+                          <div style={{ fontSize:13,fontWeight:600 }}>Application Fee</div>
+                          <div style={{ fontSize:12,color:"var(--text-muted)" }}>฿{Number(fp.applicationFee).toLocaleString()}</div>
+                        </div>
+                        <span style={{ fontSize:11,background:"#F1F5F9",color:"#64748B",padding:"2px 8px",borderRadius:8 }}>Paid on enrollment</span>
+                      </div>
+                    )}
+
+                    {(fp.installments||[]).map((inst,i) => {
+                      if (!Number(inst.amount)) return null;
+                      const hasEvid = !!inst.evidenceFile;
+                      return (
+                        <div key={i} style={{ padding:"12px 14px",background:hasEvid?"#ECFDF5":"var(--bg-surface)",border:`1px solid ${hasEvid?"#6EE7B7":"var(--border)"}`,borderRadius:8,marginBottom:8 }}>
+                          <div style={{ display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:hasEvid?6:10 }}>
+                            <div>
+                              <div style={{ fontSize:13,fontWeight:600,color:"var(--text-primary)" }}>Installment #{i+1}</div>
+                              <div style={{ fontSize:12,color:"var(--text-muted)" }}>฿{Number(inst.amount).toLocaleString()} — Due: {inst.dueDate||"—"}{inst.note?` · ${inst.note}`:""}</div>
+                            </div>
+                            <span style={{ fontSize:11,fontWeight:700,padding:"2px 10px",borderRadius:10,background:hasEvid?"#D1FAE5":"#FEF9C3",color:hasEvid?"#065F46":"#92400E" }}>
+                              {hasEvid ? "✓ Evidence Received" : "⏳ Awaiting Payment"}
+                            </span>
+                          </div>
+                          {hasEvid ? (
+                            <div style={{ display:"flex",alignItems:"center",gap:8,fontSize:12,color:"var(--text-secondary)" }}>
+                              <Icon name="file" size:12/>
+                              📎 {inst.evidenceFile} · {inst.evidenceUploadedAt ? new Date(inst.evidenceUploadedAt).toLocaleDateString() : ""}
+                              <button className="btn btn-sm btn-ghost" style={{ fontSize:11,color:"var(--accent-rose)",marginLeft:"auto" }}
+                                onClick={() => {
+                                  const updFP = { ...fp, installments: (fp.installments||[]).map((ii,j) => j===i ? { ...ii, evidenceFile:null,evidenceData:null,evidenceUploadedAt:null } : ii) };
+                                  setData(d => ({ ...d, applications:(d.applications||[]).map(a=>a.id===app.id?{...a,feePlan:updFP}:a) }));
+                                  setSelected(s => ({ ...s, feePlan: updFP }));
+                                }}>Remove</button>
+                            </div>
+                          ) : (
+                            <div style={{ display:"flex",alignItems:"center",gap:8 }}>
+                              <input type="file" accept="image/*,.pdf" id={`evid-${i}`} style={{ display:"none" }}
+                                onChange={e => { const f = e.target.files?.[0]; if(f) uploadEvidence(inst.id||`inst-${i}`, f); }}/>
+                              <label htmlFor={`evid-${i}`} className="btn btn-ghost" style={{ cursor:"pointer",fontSize:12 }}>📎 Upload Evidence</label>
+                              <span style={{ fontSize:11,color:"var(--text-muted)" }}>Image or PDF</span>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+
+                    {canConvert && (
+                      <div style={{ marginTop:20,padding:"14px 16px",background:"#ECFDF5",border:"1px solid #6EE7B7",borderRadius:10,display:"flex",justifyContent:"space-between",alignItems:"center" }}>
+                        <div>
+                          <div style={{ fontSize:13,fontWeight:700,color:"#065F46" }}>Ready to Enrol</div>
+                          <div style={{ fontSize:12,color:"#047857",marginTop:2 }}>Payment evidence received — click to create student record</div>
+                        </div>
+                        <button className="btn btn-primary" style={{ background:"#10B981",borderColor:"#10B981" }} onClick={convertToStudent}>✓ Convert to Student</button>
+                      </div>
+                    )}
+
+                    {!canConvert && app.status === "payment_scheduled" && (
+                      <div style={{ marginTop:16,padding:"12px 14px",background:"#FFFBEB",border:"1px solid #FCD34D",borderRadius:8,fontSize:12,color:"#92400E" }}>
+                        ⏳ Upload at least one installment evidence to enable student conversion.
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* Footer */}
+              <div style={{ display:"flex",gap:8,padding:"14px 20px",borderTop:"1px solid var(--border)",background:"var(--bg-surface)",flexShrink:0,flexWrap:"wrap",alignItems:"center" }}>
+                {/* Step 1 footer */}
+                {step === 1 && (
+                  <>
+                    {onEmail && <button className="btn btn-sm btn-ghost" style={{ fontSize:11,color:"var(--accent-amber)" }} onClick={()=>onEmail("docs_missing",app)}>⚠ Docs Reminder</button>}
+                    <button className="btn btn-sm btn-ghost" style={{ fontSize:11 }} onClick={()=>printAcceptanceLetter({...app,docChecklist,reviewDecision,reviewComment})}>🖨 Acceptance Letter PDF</button>
+                    <div style={{ flex:1 }}/>
+                    <button className="btn-icon" onClick={() => deleteApp(app.id)} style={{ color:"var(--accent-rose)" }}><Icon name="trash" size={15}/></button>
+                    {reviewDecision === "rejected" && <button className="btn" style={{ background:"var(--accent-rose-soft)",color:"var(--accent-rose)" }} onClick={saveStep1}>Save & Reject</button>}
+                    {reviewDecision !== "rejected" && reviewDecision && <button className="btn btn-primary" onClick={saveStep1}>Save Decision → Step 2</button>}
+                    {!reviewDecision && <button className="btn btn-ghost" onClick={()=>setModal(null)}>Close</button>}
+                  </>
+                )}
+                {/* Step 2 footer */}
+                {step === 2 && (
+                  <>
+                    <button className="btn btn-ghost" style={{ fontSize:12 }} onClick={()=>setStep(1)}>← Back</button>
+                    <button className="btn btn-sm btn-ghost" style={{ fontSize:11 }} onClick={()=>printAcceptanceLetter({...app,docChecklist,reviewDecision,reviewComment})}>🖨 Acceptance Letter</button>
+                    <button className="btn btn-sm btn-ghost" style={{ fontSize:11 }} onClick={()=>printPaymentSchedule({...app,feePlan})}>🖨 Payment Schedule PDF</button>
+                    <div style={{ flex:1 }}/>
+                    <button className="btn btn-primary" onClick={saveStep2}>Save Payment Plan → Step 3</button>
+                  </>
+                )}
+                {/* Step 3 footer */}
+                {step === 3 && (
+                  <>
+                    <button className="btn btn-ghost" style={{ fontSize:12 }} onClick={()=>setStep(2)}>← Back</button>
+                    <button className="btn btn-sm btn-ghost" style={{ fontSize:11 }} onClick={()=>printPaymentSchedule({...app,feePlan:fp})}>🖨 Payment Schedule</button>
+                    <div style={{ flex:1 }}/>
+                    <button className="btn btn-ghost" onClick={()=>setModal(null)}>Close</button>
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 };
