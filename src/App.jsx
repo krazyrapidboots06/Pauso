@@ -5253,6 +5253,7 @@ function StudentApplicationForm({ programs, awardBodies, onClose }) {
   const [slipFile, setSlipFile] = useState(null);
   const [payStatus, setPayStatus] = useState("");
   const [thbEquivalent, setThbEquivalent] = useState(null);
+  const [usdCharge, setUsdCharge] = useState(null);
   const [cardError, setCardError] = useState("");
   const [payLoading, setPayLoading] = useState(false);
   const stripeRef = useRef(null);
@@ -5311,7 +5312,7 @@ function StudentApplicationForm({ programs, awardBodies, onClose }) {
         const errData = await res.json().catch(() => ({}));
         throw new Error(errData.error || "Cannot create payment. Please try again.");
       }
-      const { clientSecret, thbAmount } = await res.json();
+      const { clientSecret, thbAmount, usdAmount } = await res.json();
       const { error, paymentIntent } = await stripeRef.current.confirmCardPayment(clientSecret, {
         payment_method: { card: stripeElRef.current, billing_details: { name: `${form.firstName} ${form.lastName}`, email: form.email } }
       });
@@ -5319,6 +5320,7 @@ function StudentApplicationForm({ programs, awardBodies, onClose }) {
       if (paymentIntent?.status === "succeeded") {
         setPayStatus("paid");
         if (thbAmount) setThbEquivalent(thbAmount);
+        if (usdAmount) setUsdCharge(usdAmount);
         await submitWithPayment({ paymentMethod: "stripe_card", paymentIntentId: paymentIntent.id, paymentStatus: "succeeded", amountPaid: appFee, currency: feeCurrency, thbAmount });
       }
     } catch (e) { setCardError("Payment error: " + e.message); }
@@ -5821,7 +5823,7 @@ function StudentApplicationForm({ programs, awardBodies, onClose }) {
                       {payLoading ? "Processing…" : `🔒 Pay ${feeCurrency} ${appFee.toLocaleString()}`}
                     </button>
                     <div style={{ marginTop: 10, fontSize: 11, color: "#94A3B8", textAlign: "center" }}>
-                      🔒 Secured by Stripe — your card details are never stored on our servers
+                      Card charged in USD equivalent · 🔒 Secured by Stripe — card details never stored
                     </div>
                   </div>
                 )}
