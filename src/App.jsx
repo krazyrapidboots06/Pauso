@@ -4083,7 +4083,11 @@ const ProgramsModule = ({ data, setData, user }) => {
 
   const programs = data.programs || [];
   const awardBodies = data.awardBodies || [];
-  const frameworks = data.frameworks || [];
+  const DEFAULT_FRAMEWORKS = [
+    { id: "FW-001", name: "SCQF", fullName: "Scottish Credit and Qualifications Framework", defaultLevel: "7", defaultCredit: "15" },
+    { id: "FW-002", name: "AQRF", fullName: "ASEAN Qualifications Reference Framework", defaultLevel: "5", defaultCredit: "10" },
+  ];
+  const frameworks = (data.frameworks && data.frameworks.length > 0) ? data.frameworks : DEFAULT_FRAMEWORKS;
   const results = data.results || [];
 
   const [fwForm, setFwForm] = useState({ name: "", fullName: "", defaultLevel: "", defaultCredit: "" });
@@ -6073,7 +6077,20 @@ export default function App() {
   useEffect(() => {
     Auth.initGoogleAuth().then(() => setAuthReady(true));
     // Pre-load Blobs data so the public Application Form shows current programs/award bodies
-    Netlify.readData().then(stored => { if (stored) setData(stored); }).catch(() => {});
+    // Also migrate frameworks if missing from stored data
+    const DEFAULT_FW = [
+      { id: "FW-001", name: "SCQF", fullName: "Scottish Credit and Qualifications Framework", defaultLevel: "7", defaultCredit: "15" },
+      { id: "FW-002", name: "AQRF", fullName: "ASEAN Qualifications Reference Framework", defaultLevel: "5", defaultCredit: "10" },
+    ];
+    Netlify.readData().then(stored => {
+      if (stored) {
+        const migrated = (!stored.frameworks || stored.frameworks.length === 0)
+          ? { ...stored, frameworks: DEFAULT_FW }
+          : stored;
+        setData(migrated);
+        if (!stored.frameworks || stored.frameworks.length === 0) Netlify.writeData(migrated).catch(()=>{});
+      }
+    }).catch(() => {});
   }, []);
 
   // Debounced save to Drive
