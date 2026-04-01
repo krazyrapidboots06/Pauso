@@ -6191,7 +6191,7 @@ const ApplicationsModule = ({ data, setData, onEmail }) => {
                           </div>
                           {hasEvid ? (
                             <div style={{ display:"flex",alignItems:"center",gap:8,fontSize:12,color:"var(--text-secondary)" }}>
-                              <Icon name="file" size:12/>
+                              <Icon name="file" size={12}/>
                               📎 {inst.evidenceFile} · {inst.evidenceUploadedAt ? new Date(inst.evidenceUploadedAt).toLocaleDateString() : ""}
                               <button className="btn btn-sm btn-ghost" style={{ fontSize:11,color:"var(--accent-rose)",marginLeft:"auto" }}
                                 onClick={() => {
