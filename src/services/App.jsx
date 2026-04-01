@@ -5948,6 +5948,8 @@ export default function App() {
   // Initialize Google Auth
   useEffect(() => {
     Auth.initGoogleAuth().then(() => setAuthReady(true));
+    // Pre-load Blobs data so the public Application Form shows current programs/award bodies
+    Netlify.readData().then(stored => { if (stored) setData(stored); }).catch(() => {});
   }, []);
 
   // Debounced save to Drive
