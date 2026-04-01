@@ -1,16 +1,14 @@
 // netlify/functions/create-payment-intent.mjs
-// Requires: STRIPE_SECRET_KEY environment variable set in Netlify dashboard
-
-import Stripe from "stripe";
+// Uses Stripe REST API directly via fetch — no npm package needed
 
 export const handler = async (event) => {
   if (event.httpMethod !== "POST") {
     return { statusCode: 405, body: "Method not allowed" };
   }
 
-  const stripeKey = process.env.STRIPE_SECRET_KEY;
+  const stripeKey = process.env.STRIPE_SECRET_KEY || process.env.SMSStripe;
   if (!stripeKey) {
-    return { statusCode: 500, body: JSON.stringify({ error: "Stripe not configured" }) };
+    return { statusCode: 500, body: JSON.stringify({ error: "Stripe not configured — set STRIPE_SECRET_KEY in environment variables" }) };
   }
 
   try {
@@ -20,30 +18,39 @@ export const handler = async (event) => {
       return { statusCode: 400, body: JSON.stringify({ error: "Invalid amount" }) };
     }
 
-    const stripe = new Stripe(stripeKey, { apiVersion: "2023-10-16" });
-
-    const paymentIntent = await stripe.paymentIntents.create({
-      amount: Math.round(amount * 100), // THB in satang (1 THB = 100 satang)
+    // Call Stripe REST API directly — no npm package needed
+    const params = new URLSearchParams({
+      amount: String(Math.round(amount * 100)), // THB → satang
       currency: "thb",
       description: description || "Application Fee",
-      receipt_email: email || undefined,
-      automatic_payment_methods: { enabled: true },
-      metadata: {
-        source: "advex-sms-application-form",
-        email: email || "",
-      },
+      "automatic_payment_methods[enabled]": "true",
+      "metadata[source]": "advex-sms",
     });
+    if (email) params.append("receipt_email", email);
+
+    const res = await fetch("https://api.stripe.com/v1/payment_intents", {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${stripeKey}`,
+        "Content-Type": "application/x-www-form-urlencoded",
+      },
+      body: params.toString(),
+    });
+
+    const data = await res.json();
+
+    if (!res.ok) {
+      console.error("Stripe error:", data.error?.message);
+      return { statusCode: 400, body: JSON.stringify({ error: data.error?.message || "Stripe error" }) };
+    }
 
     return {
       statusCode: 200,
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ clientSecret: paymentIntent.client_secret }),
+      body: JSON.stringify({ clientSecret: data.client_secret }),
     };
   } catch (err) {
-    console.error("Stripe error:", err.message);
-    return {
-      statusCode: 500,
-      body: JSON.stringify({ error: err.message }),
-    };
+    console.error("Function error:", err.message);
+    return { statusCode: 500, body: JSON.stringify({ error: err.message }) };
   }
 };
