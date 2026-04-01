@@ -2947,6 +2947,42 @@ const FinanceModule = ({ data, setData }) => {
       )}
 
       {/* ── Modals ── */}
+      {/* ── Settings tab ── */}
+      {tab === "settings" && (
+        <div>
+          <div style={{ background: "var(--bg-card)", border: "1px solid var(--border)", borderRadius: 12, padding: "24px", maxWidth: 600 }}>
+            <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 4, display: "flex", alignItems: "center", gap: 8 }}>
+              💳 Stripe Payment Integration
+              {stripeSaved && <span style={{ fontSize: 11, background: "rgba(34,197,94,0.12)", color: "var(--accent-emerald)", borderRadius: 4, padding: "2px 8px", fontWeight: 600 }}>✓ Configured</span>}
+            </div>
+            <p style={{ fontSize: 13, color: "var(--text-muted)", marginBottom: 20 }}>Set your Stripe Publishable Key to enable card payments on the student application form.</p>
+            <div style={{ display: "flex", gap: 10, alignItems: "flex-end", marginBottom: 12 }}>
+              <div style={{ flex: 1 }}>
+                <label style={{ fontSize: 12, fontWeight: 600, color: "var(--text-secondary)", display: "block", marginBottom: 4 }}>
+                  Publishable Key <span style={{ fontWeight: 400, color: "var(--text-muted)" }}>(pk_live_... or pk_test_...)</span>
+                </label>
+                <input
+                  value={stripePk} onChange={e => setStripePk(e.target.value)}
+                  placeholder="pk_live_..."
+                  style={{ width: "100%", padding: "9px 12px", background: "var(--bg-input)", border: "1px solid var(--border)", borderRadius: "var(--radius-sm)", fontSize: 13, color: "var(--text-primary)", fontFamily: "monospace", boxSizing: "border-box" }}
+                />
+              </div>
+              <button className="btn btn-primary" style={{ flexShrink: 0 }} onClick={() => {
+                if (!stripePk.trim()) { alert("Please paste your Stripe Publishable Key"); return; }
+                if (!stripePk.startsWith("pk_")) { alert("Must start with pk_live_ or pk_test_"); return; }
+                localStorage.setItem("stripePk", stripePk.trim());
+                setStripeSaved(true);
+              }}>Save</button>
+              {stripeSaved && <button className="btn btn-ghost" style={{ flexShrink: 0, color: "var(--accent-rose)" }} onClick={() => { localStorage.removeItem("stripePk"); setStripePk(""); setStripeSaved(false); }}>Clear</button>}
+            </div>
+            <div style={{ fontSize: 11, color: "var(--text-muted)", lineHeight: 1.6 }}>
+              ✅ Publishable key is safe to store here — visible only in your browser.<br/>
+              🔒 Secret key (<code>sk_live_...</code>) must be in <strong>Netlify → Environment Variables → STRIPE_SECRET_KEY</strong>
+            </div>
+          </div>
+        </div>
+      )}
+
       {modal === "addTxn" && (
         <Modal title="Add Transaction" onClose={() => setModal(null)} footer={<><button className="btn btn-ghost" onClick={() => setModal(null)}>Cancel</button><button className="btn btn-primary" onClick={saveTxn}>Save</button></>}>
           <div className="form-grid">
@@ -3190,41 +3226,6 @@ const AgencyPortalUser = ({ data, setData, user }) => {
           <hr className="divider"/>
           <FileUpload files={evidenceForm.receipt?[evidenceForm.receipt]:[]} onChange={files=>setEvidenceForm(f=>({...f,receipt:files[0]||null}))} accept=".pdf,.jpg,.jpeg,.png" multiple={false} label="Payment Receipt / Slip" hint="Upload receipt — PDF or Image, max 5MB"/>
         </Modal>
-      )}
-      {/* ── Settings tab ── */}
-      {tab === "settings" && (
-        <div>
-          <div style={{ background: "var(--bg-card)", border: "1px solid var(--border)", borderRadius: 12, padding: "24px", maxWidth: 600 }}>
-            <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 4, display: "flex", alignItems: "center", gap: 8 }}>
-              💳 Stripe Payment Integration
-              {stripeSaved && <span style={{ fontSize: 11, background: "rgba(34,197,94,0.12)", color: "var(--accent-emerald)", borderRadius: 4, padding: "2px 8px", fontWeight: 600 }}>✓ Configured</span>}
-            </div>
-            <p style={{ fontSize: 13, color: "var(--text-muted)", marginBottom: 20 }}>Set your Stripe Publishable Key to enable card payments on the student application form.</p>
-            <div style={{ display: "flex", gap: 10, alignItems: "flex-end", marginBottom: 12 }}>
-              <div style={{ flex: 1 }}>
-                <label style={{ fontSize: 12, fontWeight: 600, color: "var(--text-secondary)", display: "block", marginBottom: 4 }}>
-                  Publishable Key <span style={{ fontWeight: 400, color: "var(--text-muted)" }}>(pk_live_... or pk_test_...)</span>
-                </label>
-                <input
-                  value={stripePk} onChange={e => setStripePk(e.target.value)}
-                  placeholder="pk_live_..."
-                  style={{ width: "100%", padding: "9px 12px", background: "var(--bg-input)", border: "1px solid var(--border)", borderRadius: "var(--radius-sm)", fontSize: 13, color: "var(--text-primary)", fontFamily: "monospace", boxSizing: "border-box" }}
-                />
-              </div>
-              <button className="btn btn-primary" style={{ flexShrink: 0 }} onClick={() => {
-                if (!stripePk.trim()) { alert("Please paste your Stripe Publishable Key"); return; }
-                if (!stripePk.startsWith("pk_")) { alert("Must start with pk_live_ or pk_test_"); return; }
-                localStorage.setItem("stripePk", stripePk.trim());
-                setStripeSaved(true);
-              }}>Save</button>
-              {stripeSaved && <button className="btn btn-ghost" style={{ flexShrink: 0, color: "var(--accent-rose)" }} onClick={() => { localStorage.removeItem("stripePk"); setStripePk(""); setStripeSaved(false); }}>Clear</button>}
-            </div>
-            <div style={{ fontSize: 11, color: "var(--text-muted)", lineHeight: 1.6 }}>
-              ✅ Publishable key is safe to store here — visible only in your browser.<br/>
-              🔒 Secret key (<code>sk_live_...</code>) must be in <strong>Netlify → Environment Variables → STRIPE_SECRET_KEY</strong>
-            </div>
-          </div>
-        </div>
       )}
     </div>
   );
