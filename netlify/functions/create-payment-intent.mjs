@@ -15,43 +15,34 @@ export const handler = async (event) => {
       return { statusCode: 400, body: JSON.stringify({ error: "Invalid amount" }) };
     }
 
-    // Fetch exchange rates — convert original currency → USD (for Stripe) and THB (for accounting)
-    let usdAmount = null;
+    // Charge in HKD directly (default settlement currency for ADVEX HK Stripe account)
+    // amount is expected to be in HKD
+    const hkdCents = Math.max(400, Math.round(amount * 100)); // min HK$4.00 (Stripe minimum)
+
+    // Also calculate THB equivalent for accounting display
     let thbAmount = null;
     try {
-      const rateRes = await fetch(`https://open.er-api.com/v6/latest/${currency.toUpperCase()}`);
+      const rateRes = await fetch(`https://open.er-api.com/v6/latest/HKD`);
       const rateData = await rateRes.json();
-      const usdRate = rateData?.rates?.USD;
       const thbRate = rateData?.rates?.THB;
-      if (usdRate) usdAmount = amount * usdRate;
       if (thbRate) thbAmount = Math.round(amount * thbRate);
     } catch (e) {
       console.warn("Exchange rate fetch failed:", e.message);
     }
-
-    // Fallback hardcoded rates if API fails
-    if (!usdAmount) {
-      const fallback = { HKD: 0.128, THB: 0.028, GBP: 1.27, MYR: 0.215, USD: 1 };
-      usdAmount = amount * (fallback[currency.toUpperCase()] || 0.128);
-    }
     if (!thbAmount) {
-      const fallbackThb = { HKD: 4.6, THB: 1, GBP: 45.5, MYR: 7.7, USD: 35.8 };
-      thbAmount = Math.round(amount * (fallbackThb[currency.toUpperCase()] || 4.6));
+      thbAmount = Math.round(amount * 4.6); // fallback: 1 HKD ≈ 4.6 THB
     }
-
-    // Always charge in USD (most universally supported by Stripe)
-    const usdCents = Math.max(50, Math.round(usdAmount * 100)); // min $0.50
 
     const params = new URLSearchParams({
-      amount: String(usdCents),
-      currency: "usd",
+      amount: String(hkdCents),
+      currency: "hkd",
       description: description || "Application Fee",
       "automatic_payment_methods[enabled]": "true",
       "metadata[source]": "advex-sms",
       "metadata[original_currency]": currency.toUpperCase(),
       "metadata[original_amount]": String(amount),
       "metadata[thb_equivalent]": String(thbAmount),
-      "metadata[usd_charged]": String((usdCents / 100).toFixed(2)),
+      "metadata[hkd_charged]": String((hkdCents / 100).toFixed(2)),
     });
     if (email) params.append("receipt_email", email);
 
@@ -76,8 +67,8 @@ export const handler = async (event) => {
       body: JSON.stringify({
         clientSecret: data.client_secret,
         thbAmount,
-        usdAmount: (usdCents / 100).toFixed(2),
-        currency: currency.toUpperCase(),
+        hkdAmount: (hkdCents / 100).toFixed(2),
+        currency: "HKD",
       }),
     };
   } catch (err) {
