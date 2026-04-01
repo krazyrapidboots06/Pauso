@@ -1143,7 +1143,18 @@ const StudentsModule = ({ data, setData, onLog }) => {
     }
     setModal(null);
   };
-  const remove = (id) => { if (confirm("Delete this student?")) setData(d => ({ ...d, students: d.students.filter(s => s.id !== id) })); };
+  const remove = (id) => {
+    if (confirm("Delete this student?")) setData(d => ({
+      ...d,
+      students: d.students.filter(s => s.id !== id),
+      fees: (d.fees||[]).filter(f => f.studentId !== id),
+      applications: (d.applications||[]).map(a =>
+        a.convertedStudentId === id
+          ? { ...a, status: "reviewing", convertedStudentId: null }
+          : a
+      ),
+    }));
+  };
   const requestGraduation = (id) => {
     if (!confirm("Request graduation for this student?")) return;
     setData(d => ({ ...d, students: d.students.map(s => s.id === id ? { ...s, status: "Graduation Requested", graduationRequestedAt: new Date().toISOString().slice(0,10) } : s) }));
