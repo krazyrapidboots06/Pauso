@@ -4169,19 +4169,19 @@ const ProgramsModule = ({ data, setData, user }) => {
   };
 
   // ── Program CRUD ──
-  const openAddProgram = () => { setForm({ name: "", awardBodyId: awardBodies[0]?.id || "", framework: "SCQF" }); setModal("addProgram"); };
+  const openAddProgram = () => { setForm({ name: "", awardBodyId: awardBodies[0]?.id || "", framework: "SCQF", applicationFee: "" }); setModal("addProgram"); };
   const saveProgram = () => {
-    const prg = { id: genId("PRG"), name: form.name, awardBodyId: form.awardBodyId, framework: form.framework||"SCQF", units: [] };
+    const prg = { id: genId("PRG"), name: form.name, awardBodyId: form.awardBodyId, framework: form.framework||"SCQF", applicationFee: form.applicationFee ? Number(form.applicationFee) : 0, units: [] };
     setData(d => ({ ...d, programs: [...(d.programs || []), prg] }));
     setModal(null);
   };
-  const openEditProgram = (prg) => { setSelected(prg); setForm({ name: prg.name, awardBodyId: prg.awardBodyId || "", framework: prg.framework || "SCQF" }); setModal("editProgram"); };
+  const openEditProgram = (prg) => { setSelected(prg); setForm({ name: prg.name, awardBodyId: prg.awardBodyId || "", framework: prg.framework || "SCQF", applicationFee: prg.applicationFee || "" }); setModal("editProgram"); };
   const saveEditProgram = () => {
     setData(d => ({
       ...d,
       programs: (d.programs || []).map(p =>
         p.id === selected.id
-          ? { ...p, name: form.name, awardBodyId: form.awardBodyId, framework: form.framework || "SCQF" }
+          ? { ...p, name: form.name, awardBodyId: form.awardBodyId, framework: form.framework || "SCQF", applicationFee: form.applicationFee ? Number(form.applicationFee) : 0 }
           : p
       ),
     }));
@@ -4565,6 +4565,7 @@ const ProgramsModule = ({ data, setData, user }) => {
             <div className="form-group full"><label>Program Name</label><input value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder="e.g. Business Management" /></div>
             <div className="form-group full"><label>Award Body</label><select value={form.awardBodyId} onChange={e => setForm(f => ({ ...f, awardBodyId: e.target.value }))}><option value="">Select...</option>{awardBodies.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select></div>
             <div className="form-group full"><label>Qualification Framework</label><select value={form.framework||"SCQF"} onChange={e => setForm(f => ({ ...f, framework: e.target.value }))}>{frameworks.map(fw => <option key={fw.id} value={fw.name}>{fw.name}{fw.fullName ? " — " + fw.fullName : ""}</option>)}</select></div>
+            <div className="form-group"><label>Application Fee (THB) <span style={{fontSize:11,color:"var(--text-muted)",fontWeight:400}}>students pay when applying online</span></label><input type="number" value={form.applicationFee||""} onChange={e => setForm(f => ({ ...f, applicationFee: e.target.value }))} placeholder="e.g. 2000 (0 = no fee)" /></div>
           </div>
         </Modal>
       )}
@@ -4575,6 +4576,7 @@ const ProgramsModule = ({ data, setData, user }) => {
             <div className="form-group full"><label>Program Name</label><input value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder="e.g. Business Management" /></div>
             <div className="form-group full"><label>Award Body</label><select value={form.awardBodyId} onChange={e => setForm(f => ({ ...f, awardBodyId: e.target.value }))}><option value="">Select...</option>{awardBodies.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select></div>
             <div className="form-group full"><label>Qualification Framework</label><select value={form.framework||"SCQF"} onChange={e => setForm(f => ({ ...f, framework: e.target.value }))}>{frameworks.map(fw => <option key={fw.id} value={fw.name}>{fw.name}{fw.fullName ? " — " + fw.fullName : ""}</option>)}</select></div>
+            <div className="form-group"><label>Application Fee (THB) <span style={{fontSize:11,color:"var(--text-muted)",fontWeight:400}}>students pay when applying online</span></label><input type="number" value={form.applicationFee||""} onChange={e => setForm(f => ({ ...f, applicationFee: e.target.value }))} placeholder="e.g. 2000 (0 = no fee)" /></div>
           </div>
         </Modal>
       )}
@@ -5183,6 +5185,83 @@ function StudentApplicationForm({ programs, awardBodies, onClose }) {
   const selectedAB = awardBodies.find(a => a.id === selectedProgram?.awardBodyId);
   const docList = selectedAB?.requiredDocs || [];
 
+  // Payment state
+  const [payMethod, setPayMethod] = useState(""); // "card" | "slip"
+  const [slipPreview, setSlipPreview] = useState(null);
+  const [slipFile, setSlipFile] = useState(null);
+  const [payStatus, setPayStatus] = useState("");
+  const [cardError, setCardError] = useState("");
+  const [payLoading, setPayLoading] = useState(false);
+  const stripeRef = useRef(null);
+  const stripeElRef = useRef(null);
+  const cardMountRef = useRef(null);
+  const appFee = Number(selectedProgram?.applicationFee || 0);
+  const hasFee = appFee > 0;
+
+  // Load Stripe.js once
+  useEffect(() => {
+    if (!document.getElementById("stripe-js-cdn")) {
+      const s = document.createElement("script");
+      s.id = "stripe-js-cdn";
+      s.src = "https://js.stripe.com/v3/";
+      document.head.appendChild(s);
+    }
+  }, []);
+
+  // Mount/unmount Stripe card element when payMethod changes
+  useEffect(() => {
+    if (payMethod !== "card" || !cardMountRef.current) return;
+    let card;
+    const initCard = () => {
+      if (!window.Stripe) { setTimeout(initCard, 150); return; }
+      if (stripeRef.current) return;
+      const stripe = window.Stripe(STRIPE_PUBLISHABLE_KEY);
+      stripeRef.current = stripe;
+      const elements = stripe.elements({ locale: "en" });
+      card = elements.create("card", {
+        style: {
+          base: { fontSize: "16px", color: "#1E293B", fontFamily: "system-ui,sans-serif", "::placeholder": { color: "#94A3B8" } },
+          invalid: { color: "#EF4444" }
+        }
+      });
+      card.mount(cardMountRef.current);
+      card.on("change", e => setCardError(e.error?.message || ""));
+      stripeElRef.current = card;
+    };
+    initCard();
+    return () => { try { if (stripeElRef.current) { stripeElRef.current.unmount(); stripeElRef.current = null; stripeRef.current = null; } } catch(e){} };
+  }, [payMethod]);
+
+  const payByCard = async () => {
+    if (!stripeRef.current || !stripeElRef.current) { setCardError("Stripe not ready, please wait..."); return; }
+    setPayLoading(true); setCardError("");
+    try {
+      const res = await fetch("/.netlify/functions/create-payment-intent", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ amount: appFee, description: `Application Fee — ${form.firstName} ${form.lastName}`, email: form.email })
+      });
+      if (!res.ok) throw new Error("Cannot create payment. Please try again.");
+      const { clientSecret } = await res.json();
+      const { error, paymentIntent } = await stripeRef.current.confirmCardPayment(clientSecret, {
+        payment_method: { card: stripeElRef.current, billing_details: { name: `${form.firstName} ${form.lastName}`, email: form.email } }
+      });
+      if (error) { setCardError(error.message); setPayLoading(false); return; }
+      if (paymentIntent?.status === "succeeded") {
+        setPayStatus("paid");
+        await submitWithPayment({ paymentMethod: "stripe_card", paymentIntentId: paymentIntent.id, paymentStatus: "succeeded", amountPaid: appFee });
+      }
+    } catch (e) { setCardError("Payment error: " + e.message); }
+    setPayLoading(false);
+  };
+
+  const submitWithSlip = async () => {
+    if (!slipPreview) { alert("Please upload a payment slip first"); return; }
+    setPayLoading(true);
+    await submitWithPayment({ paymentMethod: "bank_transfer_slip", slipFileName: slipFile?.name, slipData: slipPreview, paymentStatus: "slip_uploaded", amountPaid: appFee });
+    setPayLoading(false);
+  };
+
   const validate = (s) => {
     const e = {};
     if (s === 1) {
@@ -5212,11 +5291,10 @@ function StudentApplicationForm({ programs, awardBodies, onClose }) {
     set("docs", { ...form.docs, [docId]: { name: file.name, size: file.size } });
   };
 
-  const submit = async () => {
+  const submitWithPayment = async (paymentData = {}) => {
     setSubmitting(true);
     const ref = "APP-" + Date.now().toString(36).toUpperCase().slice(-6);
     setRefNo(ref);
-    // Submit via Netlify Forms — works without any backend or OAuth
     try {
       const body = new URLSearchParams({
         "form-name": "student-application",
@@ -5234,11 +5312,15 @@ function StudentApplicationForm({ programs, awardBodies, onClose }) {
         programName: selectedProgram?.name || "",
         awardBodyId: selectedAB?.id || "",
         awardBodyName: selectedAB?.name || "",
-        intake: form.intake,
+        intake: form.intake || "",
         agencyName: form.agencyName || "",
         howHeard: form.howHeard || "",
         docCount: String(Object.keys(form.docs || {}).length),
         submittedAt: new Date().toISOString(),
+        paymentMethod: paymentData.paymentMethod || "none",
+        paymentStatus: paymentData.paymentStatus || "",
+        paymentIntentId: paymentData.paymentIntentId || "",
+        amountPaid: String(paymentData.amountPaid || 0),
       });
       await fetch("/", {
         method: "POST",
@@ -5251,10 +5333,12 @@ function StudentApplicationForm({ programs, awardBodies, onClose }) {
     setSubmitting(false);
     setSubmitted(true);
   };
+  // Alias for no-fee submissions
+  const submit = () => submitWithPayment();
 
 
 
-  const stepLabels = ["Program", "Personal Info", "Documents", "Review"];
+  const stepLabels = ["Program", "Personal Info", "Documents", "Review", "Payment"];
 
   // ── SUCCESS ──
   if (submitted) return (
@@ -5599,9 +5683,146 @@ function StudentApplicationForm({ programs, awardBodies, onClose }) {
 
             <div style={{ display: "flex", justifyContent: "space-between" }}>
               <button onClick={back} style={{ padding: "12px 24px", background: "transparent", border: "1.5px solid #E2E8F0", borderRadius: 10, color: "#64748B", fontSize: 14, fontWeight: 600, cursor: "pointer", fontFamily: "var(--font-body)" }}>← Back</button>
-              <button onClick={submit} disabled={submitting} style={{ padding: "12px 36px", background: "linear-gradient(135deg,#10B981,#059669)", border: "none", borderRadius: 10, color: "#fff", fontSize: 14, fontWeight: 700, cursor: "pointer", fontFamily: "var(--font-body)", opacity: submitting?0.7:1 }}>
-                {submitting ? "Submitting…" : "Submit Application ✓"}
-              </button>
+              {hasFee ? (
+                <button onClick={next} style={{ padding: "12px 36px", background: "#3B82F6", border: "none", borderRadius: 10, color: "#fff", fontSize: 14, fontWeight: 700, cursor: "pointer", fontFamily: "var(--font-body)" }}>
+                  Continue to Payment →
+                </button>
+              ) : (
+                <button onClick={submit} disabled={submitting} style={{ padding: "12px 36px", background: "linear-gradient(135deg,#10B981,#059669)", border: "none", borderRadius: 10, color: "#fff", fontSize: 14, fontWeight: 700, cursor: "pointer", fontFamily: "var(--font-body)", opacity: submitting?0.7:1 }}>
+                  {submitting ? "Submitting…" : "Submit Application ✓"}
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* ── STEP 5 — Payment ── */}
+        {step === 5 && (
+          <div>
+            <div style={{ marginBottom: 24 }}>
+              <h2 style={{ fontSize: 22, fontWeight: 700, color: "#1E293B", marginBottom: 4 }}>Application Fee Payment</h2>
+              <p style={{ fontSize: 14, color: "#64748B" }}>Pay the application fee to complete your submission.</p>
+            </div>
+
+            {/* Fee banner */}
+            <div style={{ background: "linear-gradient(135deg,#1E3A5F,#2563EB)", borderRadius: 16, padding: "22px 28px", marginBottom: 24, color: "#fff", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <div>
+                <div style={{ fontSize: 12, opacity: 0.75, textTransform: "uppercase", letterSpacing: "0.6px", marginBottom: 4 }}>Application Fee</div>
+                <div style={{ fontSize: 38, fontWeight: 800, letterSpacing: "-0.5px" }}>฿{appFee.toLocaleString()}</div>
+              </div>
+              <div style={{ textAlign: "right", opacity: 0.8, fontSize: 13 }}>
+                <div style={{ fontWeight: 600 }}>{selectedProgram?.name}</div>
+                <div style={{ marginTop: 2 }}>{selectedAB?.name}</div>
+              </div>
+            </div>
+
+            {!payStatus && (
+              <>
+                {/* Method selector */}
+                <div style={{ fontSize: 13, fontWeight: 700, color: "#1E293B", marginBottom: 12 }}>Select Payment Method</div>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 24 }}>
+                  {[
+                    { key: "card", icon: "💳", label: "Pay by Card", sub: "Visa, Mastercard via Stripe" },
+                    { key: "slip", icon: "📎", label: "Upload Slip", sub: "Bank transfer / QR payment" }
+                  ].map(opt => (
+                    <div key={opt.key} onClick={() => { setPayMethod(opt.key); setCardError(""); setSlipPreview(null); }}
+                      style={{ border: `2px solid ${payMethod === opt.key ? "#3B82F6" : "#E2E8F0"}`, borderRadius: 14, padding: "20px 16px", cursor: "pointer", background: payMethod === opt.key ? "#EFF6FF" : "#fff", transition: "all 0.15s", textAlign: "center" }}>
+                      <div style={{ fontSize: 32, marginBottom: 10 }}>{opt.icon}</div>
+                      <div style={{ fontSize: 14, fontWeight: 700, color: payMethod === opt.key ? "#1E40AF" : "#1E293B" }}>{opt.label}</div>
+                      <div style={{ fontSize: 12, color: "#64748B", marginTop: 3 }}>{opt.sub}</div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Stripe Card */}
+                {payMethod === "card" && (
+                  <div style={{ background: "#fff", border: "1.5px solid #E2E8F0", borderRadius: 14, padding: "22px", marginBottom: 16 }}>
+                    <div style={{ fontSize: 13, fontWeight: 700, color: "#1E293B", marginBottom: 12, display: "flex", alignItems: "center", gap: 6 }}>
+                      💳 Card Details
+                    </div>
+                    <div ref={cardMountRef} style={{ padding: "14px 16px", border: "1.5px solid #E2E8F0", borderRadius: 10, background: "#FAFAFA", minHeight: 48 }} />
+                    {cardError && (
+                      <div style={{ color: "#EF4444", fontSize: 12, marginTop: 8, display: "flex", alignItems: "center", gap: 4 }}>⚠ {cardError}</div>
+                    )}
+                    <button onClick={payByCard} disabled={payLoading}
+                      style={{ marginTop: 18, width: "100%", padding: "14px", background: payLoading ? "#94A3B8" : "linear-gradient(135deg,#3B82F6,#2563EB)", border: "none", borderRadius: 10, color: "#fff", fontSize: 15, fontWeight: 700, cursor: payLoading ? "not-allowed" : "pointer", fontFamily: "var(--font-body)", display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
+                      {payLoading ? "Processing…" : `🔒 Pay ฿${appFee.toLocaleString()}`}
+                    </button>
+                    <div style={{ marginTop: 10, fontSize: 11, color: "#94A3B8", textAlign: "center" }}>
+                      🔒 Secured by Stripe — your card details are never stored on our servers
+                    </div>
+                  </div>
+                )}
+
+                {/* Slip Upload */}
+                {payMethod === "slip" && (
+                  <div style={{ background: "#fff", border: "1.5px solid #E2E8F0", borderRadius: 14, padding: "22px", marginBottom: 16 }}>
+                    <div style={{ fontSize: 13, fontWeight: 700, color: "#1E293B", marginBottom: 4 }}>📎 Upload Payment Slip</div>
+                    <div style={{ fontSize: 12, color: "#64748B", marginBottom: 16 }}>
+                      Please transfer <strong>฿{appFee.toLocaleString()}</strong> to our bank account, then upload your slip below.
+                    </div>
+                    {/* Bank details */}
+                    <div style={{ background: "#F8FAFC", border: "1px solid #E2E8F0", borderRadius: 10, padding: "14px 16px", marginBottom: 16, fontSize: 13 }}>
+                      <div style={{ fontSize: 11, fontWeight: 700, color: "#64748B", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 8 }}>Bank Transfer Details</div>
+                      <div style={{ display: "grid", gridTemplateColumns: "auto 1fr", gap: "4px 12px" }}>
+                        {[["Bank","Kasikorn Bank (KBank)"],["Account Name","ADVEX Management School"],["Account No.","XXX-X-XXXXX-X"],["Branch","Asoke"]].map(([l,v]) => (
+                          <><span style={{ color: "#94A3B8" }} key={l+"-l"}>{l}</span><span style={{ fontWeight: 600, color: "#1E293B" }} key={l+"-v"}>{v}</span></>
+                        ))}
+                      </div>
+                    </div>
+                    {slipPreview ? (
+                      <div style={{ position: "relative", display: "inline-block", marginBottom: 16 }}>
+                        {slipFile?.type === "application/pdf" ? (
+                          <div style={{ padding: "16px 24px", background: "#EFF6FF", border: "1px solid #BFDBFE", borderRadius: 10, display: "flex", alignItems: "center", gap: 10 }}>
+                            <span style={{ fontSize: 28 }}>📄</span>
+                            <div><div style={{ fontWeight: 600, color: "#1E40AF", fontSize: 13 }}>{slipFile.name}</div><div style={{ fontSize: 11, color: "#64748B" }}>PDF uploaded</div></div>
+                          </div>
+                        ) : (
+                          <img src={slipPreview} alt="Slip" style={{ maxWidth: "100%", maxHeight: 220, borderRadius: 10, border: "1.5px solid #E2E8F0", objectFit: "contain", display: "block" }} />
+                        )}
+                        <button onClick={() => { setSlipPreview(null); setSlipFile(null); }}
+                          style={{ position: "absolute", top: -10, right: -10, width: 26, height: 26, borderRadius: "50%", background: "#EF4444", border: "2px solid #fff", color: "#fff", fontSize: 12, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700 }}>✕</button>
+                      </div>
+                    ) : (
+                      <label style={{ display: "block", border: "2px dashed #BFDBFE", borderRadius: 12, padding: "32px", textAlign: "center", cursor: "pointer", background: "#F8FAFC", marginBottom: 16, transition: "all 0.15s" }}>
+                        <div style={{ fontSize: 36, marginBottom: 8 }}>📁</div>
+                        <div style={{ fontSize: 14, fontWeight: 700, color: "#3B82F6" }}>Click to upload slip</div>
+                        <div style={{ fontSize: 12, color: "#94A3B8", marginTop: 4 }}>JPG, PNG or PDF · Max 5MB</div>
+                        <input type="file" accept="image/*,.pdf" style={{ display: "none" }}
+                          onChange={e => {
+                            const f = e.target.files?.[0];
+                            if (!f) return;
+                            if (f.size > 5*1024*1024) { alert("File must be under 5MB"); return; }
+                            setSlipFile(f);
+                            const reader = new FileReader();
+                            reader.onload = ev => setSlipPreview(ev.target.result);
+                            reader.readAsDataURL(f);
+                            e.target.value = "";
+                          }}/>
+                      </label>
+                    )}
+                    <button onClick={submitWithSlip} disabled={!slipPreview || payLoading}
+                      style={{ width: "100%", padding: "14px", background: slipPreview ? "linear-gradient(135deg,#10B981,#059669)" : "#E2E8F0", border: "none", borderRadius: 10, color: slipPreview ? "#fff" : "#94A3B8", fontSize: 15, fontWeight: 700, cursor: slipPreview ? "pointer" : "not-allowed", fontFamily: "var(--font-body)" }}>
+                      {payLoading ? "Submitting…" : "Submit with Slip ✓"}
+                    </button>
+                    <div style={{ marginTop: 10, fontSize: 11, color: "#94A3B8", textAlign: "center" }}>
+                      Your application will be submitted and our admissions team will verify the payment
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
+
+            {payStatus === "paid" && (
+              <div style={{ background: "#ECFDF5", border: "2px solid #6EE7B7", borderRadius: 14, padding: "28px", textAlign: "center" }}>
+                <div style={{ fontSize: 48, marginBottom: 12 }}>✅</div>
+                <div style={{ fontSize: 18, fontWeight: 700, color: "#065F46" }}>Payment Successful!</div>
+                <div style={{ fontSize: 13, color: "#047857", marginTop: 6 }}>฿{appFee.toLocaleString()} received · Your application has been submitted</div>
+              </div>
+            )}
+
+            <div style={{ marginTop: 16 }}>
+              <button onClick={back} style={{ padding: "10px 20px", background: "transparent", border: "1.5px solid #E2E8F0", borderRadius: 10, color: "#64748B", fontSize: 13, fontWeight: 600, cursor: "pointer", fontFamily: "var(--font-body)" }}>← Back to Review</button>
             </div>
           </div>
         )}
@@ -5612,6 +5833,7 @@ function StudentApplicationForm({ programs, awardBodies, onClose }) {
 
 
 /* ─────────────────────── APPLICATIONS MODULE (ADMIN) ─────────────────────── */
+const STRIPE_PUBLISHABLE_KEY = "pk_live_YOUR_STRIPE_PUBLISHABLE_KEY"; // ← Replace with your Stripe publishable key
 const NETLIFY_SITE_ID = "46e9825c-e859-401c-abaa-a4cc17fde997";
 const NETLIFY_API_TOKEN = "nfp_woR3GfcBzjQEeTVu3VMJaL4UvvXsfVd87b36";
 
