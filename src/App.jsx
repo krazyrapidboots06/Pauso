@@ -5254,6 +5254,8 @@ function StudentApplicationForm({ programs, awardBodies, onClose }) {
   const [payStatus, setPayStatus] = useState("");
   const [thbEquivalent, setThbEquivalent] = useState(null);
   const [usdCharge, setUsdCharge] = useState(null);
+  const [processingFee, setProcessingFee] = useState(null);
+  const [totalCharge, setTotalCharge] = useState(null);
   const [cardError, setCardError] = useState("");
   const [payLoading, setPayLoading] = useState(false);
   const stripeRef = useRef(null);
@@ -5328,7 +5330,9 @@ function StudentApplicationForm({ programs, awardBodies, onClose }) {
         const errData = await res.json().catch(() => ({}));
         throw new Error(errData.error || "Cannot create payment. Please try again.");
       }
-      const { clientSecret, thbAmount, usdAmount } = await res.json();
+      const { clientSecret, thbAmount, processingFee: pFee, totalAmount: tAmt, chargedCurrency } = await res.json();
+      if (pFee != null) setProcessingFee(pFee);
+      if (tAmt != null) setTotalCharge(tAmt);
       const { error, paymentIntent } = await stripeRef.current.confirmCardPayment(clientSecret, {
         payment_method: { card: stripeElRef.current, billing_details: { name: `${form.firstName} ${form.lastName}`, email: form.email } }
       });
@@ -5336,8 +5340,7 @@ function StudentApplicationForm({ programs, awardBodies, onClose }) {
       if (paymentIntent?.status === "succeeded") {
         setPayStatus("paid");
         if (thbAmount) setThbEquivalent(thbAmount);
-        if (usdAmount) setUsdCharge(usdAmount);
-        await submitWithPayment({ paymentMethod: "stripe_card", paymentIntentId: paymentIntent.id, paymentStatus: "succeeded", amountPaid: appFee, currency: feeCurrency, thbAmount });
+        await submitWithPayment({ paymentMethod: "stripe_card", paymentIntentId: paymentIntent.id, paymentStatus: "succeeded", amountPaid: tAmt || appFee, currency: chargedCurrency || feeCurrency, thbAmount });
       }
     } catch (e) { setCardError("Payment error: " + e.message); }
     setPayLoading(false);
@@ -5799,8 +5802,16 @@ function StudentApplicationForm({ programs, awardBodies, onClose }) {
               <div>
                 <div style={{ fontSize: 12, opacity: 0.75, textTransform: "uppercase", letterSpacing: "0.6px", marginBottom: 4 }}>Application Fee</div>
                 <div style={{ fontSize: 38, fontWeight: 800, letterSpacing: "-0.5px" }}>{feeCurrency} {appFee.toLocaleString()}</div>
+                {payMethod === "card" && (
+                  <div style={{ marginTop: 8, fontSize: 12, opacity: 0.85, background: "rgba(255,255,255,0.12)", borderRadius: 8, padding: "6px 12px", display: "inline-block" }}>
+                    <span>+ Processing fee (4%): {feeCurrency} {(appFee * 0.04).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                    <span style={{ marginLeft: 10, fontWeight: 700, fontSize: 13 }}>
+                      → Total: {feeCurrency} {(appFee * 1.04).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </span>
+                  </div>
+                )}
                 {thbEquivalent && feeCurrency !== "THB" && (
-                  <div style={{ fontSize: 13, opacity: 0.8, marginTop: 4 }}>
+                  <div style={{ fontSize: 13, opacity: 0.8, marginTop: 6 }}>
                     ≈ ฿{thbEquivalent.toLocaleString()} THB <span style={{ fontSize: 11, opacity: 0.65 }}>(estimated, rate updated daily)</span>
                   </div>
                 )}
@@ -5849,10 +5860,10 @@ function StudentApplicationForm({ programs, awardBodies, onClose }) {
                     )}
                     <button onClick={payByCard} disabled={payLoading}
                       style={{ marginTop: 18, width: "100%", padding: "14px", background: payLoading ? "#94A3B8" : "linear-gradient(135deg,#3B82F6,#2563EB)", border: "none", borderRadius: 10, color: "#fff", fontSize: 15, fontWeight: 700, cursor: payLoading ? "not-allowed" : "pointer", fontFamily: "var(--font-body)", display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
-                      {payLoading ? "Processing…" : `🔒 Pay ${feeCurrency} ${appFee.toLocaleString()}`}
+                      {payLoading ? "Processing…" : `🔒 Pay ${feeCurrency} ${(appFee * 1.04).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
                     </button>
                     <div style={{ marginTop: 10, fontSize: 11, color: "#94A3B8", textAlign: "center" }}>
-                      Card charged in USD equivalent · 🔒 Secured by Stripe — card details never stored
+                      Includes 4% processing fee · 🔒 Secured by Stripe — card details never stored
                     </div>
                   </div>
                 )}
