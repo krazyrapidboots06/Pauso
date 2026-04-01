@@ -3179,6 +3179,8 @@ const AgencyPortalUser = ({ data, setData, user }) => {
         </table></div></div>
       )}
 
+      </>
+      )}
       </>)}
 
       {/* Add Student Modal */}
