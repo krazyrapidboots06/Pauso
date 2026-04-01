@@ -282,11 +282,11 @@ body, #root { font-family: var(--font-body); background: var(--bg-deep); color: 
 .page-header h1 { font-family: var(--font-display); font-size: 28px; margin-bottom: 4px; }
 .page-header p { color: var(--text-secondary); font-size: 14px; }
 
-.stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px,1fr)); gap: 20px; margin-bottom: 32px; }
+.stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(var(--card-min-width, 240px),1fr)); gap: 20px; margin-bottom: 32px; }
 .stat-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 16px; padding: 24px 28px; transition: border-color 0.2s, transform 0.15s; resize: horizontal; overflow: hidden; min-width: 300px; }
 .stat-card:hover { border-color: rgba(59,130,246,0.3); transform: translateY(-2px); }
 .stat-card .label { font-size: 14px; color: var(--text-muted); font-weight: 600; margin-bottom: 8px; }
-.stat-card .value { font-size: 32px; font-weight: 700; font-family: var(--font-display); }
+.stat-card .value { font-size: 28px; font-weight: 700; font-family: var(--font-display); }
 .stat-card .sub { font-size: 12px; color: var(--text-muted); margin-top: 5px; }
 .stat-blue .value { color: var(--accent-blue); }
 .stat-emerald .value { color: var(--accent-emerald); }
@@ -6812,6 +6812,7 @@ export default function App() {
   const [syncStatus, setSyncStatus] = useState("idle"); // idle | syncing | synced | error
   const [previewRole, setPreviewRole] = useState(null); // admin role-preview
   const [showChangePassword, setShowChangePassword] = useState(false);
+  const [cardSize, setCardSize] = useState(() => Number(localStorage.getItem("cardSize") || 240));
   const saveRef = useRef(null);
 
   // Initialize Google Auth
@@ -7201,13 +7202,25 @@ export default function App() {
           }}
         />
       )}
-      <div className="app-layout">
+      <div className="app-layout" style={{"--card-min-width": `${cardSize}px`}}>
         <div className="sidebar">
           <div className="sidebar-brand"><img src={LOGO_BLUE} alt="ADVEX" style={{width:160,display:"block"}} /></div>
           <nav className="sidebar-nav">{navItems.map(n => (<button key={n.key} className={`nav-item ${page===n.key?"active":""}`} onClick={()=>setPage(n.key)}><Icon name={n.icon} size={18} />{n.label}</button>))}</nav>
           <div className="sidebar-footer">
             <div style={{padding:"4px 14px 8px",display:"flex",justifyContent:"space-between",alignItems:"center"}}>
               <SyncBadge />
+            </div>
+            {/* Card Size Slider */}
+            <div style={{padding:"8px 14px 4px",borderTop:"1px solid #E2E8F0"}}>
+              <div style={{fontSize:10,color:"#64748B",textTransform:"uppercase",letterSpacing:"0.05em",marginBottom:6}}>Card Size</div>
+              <div style={{display:"flex",alignItems:"center",gap:8}}>
+                <span style={{fontSize:10,color:"#94A3B8"}}>S</span>
+                <input type="range" min={180} max={480} step={20} value={cardSize}
+                  onChange={e=>{ const v=Number(e.target.value); setCardSize(v); localStorage.setItem("cardSize",v); }}
+                  style={{flex:1,accentColor:"#3B82F6",cursor:"pointer"}}
+                />
+                <span style={{fontSize:10,color:"#94A3B8"}}>L</span>
+              </div>
             </div>
             {/* Role Preview Switcher — admin only */}
             {user.role === "admin" && (
