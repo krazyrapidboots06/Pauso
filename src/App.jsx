@@ -6356,7 +6356,8 @@ const ApplicationsModule = ({ data, setData, onEmail }) => {
               </tbody>
             </table>
           </div>
-        </div>
+          </div>
+          )}
       )}
 
 
