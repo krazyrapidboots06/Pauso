@@ -282,8 +282,8 @@ body, #root { font-family: var(--font-body); background: var(--bg-deep); color: 
 .page-header h1 { font-family: var(--font-display); font-size: 28px; margin-bottom: 4px; }
 .page-header p { color: var(--text-secondary); font-size: 14px; }
 
-.stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px,1fr)); gap: 20px; margin-bottom: 32px; }
-.stat-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 16px; padding: 24px 28px; transition: border-color 0.2s, transform 0.15s; }
+.stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px,1fr)); gap: 20px; margin-bottom: 32px; }
+.stat-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 16px; padding: 24px 28px; transition: border-color 0.2s, transform 0.15s; resize: horizontal; overflow: hidden; min-width: 300px; }
 .stat-card:hover { border-color: rgba(59,130,246,0.3); transform: translateY(-2px); }
 .stat-card .label { font-size: 14px; color: var(--text-muted); font-weight: 600; margin-bottom: 8px; }
 .stat-card .value { font-size: 32px; font-weight: 700; font-family: var(--font-display); }
