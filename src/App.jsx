@@ -5955,12 +5955,12 @@ const ApplicationsModule = ({ data, setData, onEmail }) => {
               <input
                 type="number" placeholder="Amount (THB)" value={inst.amount}
                 onChange={e => updateInstallment(i, "amount", e.target.value)}
-                style={{ flex: 1, padding: "7px 10px", background: "var(--bg-input)", border: "1px solid var(--border)", borderRadius: "var(--radius-sm)", fontSize: 13 }}
+                style={{ flex: 1, padding: "7px 10px", background: "var(--bg-input)", border: "1px solid var(--border)", borderRadius: "var(--radius-sm)", fontSize: 13, color: "var(--text-primary)" }}
               />
               <input
                 type="date" value={inst.dueDate}
                 onChange={e => updateInstallment(i, "dueDate", e.target.value)}
-                style={{ flex: 1, padding: "7px 10px", background: "var(--bg-input)", border: "1px solid var(--border)", borderRadius: "var(--radius-sm)", fontSize: 13 }}
+                style={{ flex: "0 0 160px", padding: "7px 10px", background: "var(--bg-input)", border: "1px solid var(--border)", borderRadius: "var(--radius-sm)", fontSize: 13 }}
               />
               {feePlan.installments.length > 1 && (
                 <button className="btn-icon" onClick={() => removeInstallment(i)} style={{ color: "var(--accent-rose)", flexShrink: 0 }}><Icon name="trash" size={14}/></button>
