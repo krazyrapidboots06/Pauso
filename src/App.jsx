@@ -3733,7 +3733,7 @@ const AgencyPortal = ({ data, setData, user }) => {
             {agencies.map(a=><option key={a.id} value={a.id}>{a.parentId?"↳ ":""}{a.name}</option>)}
           </select>
           {actingAsAgencyId && (
-            <button className="btn btn-sm btn-primary" onClick={()=>setModal("actOnBehalf")}>Open Agency Portal</button>
+            <button className="btn btn-sm btn-primary" onClick={()=>window.open(`/?partner=${actingAsAgencyId}`,"_blank")}>🔗 Open Agency Portal</button>
           )}
         </div>
       )}
@@ -3858,12 +3858,6 @@ const AgencyPortal = ({ data, setData, user }) => {
             </table></div></div>
         }
       </>}
-
-      {modal === "actOnBehalf" && actingAsAgencyId && (
-        <Modal title={`Acting as: ${data.agencies.find(a=>a.id===actingAsAgencyId)?.name||""}`} onClose={()=>setModal(null)}>
-          <AgencyPortalUser data={data} setData={setData} user={{...user, role:"agency", agencyId:actingAsAgencyId, name:data.agencies.find(a=>a.id===actingAsAgencyId)?.name||""}} />
-        </Modal>
-      )}
 
       {modal === "viewAgency" && selected && (
         <Modal title={selected.name} onClose={()=>setModal(null)}>
@@ -6813,11 +6807,16 @@ export default function App() {
   const [previewRole, setPreviewRole] = useState(null); // admin role-preview
   const [showChangePassword, setShowChangePassword] = useState(false);
   const [cardSize, setCardSize] = useState(() => Number(localStorage.getItem("cardSize") || 240));
+  const [partnerPortalMode, setPartnerPortalMode] = useState(null); // { agencyId } — standalone URL mode
   const saveRef = useRef(null);
 
   // Initialize Google Auth
   useEffect(() => {
     Auth.initGoogleAuth().then(() => setAuthReady(true));
+    // Detect ?partner=AGY-xxx URL param — standalone partner portal mode (no login)
+    const params = new URLSearchParams(window.location.search);
+    const pid = params.get("partner");
+    if (pid) setPartnerPortalMode({ agencyId: pid });
     // Pre-load Blobs data so the public Application Form shows current programs/award bodies
     // Also migrate frameworks if missing from stored data
     const DEFAULT_FW = [
@@ -7024,6 +7023,39 @@ export default function App() {
     setShowChangePassword(false);
     setSyncStatus("idle");
   };
+
+  // ── Standalone Partner Portal ── (?partner=AGY-xxx in URL, no login needed) ──
+  if (partnerPortalMode) {
+    const pAgency = data.agencies.find(a => a.id === partnerPortalMode.agencyId);
+    if (!pAgency) return (
+      <>
+        <style>{CSS}</style>
+        <div style={{display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",minHeight:"100vh",gap:16,color:"var(--text-muted)"}}>
+          <img src={LOGO_BLUE} alt="ADVEX" style={{width:140}} />
+          <p style={{fontSize:15}}>{data.agencies.length === 0 ? "Loading partner portal…" : "Partner not found. Please check the link."}</p>
+        </div>
+      </>
+    );
+    const portalUser = { email: pAgency.email||"", name: pAgency.name, role: "agency", agencyId: partnerPortalMode.agencyId };
+    return (
+      <>
+        <style>{CSS}</style>
+        <div className="app-layout" style={{"--card-min-width":`${cardSize}px`}}>
+          <div className="main-content">
+            {/* Slim banner showing partner name + ADVEX logo */}
+            <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",padding:"10px 24px",borderBottom:"1px solid var(--border)",background:"var(--bg-card)",gap:12}}>
+              <img src={LOGO_BLUE} alt="ADVEX" style={{height:32}} />
+              <span style={{fontSize:13,color:"var(--text-secondary)"}}>Partner Portal — <strong style={{color:"var(--text-primary)"}}>{pAgency.name}</strong></span>
+              <span style={{fontSize:11,color:"var(--text-muted)"}}>Standalone View</span>
+            </div>
+            <div className="page-content">
+              <AgencyPortalUser data={data} setData={updateData} user={portalUser} />
+            </div>
+          </div>
+        </div>
+      </>
+    );
+  }
 
   if (!user) return (
     <>
