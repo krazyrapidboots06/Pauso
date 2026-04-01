@@ -282,12 +282,12 @@ body, #root { font-family: var(--font-body); background: var(--bg-deep); color: 
 .page-header h1 { font-family: var(--font-display); font-size: 28px; margin-bottom: 4px; }
 .page-header p { color: var(--text-secondary); font-size: 14px; }
 
-.stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px,1fr)); gap: 16px; margin-bottom: 28px; }
-.stat-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; transition: border-color 0.2s, transform 0.15s; }
+.stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px,1fr)); gap: 20px; margin-bottom: 32px; }
+.stat-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 16px; padding: 28px 32px; transition: border-color 0.2s, transform 0.15s; }
 .stat-card:hover { border-color: rgba(59,130,246,0.3); transform: translateY(-2px); }
-.stat-card .label { font-size: 13px; color: var(--text-muted); font-weight: 500; margin-bottom: 8px; }
-.stat-card .value { font-size: 28px; font-weight: 700; font-family: var(--font-display); }
-.stat-card .sub { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+.stat-card .label { font-size: 15px; color: var(--text-muted); font-weight: 600; margin-bottom: 10px; }
+.stat-card .value { font-size: 48px; font-weight: 800; font-family: var(--font-display); line-height: 1; }
+.stat-card .sub { font-size: 13px; color: var(--text-muted); margin-top: 6px; }
 .stat-blue .value { color: var(--accent-blue); }
 .stat-emerald .value { color: var(--accent-emerald); }
 .stat-amber .value { color: var(--accent-amber); }
@@ -3065,11 +3065,23 @@ const AgencyPortalUser = ({ data, setData, user }) => {
   return (
     <div>
       <div className="page-header"><h1>{agency?.name||"Partner Portal"}</h1><p>Manage your students and payment submissions</p></div>
-      <div className="stat-grid">
-        <div className="stat-card stat-blue"><div className="label">My Students</div><div className="value">{myStudents.length}</div></div>
-        <div className="stat-card stat-emerald"><div className="label">Approved</div><div className="value">{myStudents.filter(s=>s.status==="Active"||s.status==="Graduated").length}</div></div>
-        <div className="stat-card stat-amber"><div className="label">Pending Approval</div><div className="value">{myQueue.filter(q=>q.status==="pending").length}</div></div>
-        <div className="stat-card stat-rose"><div className="label">Outstanding Fees</div><div className="value">{myStudents.filter(s=>(data.fees||[]).some(f=>f.studentId===s.id&&f.status!=="Paid"&&f.status!=="")).length}</div></div>
+      <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(280px,1fr))", gap:20, marginBottom:32 }}>
+        <div className="stat-card stat-blue" style={{ padding:"32px 36px", borderRadius:16 }}>
+          <div style={{ fontSize:16, color:"var(--text-muted)", fontWeight:600, marginBottom:12 }}>My Students</div>
+          <div style={{ fontSize:56, fontWeight:800, fontFamily:"var(--font-display)", lineHeight:1 }}>{myStudents.length}</div>
+        </div>
+        <div className="stat-card stat-emerald" style={{ padding:"32px 36px", borderRadius:16 }}>
+          <div style={{ fontSize:16, color:"var(--text-muted)", fontWeight:600, marginBottom:12 }}>Approved</div>
+          <div style={{ fontSize:56, fontWeight:800, fontFamily:"var(--font-display)", lineHeight:1 }}>{myStudents.filter(s=>s.status==="Active"||s.status==="Graduated").length}</div>
+        </div>
+        <div className="stat-card stat-amber" style={{ padding:"32px 36px", borderRadius:16 }}>
+          <div style={{ fontSize:16, color:"var(--text-muted)", fontWeight:600, marginBottom:12 }}>Pending Approval</div>
+          <div style={{ fontSize:56, fontWeight:800, fontFamily:"var(--font-display)", lineHeight:1 }}>{myQueue.filter(q=>q.status==="pending").length}</div>
+        </div>
+        <div className="stat-card stat-rose" style={{ padding:"32px 36px", borderRadius:16 }}>
+          <div style={{ fontSize:16, color:"var(--text-muted)", fontWeight:600, marginBottom:12 }}>Outstanding Fees</div>
+          <div style={{ fontSize:56, fontWeight:800, fontFamily:"var(--font-display)", lineHeight:1 }}>{myStudents.filter(s=>(data.fees||[]).some(f=>f.studentId===s.id&&f.status!=="Paid"&&f.status!=="")).length}</div>
+        </div>
       </div>
       {subPartners.length > 0 && (
         <div style={{background:"rgba(59,130,246,0.06)",border:"1px solid rgba(59,130,246,0.15)",borderRadius:9,padding:"12px 16px",marginBottom:16,display:"flex",alignItems:"center",gap:12,flexWrap:"wrap"}}>
