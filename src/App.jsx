@@ -5263,6 +5263,22 @@ function StudentApplicationForm({ programs, awardBodies, onClose }) {
   const feeCurrency = selectedProgram?.feeCurrency || "HKD";
   const hasFee = appFee > 0;
 
+  // Pre-fetch THB equivalent when entering step 5
+  useEffect(() => {
+    if (step !== 5 || !hasFee || feeCurrency === "THB") return;
+    fetch(`https://open.er-api.com/v6/latest/${feeCurrency}`)
+      .then(r => r.json())
+      .then(data => {
+        const rate = data?.rates?.THB;
+        if (rate) setThbEquivalent(Math.round(appFee * rate));
+      })
+      .catch(() => {
+        const fallback = { HKD: 4.6, USD: 35.8, GBP: 45.5, MYR: 7.7 };
+        const rate = fallback[feeCurrency] || 4.6;
+        setThbEquivalent(Math.round(appFee * rate));
+      });
+  }, [step, feeCurrency, appFee]);
+
   // Load Stripe.js once
   useEffect(() => {
     if (!document.getElementById("stripe-js-cdn")) {
@@ -5783,6 +5799,11 @@ function StudentApplicationForm({ programs, awardBodies, onClose }) {
               <div>
                 <div style={{ fontSize: 12, opacity: 0.75, textTransform: "uppercase", letterSpacing: "0.6px", marginBottom: 4 }}>Application Fee</div>
                 <div style={{ fontSize: 38, fontWeight: 800, letterSpacing: "-0.5px" }}>{feeCurrency} {appFee.toLocaleString()}</div>
+                {thbEquivalent && feeCurrency !== "THB" && (
+                  <div style={{ fontSize: 13, opacity: 0.8, marginTop: 4 }}>
+                    ≈ ฿{thbEquivalent.toLocaleString()} THB <span style={{ fontSize: 11, opacity: 0.65 }}>(estimated, rate updated daily)</span>
+                  </div>
+                )}
               </div>
               <div style={{ textAlign: "right", opacity: 0.8, fontSize: 13 }}>
                 <div style={{ fontWeight: 600 }}>{selectedProgram?.name}</div>
