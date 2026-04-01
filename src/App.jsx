@@ -537,6 +537,8 @@ const Modal = ({ title, onClose, children, footer }) => (
     </div>
   </div>
 
+);
+
 const PagePanel = ({ title, onClose, children, footer }) => (
   <div className="page-panel">
     <div className="page-panel-header">
