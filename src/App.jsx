@@ -1892,6 +1892,8 @@ const MoodleSyncModule = ({ data, setData }) => {
         <div style={{fontSize:11,color:"var(--text-muted)",marginTop:8}}>Token is stored locally in your browser only — never sent to any server except your Moodle site.</div>
       </div>
 
+
+
       {/* Pull grades card */}
       <div style={cardStyle}>
         <div style={{fontWeight:600,fontSize:14,marginBottom:12}}>📥 Pull Grades from Moodle</div>
@@ -2715,6 +2717,8 @@ const COA_TYPES = ["Asset", "Liability", "Equity", "Revenue", "Expense"];
 
 const FinanceModule = ({ data, setData }) => {
   const [tab, setTab] = useState("transactions");
+  const [stripePk, setStripePk] = useState(localStorage.getItem("stripePk")||"");
+  const [stripeSaved, setStripeSaved] = useState(!!localStorage.getItem("stripePk"));
   const [txnFilter, setTxnFilter] = useState("all");
   const [modal, setModal] = useState(null);
   const [form, setForm] = useState({});
@@ -2792,7 +2796,7 @@ const FinanceModule = ({ data, setData }) => {
 
       <div className="toolbar" style={{ marginBottom: 20 }}>
         <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
-          {[["transactions", "Transactions"], ["ar", "Receivables (AR)"], ["ap", "Payables (AP)"], ["coa", "Chart of Accounts"], ["reports", "Reports"]].map(([k, label]) => (
+          {[["transactions", "Transactions"], ["ar", "Receivables (AR)"], ["ap", "Payables (AP)"], ["coa", "Chart of Accounts"], ["reports", "Reports"], ["settings", "⚙ Settings"]].map(([k, label]) => (
             <button key={k} className={`btn btn-sm ${tab === k ? "btn-primary" : "btn-ghost"}`} onClick={() => setTab(k)}>{label}</button>
           ))}
         </div>
@@ -3186,6 +3190,41 @@ const AgencyPortalUser = ({ data, setData, user }) => {
           <hr className="divider"/>
           <FileUpload files={evidenceForm.receipt?[evidenceForm.receipt]:[]} onChange={files=>setEvidenceForm(f=>({...f,receipt:files[0]||null}))} accept=".pdf,.jpg,.jpeg,.png" multiple={false} label="Payment Receipt / Slip" hint="Upload receipt — PDF or Image, max 5MB"/>
         </Modal>
+      )}
+      {/* ── Settings tab ── */}
+      {tab === "settings" && (
+        <div>
+          <div style={{ background: "var(--bg-card)", border: "1px solid var(--border)", borderRadius: 12, padding: "24px", maxWidth: 600 }}>
+            <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 4, display: "flex", alignItems: "center", gap: 8 }}>
+              💳 Stripe Payment Integration
+              {stripeSaved && <span style={{ fontSize: 11, background: "rgba(34,197,94,0.12)", color: "var(--accent-emerald)", borderRadius: 4, padding: "2px 8px", fontWeight: 600 }}>✓ Configured</span>}
+            </div>
+            <p style={{ fontSize: 13, color: "var(--text-muted)", marginBottom: 20 }}>Set your Stripe Publishable Key to enable card payments on the student application form.</p>
+            <div style={{ display: "flex", gap: 10, alignItems: "flex-end", marginBottom: 12 }}>
+              <div style={{ flex: 1 }}>
+                <label style={{ fontSize: 12, fontWeight: 600, color: "var(--text-secondary)", display: "block", marginBottom: 4 }}>
+                  Publishable Key <span style={{ fontWeight: 400, color: "var(--text-muted)" }}>(pk_live_... or pk_test_...)</span>
+                </label>
+                <input
+                  value={stripePk} onChange={e => setStripePk(e.target.value)}
+                  placeholder="pk_live_..."
+                  style={{ width: "100%", padding: "9px 12px", background: "var(--bg-input)", border: "1px solid var(--border)", borderRadius: "var(--radius-sm)", fontSize: 13, color: "var(--text-primary)", fontFamily: "monospace", boxSizing: "border-box" }}
+                />
+              </div>
+              <button className="btn btn-primary" style={{ flexShrink: 0 }} onClick={() => {
+                if (!stripePk.trim()) { alert("Please paste your Stripe Publishable Key"); return; }
+                if (!stripePk.startsWith("pk_")) { alert("Must start with pk_live_ or pk_test_"); return; }
+                localStorage.setItem("stripePk", stripePk.trim());
+                setStripeSaved(true);
+              }}>Save</button>
+              {stripeSaved && <button className="btn btn-ghost" style={{ flexShrink: 0, color: "var(--accent-rose)" }} onClick={() => { localStorage.removeItem("stripePk"); setStripePk(""); setStripeSaved(false); }}>Clear</button>}
+            </div>
+            <div style={{ fontSize: 11, color: "var(--text-muted)", lineHeight: 1.6 }}>
+              ✅ Publishable key is safe to store here — visible only in your browser.<br/>
+              🔒 Secret key (<code>sk_live_...</code>) must be in <strong>Netlify → Environment Variables → STRIPE_SECRET_KEY</strong>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );
@@ -5215,7 +5254,9 @@ function StudentApplicationForm({ programs, awardBodies, onClose }) {
     const initCard = () => {
       if (!window.Stripe) { setTimeout(initCard, 150); return; }
       if (stripeRef.current) return;
-      const stripe = window.Stripe(STRIPE_PUBLISHABLE_KEY);
+      const pk = localStorage.getItem("stripePk") || STRIPE_PUBLISHABLE_KEY;
+      if (!pk) { setCardError("Stripe not configured. Please set Publishable Key in Moodle Sync → Stripe Integration."); return; }
+      const stripe = window.Stripe(pk);
       stripeRef.current = stripe;
       const elements = stripe.elements({ locale: "en" });
       card = elements.create("card", {
@@ -5833,7 +5874,7 @@ function StudentApplicationForm({ programs, awardBodies, onClose }) {
 
 
 /* ─────────────────────── APPLICATIONS MODULE (ADMIN) ─────────────────────── */
-const STRIPE_PUBLISHABLE_KEY = "pk_live_YOUR_STRIPE_PUBLISHABLE_KEY"; // ← Replace with your Stripe publishable key
+const STRIPE_PUBLISHABLE_KEY = localStorage.getItem("stripePk") || "";
 const NETLIFY_SITE_ID = "46e9825c-e859-401c-abaa-a4cc17fde997";
 const NETLIFY_API_TOKEN = "nfp_woR3GfcBzjQEeTVu3VMJaL4UvvXsfVd87b36";
 
