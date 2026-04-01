@@ -283,7 +283,7 @@ body, #root { font-family: var(--font-body); background: var(--bg-deep); color: 
 .page-header p { color: var(--text-secondary); font-size: 14px; }
 
 .stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(var(--card-min-width, 240px),1fr)); gap: 20px; margin-bottom: 32px; }
-.stat-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 16px; padding: 24px 28px; transition: border-color 0.2s, transform 0.15s; resize: horizontal; overflow: hidden; min-width: 300px; }
+.stat-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 16px; padding: 24px 28px; transition: border-color 0.2s, transform 0.15s; }
 .stat-card:hover { border-color: rgba(59,130,246,0.3); transform: translateY(-2px); }
 .stat-card .label { font-size: 14px; color: var(--text-muted); font-weight: 600; margin-bottom: 8px; }
 .stat-card .value { font-size: 28px; font-weight: 700; font-family: var(--font-display); }
@@ -7211,15 +7211,18 @@ export default function App() {
               <SyncBadge />
             </div>
             {/* Card Size Slider */}
-            <div style={{padding:"8px 14px 4px",borderTop:"1px solid #E2E8F0"}}>
-              <div style={{fontSize:10,color:"#64748B",textTransform:"uppercase",letterSpacing:"0.05em",marginBottom:6}}>Card Size</div>
+            <div style={{padding:"8px 14px 10px",borderTop:"1px solid #E2E8F0"}}>
+              <div style={{fontSize:10,color:"#64748B",textTransform:"uppercase",letterSpacing:"0.05em",marginBottom:5}}>
+                📐 Card Size
+              </div>
               <div style={{display:"flex",alignItems:"center",gap:8}}>
                 <span style={{fontSize:10,color:"#94A3B8"}}>S</span>
                 <input type="range" min={180} max={480} step={20} value={cardSize}
                   onChange={e=>{ const v=Number(e.target.value); setCardSize(v); localStorage.setItem("cardSize",v); }}
-                  style={{flex:1,accentColor:"#3B82F6",cursor:"pointer"}}
+                  style={{flex:1,accentColor:"#3B82F6",cursor:"pointer",height:4}}
                 />
                 <span style={{fontSize:10,color:"#94A3B8"}}>L</span>
+                <span style={{fontSize:10,color:"#3B82F6",fontWeight:600,minWidth:28}}>{cardSize}</span>
               </div>
             </div>
             {/* Role Preview Switcher — admin only */}
