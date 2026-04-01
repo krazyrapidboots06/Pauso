@@ -1496,6 +1496,7 @@ const StudentsModule = ({ data, setData, onLog }) => {
             hint="PDF, Word, Images — up to 5MB each"
           />
         </PagePanel>
+      )}
     </div>
   );
 };
@@ -5052,7 +5053,6 @@ const UsersModule = ({ data, setData, onLog }) => {
 
   return (
     <div>
-      {!modal && (<>
       {!modal && (<>
       <div className="page-header">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
