@@ -172,6 +172,7 @@ const Icon = ({ name, size = 20 }) => {
     google: <svg width={size} height={size} viewBox="0 0 24 24"><path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z" fill="#4285F4"/><path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/><path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/><path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/></svg>,
     cloud: <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>,
     sync: <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>,
+    "arrow-left": <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 12H5"/><polyline points="12 19 5 12 12 5"/></svg>,
   };
   return icons[name] || null;
 };
@@ -345,6 +346,13 @@ tr:hover td { background: #F8FAFC; }
 .modal-header h3 { font-size: 18px; font-weight: 600; }
 .modal-body { padding: 24px; }
 .modal-footer { padding: 16px 24px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 10px; }
+.page-panel { background: var(--bg-card); border: 1px solid var(--border); border-radius: 16px; margin-top: 0; animation: fadeIn 0.15s; }
+.page-panel-header { display: flex; align-items: center; gap: 12px; padding: 16px 24px; border-bottom: 1px solid var(--border); }
+.page-panel-header h3 { font-size: 18px; font-weight: 600; margin: 0; flex: 1; }
+.page-panel-body { padding: 24px; }
+.page-panel-footer { padding: 16px 24px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 10px; background: var(--bg-card); border-radius: 0 0 16px 16px; }
+.back-btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg-surface); color: var(--text-secondary); font-size: 13px; font-weight: 500; cursor: pointer; transition: all 0.15s; font-family: var(--font-body); }
+.back-btn:hover { background: var(--bg-card); color: var(--text-primary); border-color: var(--accent-blue); }
 
 .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .form-grid .full { grid-column: 1 / -1; }
@@ -527,6 +535,16 @@ const Modal = ({ title, onClose, children, footer }) => (
       <div className="modal-body">{children}</div>
       {footer && <div className="modal-footer">{footer}</div>}
     </div>
+  </div>
+
+const PagePanel = ({ title, onClose, children, footer }) => (
+  <div className="page-panel">
+    <div className="page-panel-header">
+      <button className="back-btn" onClick={onClose}><Icon name="arrow-left" size={15}/>Back</button>
+      <h3>{title}</h3>
+    </div>
+    <div className="page-panel-body">{children}</div>
+    {footer && <div className="page-panel-footer">{footer}</div>}
   </div>
 );
 
@@ -1169,6 +1187,7 @@ const StudentsModule = ({ data, setData, onLog }) => {
   return (
     <div>
       <div className="page-header"><h1>Students</h1><p>Manage student information and enrollment</p></div>
+      {!modal && (<>
       <div className="toolbar">
         <div className="search-box"><Icon name="search" size={16} /><input placeholder="Search students..." value={search} onChange={e=>setSearch(e.target.value)} /></div>
         <select className="filter-select" value={statusFilter} onChange={e=>setStatusFilter(e.target.value)}><option>All</option><option>Active</option><option>Pending</option><option>Graduation Requested</option><option>Graduated</option></select>
@@ -1199,8 +1218,9 @@ const StudentsModule = ({ data, setData, onLog }) => {
           </tr>
         ))}
       </tbody></table></div></div>
+      </>)}
       {modal === "view" && selected && (
-        <Modal title={`${selected.firstName} ${selected.lastName}`} onClose={()=>{ setModal(null); setTranscriptEnrollment(null); }} footer={
+        <PagePanel title={`${selected.firstName} ${selected.lastName}`} onClose={()=>{ setModal(null); setTranscriptEnrollment(null); }} footer={
           <div style={{display:"flex",gap:8,flexWrap:"wrap",alignItems:"center",width:"100%"}}>
             {/* Print Student Profile PDF */}
             <button className="btn btn-sm btn-ghost" style={{fontSize:11,display:"flex",alignItems:"center",gap:5}}
@@ -1359,10 +1379,10 @@ const StudentsModule = ({ data, setData, onLog }) => {
           <table><thead><tr><th>Program</th><th>Unit</th><th>Type</th><th>Score</th><th>Grade</th><th>Date</th></tr></thead><tbody>
             {data.results.filter(r=>r.studentId===selected.id).map(r=>{ const prg=data.programs?.find(p=>p.id===r.programId); const unt=(data.units||[]).find(u=>u.id===r.unitId)||prg?.units?.find(u=>u.id===r.unitId); const role=(prg?.programUnits||[]).find(pu=>pu.unitId===r.unitId)?.role||unt?.type||""; return (<tr key={r.id}><td>{prg?.name||"—"}</td><td>{unt?.name||"—"}</td><td style={{fontSize:11,color:"var(--text-muted)"}}>{role}</td><td style={{fontWeight:600}}>{r.score?`${r.score}%`:"—"}</td><td><Badge type={r.grade.toLowerCase()}>{r.grade}</Badge></td><td>{r.date}</td></tr>); })}
           </tbody></table>}
-        </Modal>
+        </PagePanel>
       )}
       {(modal === "add" || modal === "edit") && (
-        <Modal title={modal === "add" ? "Add Student" : "Edit Student"} onClose={()=>setModal(null)} footer={<><button className="btn btn-ghost" onClick={()=>setModal(null)}>Cancel</button><button className="btn btn-primary" onClick={save}>Save</button></>}>
+        <PagePanel title={modal === "add" ? "Add Student" : "Edit Student"} onClose={()=>setModal(null)} footer={<><button className="btn btn-ghost" onClick={()=>setModal(null)}>Cancel</button><button className="btn btn-primary" onClick={save}>Save</button></>}>
           <div style={{display:"flex",gap:20,marginBottom:20,alignItems:"flex-start"}}>
             <PhotoUpload photo={form.photo||null} onChange={p=>setForm(f=>({...f,photo:p}))} />
             <div style={{flex:1}}>
@@ -1473,8 +1493,7 @@ const StudentsModule = ({ data, setData, onLog }) => {
             label="Documents (Passport, Visa, Certificates, etc.)"
             hint="PDF, Word, Images — up to 5MB each"
           />
-        </Modal>
-      )}
+        </PagePanel>
     </div>
   );
 };
@@ -2610,6 +2629,7 @@ const FeesModule = ({ data, setData, onLog }) => {
   return (
     <div>
       <div className="page-header"><h1>Fee Management</h1><p>Track student fees and payments</p></div>
+      {!modal && (<>
       <div className="stat-grid">
         <div className="stat-card stat-emerald"><div className="label">Total Collected</div><div className="value">{formatCurrency(totalPaid)}</div></div>
         <div className="stat-card stat-amber"><div className="label">Outstanding</div><div className="value">{formatCurrency(totalDue - totalPaid)}</div></div>
@@ -2644,8 +2664,9 @@ const FeesModule = ({ data, setData, onLog }) => {
           </tr>
         ))}
       </tbody></table></div></div>
+      </>)}
       {modal === "add" && (
-        <Modal title="Add Fee Record" onClose={()=>setModal(null)} footer={<><button className="btn btn-ghost" onClick={()=>setModal(null)}>Cancel</button><button className="btn btn-primary" onClick={save}>Save</button></>}>
+        <PagePanel title="Add Fee Record" onClose={()=>setModal(null)} footer={<><button className="btn btn-ghost" onClick={()=>setModal(null)}>Cancel</button><button className="btn btn-primary" onClick={save}>Save</button></>}>
           <div className="form-grid">
       <div className="form-group full">
         <label>Student Search</label>
@@ -2669,10 +2690,10 @@ const FeesModule = ({ data, setData, onLog }) => {
         <FileUpload files={form.receipt ? [form.receipt] : []} onChange={files=>setForm(f=>({...f,receipt:files[0]||null}))} accept=".pdf,.jpg,.jpeg,.png" multiple={false} label="Payment Receipt / Slip (optional)" hint="Upload receipt — PDF or Image, max 5MB" />
       </div>
     </div>
-        </Modal>
+        </PagePanel>
       )}
       {modal === "edit" && editFee && (
-        <Modal title={`Edit Fee — ${editFee.description}`} onClose={()=>{setModal(null);setEditFee(null);}} footer={
+        <PagePanel title={`Edit Fee — ${editFee.description}`} onClose={()=>{setModal(null);setEditFee(null);}} footer={
           <div style={{display:"flex",gap:8,width:"100%"}}>
             <button className="btn" style={{background:"var(--accent-rose-soft)",color:"var(--accent-rose)",border:"1px solid rgba(244,63,94,0.3)"}} onClick={()=>reverseFee(editFee)}>↩ Reverse Payment</button>
             <div style={{flex:1}}/>
@@ -2706,7 +2727,7 @@ const FeesModule = ({ data, setData, onLog }) => {
         <FileUpload files={form.receipt ? [form.receipt] : []} onChange={files=>setForm(f=>({...f,receipt:files[0]||null}))} accept=".pdf,.jpg,.jpeg,.png" multiple={false} label="Payment Receipt / Slip (optional)" hint="Upload receipt — PDF or Image, max 5MB" />
       </div>
     </div>
-        </Modal>
+        </PagePanel>
       )}
     </div>
   );
@@ -2786,6 +2807,7 @@ const FinanceModule = ({ data, setData }) => {
 
   return (
     <div>
+      {!modal && (<>
       <div className="page-header"><h1>Finance & Accounting</h1><p>Track income, expenses, AR/AP, and chart of accounts</p></div>
       <div className="stat-grid">
         <div className="stat-card stat-emerald"><div className="label">Total Income</div><div className="value">{formatCurrency(totalIncome)}</div></div>
@@ -2983,8 +3005,9 @@ const FinanceModule = ({ data, setData }) => {
         </div>
       )}
 
+      </>)}
       {modal === "addTxn" && (
-        <Modal title="Add Transaction" onClose={() => setModal(null)} footer={<><button className="btn btn-ghost" onClick={() => setModal(null)}>Cancel</button><button className="btn btn-primary" onClick={saveTxn}>Save</button></>}>
+        <PagePanel title="Add Transaction" onClose={() => setModal(null)} footer={<><button className="btn btn-ghost" onClick={() => setModal(null)}>Cancel</button><button className="btn btn-primary" onClick={saveTxn}>Save</button></>}>
           <div className="form-grid">
             <div className="form-group"><label>Date</label><input type="date" value={form.date} onChange={e => setForm(f => ({ ...f, date: e.target.value }))} /></div>
             <div className="form-group"><label>Type</label><select value={form.type} onChange={e => setForm(f => ({ ...f, type: e.target.value }))}><option>Income</option><option>Expense</option></select></div>
@@ -3003,22 +3026,21 @@ const FinanceModule = ({ data, setData }) => {
               />
             </div>
           </div>
-        </Modal>
+        </PagePanel>
       )}
       {modal === "addCOA" && (
-        <Modal title="Add Account" onClose={() => setModal(null)} footer={<><button className="btn btn-ghost" onClick={() => setModal(null)}>Cancel</button><button className="btn btn-primary" onClick={saveCOA} disabled={!coaForm.code || !coaForm.name}>Save</button></>}>
+        <PagePanel title="Add Account" onClose={() => setModal(null)} footer={<><button className="btn btn-ghost" onClick={() => setModal(null)}>Cancel</button><button className="btn btn-primary" onClick={saveCOA} disabled={!coaForm.code || !coaForm.name}>Save</button></>}>
           <div className="form-grid">
             <div className="form-group"><label>Account Code</label><input value={coaForm.code} onChange={e => setCoaForm(f => ({ ...f, code: e.target.value }))} placeholder="e.g. 6000" /></div>
             <div className="form-group"><label>Account Type</label><select value={coaForm.type} onChange={e => setCoaForm(f => ({ ...f, type: e.target.value }))}>{COA_TYPES.map(t => <option key={t}>{t}</option>)}</select></div>
             <div className="form-group full"><label>Account Name</label><input value={coaForm.name} onChange={e => setCoaForm(f => ({ ...f, name: e.target.value }))} placeholder="e.g. Insurance Expense" /></div>
           </div>
-        </Modal>
+        </PagePanel>
       )}
     </div>
   );
 };
 
-/* ─────────────────────── PARTNER PORTAL ─────────────────────── */
 /* ─────────────────────── PARTNER PORTAL (agency role users) ─────────────────────── */
 const AgencyPortalUser = ({ data, setData, user }) => {
   const agency = data.agencies.find(a => a.id === user.agencyId);
@@ -3064,6 +3086,7 @@ const AgencyPortalUser = ({ data, setData, user }) => {
 
   return (
     <div>
+      {!modal && (<>
       <div className="page-header"><h1>{agency?.name||"Partner Portal"}</h1><p>Manage your students and payment submissions</p></div>
       <div className="stat-grid">
         <div className="stat-card stat-blue"><div className="label">My Students</div><div className="value">{myStudents.length}</div></div>
@@ -3153,11 +3176,11 @@ const AgencyPortalUser = ({ data, setData, user }) => {
         </table></div></div>
       )}
 
-      </>
-      )}
+      </>)}
+
       {/* Add Student Modal */}
       {modal === "addStudent" && (
-        <Modal title="Add New Student" onClose={()=>setModal(null)} footer={<><button className="btn btn-ghost" onClick={()=>setModal(null)}>Cancel</button><button className="btn btn-primary" onClick={submitStudent}>Submit for Approval</button></>}>
+        <PagePanel title="Add New Student" onClose={()=>setModal(null)} footer={<><button className="btn btn-ghost" onClick={()=>setModal(null)}>Cancel</button><button className="btn btn-primary" onClick={submitStudent}>Submit for Approval</button></>}>
           <div style={{background:"var(--accent-amber-soft)",padding:"10px 14px",borderRadius:8,marginBottom:16,fontSize:13,color:"var(--accent-amber)"}}>
             This submission will be reviewed by school staff before the student is enrolled.
           </div>
@@ -3202,12 +3225,12 @@ const AgencyPortalUser = ({ data, setData, user }) => {
           </div>
           <hr className="divider"/>
           <FileUpload files={studentForm.documents||[]} onChange={docs=>setStudentForm(f=>({...f,documents:docs}))} accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" label="Supporting Documents (Passport, Certificates, etc.)" hint="PDF, Word, Images — up to 5MB each"/>
-        </Modal>
+        </PagePanel>
       )}
 
       {/* Payment Evidence Modal */}
       {modal === "evidence" && (
-        <Modal title="Submit Payment Evidence" onClose={()=>setModal(null)} footer={<><button className="btn btn-ghost" onClick={()=>setModal(null)}>Cancel</button><button className="btn btn-primary" onClick={submitEvidence}>Submit Evidence</button></>}>
+        <PagePanel title="Submit Payment Evidence" onClose={()=>setModal(null)} footer={<><button className="btn btn-ghost" onClick={()=>setModal(null)}>Cancel</button><button className="btn btn-primary" onClick={submitEvidence}>Submit Evidence</button></>}>
           <div style={{background:"var(--accent-blue-soft,var(--accent-amber-soft))",padding:"10px 14px",borderRadius:8,marginBottom:16,fontSize:13,color:"var(--accent-blue,var(--accent-amber))"}}>
             Evidence will be reviewed by school staff before payment status is updated.
           </div>
@@ -3225,7 +3248,7 @@ const AgencyPortalUser = ({ data, setData, user }) => {
           </div>
           <hr className="divider"/>
           <FileUpload files={evidenceForm.receipt?[evidenceForm.receipt]:[]} onChange={files=>setEvidenceForm(f=>({...f,receipt:files[0]||null}))} accept=".pdf,.jpg,.jpeg,.png" multiple={false} label="Payment Receipt / Slip" hint="Upload receipt — PDF or Image, max 5MB"/>
-        </Modal>
+        </PagePanel>
       )}
     </div>
   );
@@ -3278,6 +3301,7 @@ const ApprovalQueue = ({ data, setData, onLog }) => {
 
   return (
     <div>
+      {!modal && (<>
       <div className="page-header"><h1>Approval Queue</h1><p>Review and approve partner submissions</p></div>
       <div className="stat-grid">
         <div className="stat-card stat-amber"><div className="label">Pending Review</div><div className="value">{pending.length}</div></div>
@@ -3353,8 +3377,9 @@ const ApprovalQueue = ({ data, setData, onLog }) => {
         </div>
       )}
 
+      </>)}
       {modal === "review" && selected && (
-        <Modal title={selected.action==="approved"?"Approve Submission":"Reject Submission"} onClose={()=>setModal(null)} footer={<>
+        <PagePanel title={selected.action==="approved"?"Approve Submission":"Reject Submission"} onClose={()=>setModal(null)} footer={<>
           <button className="btn btn-ghost" onClick={()=>setModal(null)}>Cancel</button>
           {selected.action==="approved"
             ? <button className="btn btn-primary" onClick={()=>confirm("approved")}>Confirm Approve</button>
@@ -3373,7 +3398,7 @@ const ApprovalQueue = ({ data, setData, onLog }) => {
           {selected.action==="approved" && selected.type==="payment" && (
             <div style={{fontSize:13,color:"var(--text-secondary)"}}>Approving will update the student's fee payment status to reflect ฿{Number(selected.paymentData?.amount||0).toLocaleString()} received.</div>
           )}
-        </Modal>
+        </PagePanel>
       )}
     </div>
   );
@@ -3599,10 +3624,10 @@ const StudentPaymentReport = ({ data, onBack }) => {
         </tbody>
       </table></div></div>
       {selectedStudent && (
-        <Modal title={`Payment Details — ${selectedStudent.firstName} ${selectedStudent.lastName}`} onClose={()=>setSelectedStudent(null)}
+        <PagePanel title={`Payment Details — ${selectedStudent.firstName} ${selectedStudent.lastName}`} onClose={()=>setSelectedStudent(null)}
           footer={<div style={{display:"flex",gap:8,width:"100%"}}><button className="btn btn-primary" onClick={()=>printStudentPaymentPDF(selectedStudent,selectedStudent.fees,data.programs,selectedStudent.agencyName)}>⬇ PDF Report</button><div style={{flex:1}}/><button className="btn btn-ghost" onClick={()=>setSelectedStudent(null)}>Close</button></div>}>
           <PayDetailBody s={selectedStudent} />
-        </Modal>
+        </PagePanel>
       )}
     </div>
   );
@@ -3724,6 +3749,7 @@ const AgencyPortal = ({ data, setData, user }) => {
         <h1>Recruitment Partners</h1>
         <p>{canManage ? "Manage partners, payment schedules and overdue tracking" : `Welcome, ${user.name}`}</p>
       </div>
+      {!modal && (<>
 
       {isPartnership && (
         <div style={{background:"rgba(139,92,246,0.08)",border:"0.5px solid rgba(139,92,246,0.25)",borderRadius:8,padding:"10px 14px",marginBottom:16,display:"flex",alignItems:"center",gap:12,flexWrap:"wrap"}}>
@@ -3859,8 +3885,9 @@ const AgencyPortal = ({ data, setData, user }) => {
         }
       </>}
 
+      </>)}
       {modal === "viewAgency" && selected && (
-        <Modal title={selected.name} onClose={()=>setModal(null)}>
+        <PagePanel title={selected.name} onClose={()=>setModal(null)}>
           <div className="detail-grid">
             {[["ID",selected.id],["Contact Person",selected.contact],["Email",selected.email],["Phone",selected.phone],["Country",selected.country],["Commission", selected.commissionType==="fixed" ? `฿${Number(selected.commission||0).toLocaleString()} (fixed)` : `${selected.commission||0}%`],["Status",<Badge type={selected.status?.toLowerCase()||"active"}>{selected.status}</Badge>],["Authorized Signatory",selected.authorizedSignatory||"—"]].map(([dt,dd],i)=>(
               <div key={i} className="detail-item"><div className="dt">{dt}</div><div className="dd">{dd}</div></div>
@@ -3880,11 +3907,11 @@ const AgencyPortal = ({ data, setData, user }) => {
               </div>
             ))}
           </div>}
-        </Modal>
+        </PagePanel>
       )}
 
       {(modal === "addAgency" || modal === "editAgency") && (
-        <Modal title={modal === "addAgency" ? "Add Partner" : "Edit Partner"} onClose={()=>setModal(null)} footer={<><button className="btn btn-ghost" onClick={()=>setModal(null)}>Cancel</button><button className="btn btn-primary" onClick={saveAgency}>Save</button></>}>
+        <PagePanel title={modal === "addAgency" ? "Add Partner" : "Edit Partner"} onClose={()=>setModal(null)} footer={<><button className="btn btn-ghost" onClick={()=>setModal(null)}>Cancel</button><button className="btn btn-primary" onClick={saveAgency}>Save</button></>}>
           <div className="form-grid">
             <div className="form-group full"><label>Partner Name</label><input value={form.name||""} onChange={e=>setForm(f=>({...f,name:e.target.value}))}/></div>
             <div className="form-group"><label>Contact Person</label><input value={form.contact||""} onChange={e=>setForm(f=>({...f,contact:e.target.value}))}/></div>
@@ -3936,7 +3963,7 @@ const AgencyPortal = ({ data, setData, user }) => {
           ))}
           <hr className="divider"/>
           <FileUpload files={form.documents||[]} onChange={docs=>setForm(f=>({...f,documents:docs}))} accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" label="Partner Documents (Contract, License, etc.)" hint="PDF, Word, Images — up to 5MB each"/>
-        </Modal>
+        </PagePanel>
       )}
     </div>
   );
@@ -3970,7 +3997,7 @@ const ManageUnitsModal = ({ selected, unitForm, setUnitForm, data, results, getP
   const inputStyle = { padding:"9px 10px", background:"var(--bg-input)", border:"1px solid var(--border)", borderRadius:"var(--radius-sm)", color:"var(--text-primary)", fontSize:13, fontFamily:"var(--font-body)" };
 
   return (
-    <Modal title={`Units — ${selected.name}`} onClose={onClose}>
+    <PagePanel title={`Units — ${selected.name}`} onClose={onClose}>
       {/* Info bar */}
       <div style={{marginBottom:14,padding:"10px 12px",background:"var(--bg-surface)",borderRadius:8,fontSize:12,color:"var(--text-muted)"}}>
         Award Body: <strong style={{color:"var(--text-secondary)"}}>{getAB(selected.awardBodyId)?.name||"—"}</strong>
@@ -4134,7 +4161,7 @@ const ManageUnitsModal = ({ selected, unitForm, setUnitForm, data, results, getP
           })}
         </div>
       </div>
-    </Modal>
+    </PagePanel>
   );
 };
 
@@ -4395,6 +4422,7 @@ const ProgramsModule = ({ data, setData, user }) => {
 
   return (
     <div>
+      {!modal && (<>
       <div className="page-header"><h1>Programs</h1><p>Manage programs, award bodies, units, and student results</p></div>
 
       <div className="toolbar" style={{ marginBottom: 20 }}>
@@ -4592,9 +4620,10 @@ const ProgramsModule = ({ data, setData, user }) => {
         </div>
       )}
 
+      </>)}
       {/* ── Modals ── */}
       {modal === "addProgram" && (
-        <Modal title="Add Program" onClose={() => setModal(null)} footer={<><button className="btn btn-ghost" onClick={() => setModal(null)}>Cancel</button><button className="btn btn-primary" onClick={saveProgram} disabled={!form.name.trim()}>Save</button></>}>
+        <PagePanel title="Add Program" onClose={() => setModal(null)} footer={<><button className="btn btn-ghost" onClick={() => setModal(null)}>Cancel</button><button className="btn btn-primary" onClick={saveProgram} disabled={!form.name.trim()}>Save</button></>}>
           <div className="form-grid">
             <div className="form-group full"><label>Program Name</label><input value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder="e.g. Business Management" /></div>
             <div className="form-group full"><label>Award Body</label><select value={form.awardBodyId} onChange={e => setForm(f => ({ ...f, awardBodyId: e.target.value }))}><option value="">Select...</option>{awardBodies.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select></div>
@@ -4612,11 +4641,11 @@ const ProgramsModule = ({ data, setData, user }) => {
               </div>
             </div>
           </div>
-        </Modal>
+        </PagePanel>
       )}
 
       {modal === "editProgram" && selected && (
-        <Modal title="Edit Program" onClose={() => setModal(null)} footer={<><button className="btn btn-ghost" onClick={() => setModal(null)}>Cancel</button><button className="btn btn-primary" onClick={saveEditProgram} disabled={!form.name.trim()}>Save</button></>}>
+        <PagePanel title="Edit Program" onClose={() => setModal(null)} footer={<><button className="btn btn-ghost" onClick={() => setModal(null)}>Cancel</button><button className="btn btn-primary" onClick={saveEditProgram} disabled={!form.name.trim()}>Save</button></>}>
           <div className="form-grid">
             <div className="form-group full"><label>Program Name</label><input value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder="e.g. Business Management" /></div>
             <div className="form-group full"><label>Award Body</label><select value={form.awardBodyId} onChange={e => setForm(f => ({ ...f, awardBodyId: e.target.value }))}><option value="">Select...</option>{awardBodies.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select></div>
@@ -4634,11 +4663,11 @@ const ProgramsModule = ({ data, setData, user }) => {
               </div>
             </div>
           </div>
-        </Modal>
+        </PagePanel>
       )}
 
       {modal === "addAB" && (
-        <Modal title="Add Award Body" onClose={() => setModal(null)} footer={<><button className="btn btn-ghost" onClick={() => setModal(null)}>Cancel</button><button className="btn btn-primary" onClick={saveAB} disabled={!abForm.name.trim()}>Save</button></>}>
+        <PagePanel title="Add Award Body" onClose={() => setModal(null)} footer={<><button className="btn btn-ghost" onClick={() => setModal(null)}>Cancel</button><button className="btn btn-primary" onClick={saveAB} disabled={!abForm.name.trim()}>Save</button></>}>
           <div className="form-grid">
             <div className="form-group full"><label>Name</label><input value={abForm.name} onChange={e => setAbForm(f => ({ ...f, name: e.target.value }))} placeholder="e.g. Pearson (Edexcel)" /></div>
             <div className="form-group"><label>Contact</label><input value={abForm.contact} onChange={e => setAbForm(f => ({ ...f, contact: e.target.value }))} /></div>
@@ -4655,11 +4684,11 @@ const ProgramsModule = ({ data, setData, user }) => {
               </div>
             </div>
           </div>
-        </Modal>
+        </PagePanel>
       )}
 
       {modal === "editAB" && selected && (
-        <Modal title="Edit Award Body" onClose={() => setModal(null)} footer={<><button className="btn btn-ghost" onClick={() => setModal(null)}>Cancel</button><button className="btn btn-primary" onClick={saveEditAB} disabled={!abForm.name.trim()}>Save</button></>}>
+        <PagePanel title="Edit Award Body" onClose={() => setModal(null)} footer={<><button className="btn btn-ghost" onClick={() => setModal(null)}>Cancel</button><button className="btn btn-primary" onClick={saveEditAB} disabled={!abForm.name.trim()}>Save</button></>}>
           <div className="form-grid">
             <div className="form-group full"><label>Name</label><input value={abForm.name} onChange={e => setAbForm(f => ({ ...f, name: e.target.value }))} placeholder="e.g. Pearson (Edexcel)" /></div>
             <div className="form-group"><label>Contact</label><input value={abForm.contact} onChange={e => setAbForm(f => ({ ...f, contact: e.target.value }))} /></div>
@@ -4677,29 +4706,29 @@ const ProgramsModule = ({ data, setData, user }) => {
               </div>
             </div>
           </div>
-        </Modal>
+        </PagePanel>
       )}
 
       {modal === "addFW" && (
-        <Modal title="Add Framework" onClose={() => setModal(null)} footer={<><button className="btn btn-ghost" onClick={() => setModal(null)}>Cancel</button><button className="btn btn-primary" onClick={saveFW} disabled={!fwForm.name.trim()}>Save</button></>}>
+        <PagePanel title="Add Framework" onClose={() => setModal(null)} footer={<><button className="btn btn-ghost" onClick={() => setModal(null)}>Cancel</button><button className="btn btn-primary" onClick={saveFW} disabled={!fwForm.name.trim()}>Save</button></>}>
           <div className="form-grid">
             <div className="form-group"><label>Short Name *</label><input value={fwForm.name} onChange={e => setFwForm(f => ({ ...f, name: e.target.value }))} placeholder="e.g. RQF" /></div>
             <div className="form-group"><label>Full Name</label><input value={fwForm.fullName} onChange={e => setFwForm(f => ({ ...f, fullName: e.target.value }))} placeholder="e.g. Regulated Qualifications Framework" /></div>
             <div className="form-group"><label>Default Level</label><input value={fwForm.defaultLevel} onChange={e => setFwForm(f => ({ ...f, defaultLevel: e.target.value }))} placeholder="e.g. 7" /></div>
             <div className="form-group"><label>Default Credit</label><input value={fwForm.defaultCredit} onChange={e => setFwForm(f => ({ ...f, defaultCredit: e.target.value }))} placeholder="e.g. 15" /></div>
           </div>
-        </Modal>
+        </PagePanel>
       )}
 
       {modal === "editFW" && selected && (
-        <Modal title="Edit Framework" onClose={() => setModal(null)} footer={<><button className="btn btn-ghost" onClick={() => setModal(null)}>Cancel</button><button className="btn btn-primary" onClick={saveEditFW} disabled={!fwForm.name.trim()}>Save</button></>}>
+        <PagePanel title="Edit Framework" onClose={() => setModal(null)} footer={<><button className="btn btn-ghost" onClick={() => setModal(null)}>Cancel</button><button className="btn btn-primary" onClick={saveEditFW} disabled={!fwForm.name.trim()}>Save</button></>}>
           <div className="form-grid">
             <div className="form-group"><label>Short Name *</label><input value={fwForm.name} onChange={e => setFwForm(f => ({ ...f, name: e.target.value }))} placeholder="e.g. RQF" /></div>
             <div className="form-group"><label>Full Name</label><input value={fwForm.fullName} onChange={e => setFwForm(f => ({ ...f, fullName: e.target.value }))} placeholder="e.g. Regulated Qualifications Framework" /></div>
             <div className="form-group"><label>Default Level</label><input value={fwForm.defaultLevel} onChange={e => setFwForm(f => ({ ...f, defaultLevel: e.target.value }))} placeholder="e.g. 7" /></div>
             <div className="form-group"><label>Default Credit</label><input value={fwForm.defaultCredit} onChange={e => setFwForm(f => ({ ...f, defaultCredit: e.target.value }))} placeholder="e.g. 15" /></div>
           </div>
-        </Modal>
+        </PagePanel>
       )}
 
       {modal === "units" && selected && (
@@ -4723,7 +4752,7 @@ const ProgramsModule = ({ data, setData, user }) => {
       )}
 
       {modal === "editResult" && selected && (
-        <Modal title="Edit Result" onClose={() => setModal(null)} footer={<><button className="btn btn-ghost" onClick={() => setModal(null)}>Cancel</button><button className="btn btn-primary" onClick={saveEditResult} disabled={!resultForm.unitId}>Save</button></>}>
+        <PagePanel title="Edit Result" onClose={() => setModal(null)} footer={<><button className="btn btn-ghost" onClick={() => setModal(null)}>Cancel</button><button className="btn btn-primary" onClick={saveEditResult} disabled={!resultForm.unitId}>Save</button></>}>
           <div className="form-grid">
             {(()=>{ const filteredStus = (data.students||[]).filter(s => `${s.firstName} ${s.lastName} ${s.id}`.toLowerCase().includes(stuSearch.toLowerCase())); return (<div className="form-group full"><label>Student</label><div style={{display:"flex",gap:8,marginBottom:6}}><div className="search-box" style={{flex:1}}><Icon name="search" size={14}/><input placeholder="Search name or ID..." value={stuSearch} onChange={e=>setStuSearch(e.target.value)} style={{fontSize:13}}/></div></div><select value={resultForm.studentId} onChange={e => setResultForm(f => ({ ...f, studentId: e.target.value }))}><option value="">— select student —</option>{filteredStus.map(s => <option key={s.id} value={s.id}>{s.firstName} {s.lastName} ({s.id})</option>)}</select></div>); })()}
             <div className="form-group"><label>Program</label><select value={resultForm.programId} onChange={e => setResultForm(f => ({ ...f, programId: e.target.value, unitId: "" }))}><option value="">Select...</option>{myPrograms.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></div>
@@ -4732,11 +4761,11 @@ const ProgramsModule = ({ data, setData, user }) => {
             <div className="form-group"><label>Grade</label><select value={resultForm.grade} onChange={e => setResultForm(f => ({ ...f, grade: e.target.value }))}><option>Distinction</option><option>Merit</option><option>Pass</option><option>Fail</option></select></div>
             <div className="form-group full"><label>Date</label><input type="date" value={resultForm.date} onChange={e => setResultForm(f => ({ ...f, date: e.target.value }))} /></div>
           </div>
-        </Modal>
+        </PagePanel>
       )}
 
       {modal === "addResult" && (
-        <Modal title="Add Result" onClose={() => setModal(null)} footer={<><button className="btn btn-ghost" onClick={() => setModal(null)}>Cancel</button><button className="btn btn-primary" onClick={saveResult} disabled={!resultForm.studentId || !resultForm.programId || !resultForm.unitId}>Save</button></>}>
+        <PagePanel title="Add Result" onClose={() => setModal(null)} footer={<><button className="btn btn-ghost" onClick={() => setModal(null)}>Cancel</button><button className="btn btn-primary" onClick={saveResult} disabled={!resultForm.studentId || !resultForm.programId || !resultForm.unitId}>Save</button></>}>
           <div className="form-grid">
             {(()=>{ const filteredStus = (data.students||[]).filter(s => `${s.firstName} ${s.lastName} ${s.id}`.toLowerCase().includes(stuSearch.toLowerCase())); return (<div className="form-group full"><label>Student</label><div style={{display:"flex",gap:8,marginBottom:6}}><div className="search-box" style={{flex:1}}><Icon name="search" size={14}/><input placeholder="Search name or ID..." value={stuSearch} onChange={e=>setStuSearch(e.target.value)} style={{fontSize:13}}/></div></div><select value={resultForm.studentId} onChange={e => setResultForm(f => ({ ...f, studentId: e.target.value }))}><option value="">— select student —</option>{filteredStus.map(s => <option key={s.id} value={s.id}>{s.firstName} {s.lastName} ({s.id})</option>)}</select>{stuSearch && filteredStus.length === 0 && <div style={{fontSize:12,color:"var(--accent-rose)",marginTop:4}}>No students match</div>}</div>); })()}
             <div className="form-group"><label>Program</label><select value={resultForm.programId} onChange={e => setResultForm(f => ({ ...f, programId: e.target.value, unitId: "" }))}><option value="">Select...</option>{myPrograms.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></div>
@@ -4745,7 +4774,7 @@ const ProgramsModule = ({ data, setData, user }) => {
             <div className="form-group"><label>Grade</label><select value={resultForm.grade} onChange={e => setResultForm(f => ({ ...f, grade: e.target.value }))}><option>Distinction</option><option>Merit</option><option>Pass</option><option>Fail</option></select></div>
             <div className="form-group full"><label>Date</label><input type="date" value={resultForm.date} onChange={e => setResultForm(f => ({ ...f, date: e.target.value }))} /></div>
           </div>
-        </Modal>
+        </PagePanel>
       )}
     </div>
   );
@@ -5021,6 +5050,8 @@ const UsersModule = ({ data, setData, onLog }) => {
 
   return (
     <div>
+      {!modal && (<>
+      {!modal && (<>
       <div className="page-header">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
           <div><h1>User Management</h1><p>Manage staff accounts and access roles</p></div>
@@ -5098,8 +5129,9 @@ const UsersModule = ({ data, setData, onLog }) => {
         </div>
       </div>
 
+      </>)}
       {(modal === "edit" || modal === "add") && (
-        <Modal
+        <PagePanel
           title={modal === "add" ? "Add New User" : `Edit User — ${selected?.name || selected?.email}`}
           onClose={() => setModal(null)}
           footer={<><button className="btn btn-ghost" onClick={() => setModal(null)}>Cancel</button><button className="btn btn-primary" onClick={save}>Save</button></>}
@@ -5193,7 +5225,7 @@ const UsersModule = ({ data, setData, onLog }) => {
               This user is still using the default password. They should change it after login.
             </div>
           )}
-        </Modal>
+        </PagePanel>
       )}
     </div>
   );
@@ -6277,6 +6309,7 @@ const ApplicationsModule = ({ data, setData, onEmail }) => {
               </select>
             </div>
           </div>
+          {!modal && (
           <div className="table-wrap">
             <table>
               <thead><tr><th>Applicant</th><th>Program</th><th>Intake</th><th>Submitted</th><th>Step</th><th>Status</th><th>Actions</th></tr></thead>
@@ -6322,7 +6355,8 @@ const ApplicationsModule = ({ data, setData, onEmail }) => {
         </div>
       )}
 
-      {/* ── 3-Step Application Modal ── */}
+
+      {/* ── Application Panel (full page) ── */}
       {modal === "app" && selected && (() => {
         const app = selected;
         const ab = data.awardBodies?.find(a => a.id === app.awardBodyId);
@@ -6336,16 +6370,14 @@ const ApplicationsModule = ({ data, setData, onEmail }) => {
         const stepLabels = ["1. Document Review", "2. Payment Schedule", "3. Evidence & Enrol"];
 
         return (
-          <div className="modal-overlay" onClick={() => setModal(null)}>
-            <div className="modal" style={{ maxWidth:860,width:"96vw",maxHeight:"92vh",overflow:"hidden",display:"flex",flexDirection:"column" }} onClick={e=>e.stopPropagation()}>
+          <div className="page-panel" style={{ display:"flex", flexDirection:"column" }}>
               {/* Header */}
-              <div className="modal-header" style={{ flexShrink:0 }}>
-                <div>
-                  <h3 style={{ margin:0 }}>{app.firstName} {app.lastName}</h3>
-                  <div style={{ fontSize:12,color:"var(--text-muted)",marginTop:2 }}>{app.programName||"—"} · {app.awardBodyName||"—"} · Intake: {app.intake||"—"}</div>
+              <div className="page-panel-header" style={{ flexShrink:0 }}>
+                <button className="back-btn" onClick={() => setModal(null)}><Icon name="arrow-left" size={15}/>Back</button>
+                <div style={{flex:1}}>
+                  <h3 style={{ margin:0, fontSize:16 }}>{app.firstName} {app.lastName}</h3>
                 </div>
-                <button className="btn-icon" onClick={() => setModal(null)}><Icon name="x" size={18}/></button>
-              </div>
+                </div>
 
               {/* Step indicator */}
               <div style={{ display:"flex",alignItems:"center",gap:0,padding:"12px 20px",background:"var(--bg-surface)",borderBottom:"1px solid var(--border)",flexShrink:0 }}>
@@ -6600,7 +6632,6 @@ const ApplicationsModule = ({ data, setData, onEmail }) => {
                 )}
               </div>
             </div>
-          </div>
         );
       })()}
     </div>
