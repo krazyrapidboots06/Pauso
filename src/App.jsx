@@ -5813,6 +5813,14 @@ function StudentApplicationForm({ programs, awardBodies, onClose }) {
 
             {!payStatus && (
               <>
+                {/* Non-refundable notice */}
+                <div style={{ display: "flex", gap: 10, alignItems: "flex-start", background: "#FEF9C3", border: "1px solid #FDE047", borderRadius: 10, padding: "12px 16px", marginBottom: 20 }}>
+                  <span style={{ fontSize: 18, flexShrink: 0 }}>⚠️</span>
+                  <div style={{ fontSize: 13, color: "#713F12" }}>
+                    <strong>Application Fee is non-refundable under all circumstances.</strong> By proceeding with payment, you acknowledge and accept that the application fee will not be refunded regardless of the admission outcome or any other reason.
+                  </div>
+                </div>
+
                 {/* Method selector */}
                 <div style={{ fontSize: 13, fontWeight: 700, color: "#1E293B", marginBottom: 12 }}>Select Payment Method</div>
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 24 }}>
@@ -5860,7 +5868,7 @@ function StudentApplicationForm({ programs, awardBodies, onClose }) {
                     <div style={{ background: "#F8FAFC", border: "1px solid #E2E8F0", borderRadius: 10, padding: "14px 16px", marginBottom: 16, fontSize: 13 }}>
                       <div style={{ fontSize: 11, fontWeight: 700, color: "#64748B", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 8 }}>Bank Transfer Details</div>
                       <div style={{ display: "grid", gridTemplateColumns: "auto 1fr", gap: "4px 12px" }}>
-                        {[["Bank","Kasikorn Bank (KBank)"],["Account Name","ADVEX Management School"],["Account No.","XXX-X-XXXXX-X"],["Branch","Asoke"]].map(([l,v]) => (
+                        {[["Bank","Government Savings Bank (ธนาคารออมสิน)"],["Beneficiary","Advanced Executive Management School"],["Account No.","020414848471"]].map(([l,v]) => (
                           <><span style={{ color: "#94A3B8" }} key={l+"-l"}>{l}</span><span style={{ fontWeight: 600, color: "#1E293B" }} key={l+"-v"}>{v}</span></>
                         ))}
                       </div>
