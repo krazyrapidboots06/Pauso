@@ -5283,7 +5283,10 @@ function StudentApplicationForm({ programs, awardBodies, onClose }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ amount: appFee, description: `Application Fee — ${form.firstName} ${form.lastName}`, email: form.email })
       });
-      if (!res.ok) throw new Error("Cannot create payment. Please try again.");
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || "Cannot create payment. Please try again.");
+      }
       const { clientSecret } = await res.json();
       const { error, paymentIntent } = await stripeRef.current.confirmCardPayment(clientSecret, {
         payment_method: { card: stripeElRef.current, billing_details: { name: `${form.firstName} ${form.lastName}`, email: form.email } }
