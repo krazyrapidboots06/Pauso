@@ -15,34 +15,48 @@ export const handler = async (event) => {
       return { statusCode: 400, body: JSON.stringify({ error: "Invalid amount" }) };
     }
 
-    // Charge in HKD directly (default settlement currency for ADVEX HK Stripe account)
-    // amount is expected to be in HKD
-    const hkdCents = Math.max(400, Math.round(amount * 100)); // min HK$4.00 (Stripe minimum)
+    const cur = currency.toLowerCase();
 
-    // Also calculate THB equivalent for accounting display
-    let thbAmount = null;
-    try {
-      const rateRes = await fetch(`https://open.er-api.com/v6/latest/HKD`);
-      const rateData = await rateRes.json();
-      const thbRate = rateData?.rates?.THB;
-      if (thbRate) thbAmount = Math.round(amount * thbRate);
-    } catch (e) {
-      console.warn("Exchange rate fetch failed:", e.message);
+    // THB and HKD both use subunit x100 (satang / cent)
+    // Stripe allows THB as presentment currency — settles to HKD automatically
+    // Minimum: THB = 10 THB (1000 satang), HKD = 4 HKD (400 cents)
+    let chargeAmount, chargeCurrency;
+
+    if (cur === "thb") {
+      chargeAmount = Math.max(1000, Math.round(amount * 100)); // min 10 THB
+      chargeCurrency = "thb";
+    } else {
+      // Default: HKD (settlement currency of this account)
+      chargeAmount = Math.max(400, Math.round(amount * 100)); // min HK$4
+      chargeCurrency = "hkd";
     }
-    if (!thbAmount) {
-      thbAmount = Math.round(amount * 4.6); // fallback: 1 HKD ≈ 4.6 THB
+
+    // THB equivalent for accounting
+    let thbAmount = null;
+    if (cur === "thb") {
+      thbAmount = amount; // already THB
+    } else {
+      // HKD → THB approximation for records
+      try {
+        const rateRes = await fetch("https://open.er-api.com/v6/latest/HKD");
+        const rateData = await rateRes.json();
+        const thbRate = rateData?.rates?.THB;
+        if (thbRate) thbAmount = Math.round(amount * thbRate);
+      } catch (e) {
+        console.warn("Exchange rate fetch failed:", e.message);
+      }
+      if (!thbAmount) thbAmount = Math.round(amount * 4.6); // fallback
     }
 
     const params = new URLSearchParams({
-      amount: String(hkdCents),
-      currency: "hkd",
+      amount: String(chargeAmount),
+      currency: chargeCurrency,
       description: description || "Application Fee",
       "automatic_payment_methods[enabled]": "true",
       "metadata[source]": "advex-sms",
       "metadata[original_currency]": currency.toUpperCase(),
       "metadata[original_amount]": String(amount),
       "metadata[thb_equivalent]": String(thbAmount),
-      "metadata[hkd_charged]": String((hkdCents / 100).toFixed(2)),
     });
     if (email) params.append("receipt_email", email);
 
@@ -67,8 +81,8 @@ export const handler = async (event) => {
       body: JSON.stringify({
         clientSecret: data.client_secret,
         thbAmount,
-        hkdAmount: (hkdCents / 100).toFixed(2),
-        currency: "HKD",
+        chargedAmount: (chargeAmount / 100).toFixed(2),
+        chargedCurrency: chargeCurrency.toUpperCase(),
       }),
     };
   } catch (err) {
