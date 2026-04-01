@@ -8,24 +8,42 @@ export const handler = async (event) => {
 
   const stripeKey = process.env.STRIPE_SECRET_KEY || process.env.SMSStripe;
   if (!stripeKey) {
-    return { statusCode: 500, body: JSON.stringify({ error: "Stripe not configured — set STRIPE_SECRET_KEY in environment variables" }) };
+    return { statusCode: 500, body: JSON.stringify({ error: "Stripe not configured" }) };
   }
 
   try {
-    const { amount, description, email } = JSON.parse(event.body || "{}");
+    const { amount, currency = "hkd", description, email } = JSON.parse(event.body || "{}");
 
     if (!amount || amount <= 0) {
       return { statusCode: 400, body: JSON.stringify({ error: "Invalid amount" }) };
     }
 
-    // Call Stripe REST API directly — no npm package needed
+    // Fetch THB exchange rate for accounting records
+    let thbAmount = null;
+    try {
+      const rateRes = await fetch(`https://open.er-api.com/v6/latest/${currency.toUpperCase()}`);
+      const rateData = await rateRes.json();
+      const thbRate = rateData?.rates?.THB;
+      if (thbRate) thbAmount = Math.round(amount * thbRate);
+    } catch (e) {
+      console.warn("Exchange rate fetch failed:", e.message);
+    }
+
+    // Stripe amount in smallest unit
+    const zeroDecimalCurrencies = ["bif","clp","gnf","jpy","kmf","krw","mga","pyg","rwf","ugx","vnd","vuv","xaf","xof","xpf"];
+    const isZeroDecimal = zeroDecimalCurrencies.includes(currency.toLowerCase());
+    const stripeAmount = isZeroDecimal ? Math.round(amount) : Math.round(amount * 100);
+
     const params = new URLSearchParams({
-      amount: String(Math.round(amount * 100)), // THB → satang
-      currency: "thb",
+      amount: String(stripeAmount),
+      currency: currency.toLowerCase(),
       description: description || "Application Fee",
       "automatic_payment_methods[enabled]": "true",
       "metadata[source]": "advex-sms",
+      "metadata[original_currency]": currency.toUpperCase(),
+      "metadata[original_amount]": String(amount),
     });
+    if (thbAmount) params.append("metadata[thb_equivalent]", String(thbAmount));
     if (email) params.append("receipt_email", email);
 
     const res = await fetch("https://api.stripe.com/v1/payment_intents", {
@@ -47,7 +65,11 @@ export const handler = async (event) => {
     return {
       statusCode: 200,
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ clientSecret: data.client_secret }),
+      body: JSON.stringify({
+        clientSecret: data.client_secret,
+        thbAmount,
+        currency: currency.toUpperCase(),
+      }),
     };
   } catch (err) {
     console.error("Function error:", err.message);

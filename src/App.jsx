@@ -4209,19 +4209,19 @@ const ProgramsModule = ({ data, setData, user }) => {
   };
 
   // ── Program CRUD ──
-  const openAddProgram = () => { setForm({ name: "", awardBodyId: awardBodies[0]?.id || "", framework: "SCQF", applicationFee: "" }); setModal("addProgram"); };
+  const openAddProgram = () => { setForm({ name: "", awardBodyId: awardBodies[0]?.id || "", framework: "SCQF", applicationFee: "", feeCurrency: "HKD" }); setModal("addProgram"); };
   const saveProgram = () => {
-    const prg = { id: genId("PRG"), name: form.name, awardBodyId: form.awardBodyId, framework: form.framework||"SCQF", applicationFee: form.applicationFee ? Number(form.applicationFee) : 0, units: [] };
+    const prg = { id: genId("PRG"), name: form.name, awardBodyId: form.awardBodyId, framework: form.framework||"SCQF", applicationFee: form.applicationFee ? Number(form.applicationFee) : 0, feeCurrency: form.feeCurrency||"HKD", units: [] };
     setData(d => ({ ...d, programs: [...(d.programs || []), prg] }));
     setModal(null);
   };
-  const openEditProgram = (prg) => { setSelected(prg); setForm({ name: prg.name, awardBodyId: prg.awardBodyId || "", framework: prg.framework || "SCQF", applicationFee: prg.applicationFee || "" }); setModal("editProgram"); };
+  const openEditProgram = (prg) => { setSelected(prg); setForm({ name: prg.name, awardBodyId: prg.awardBodyId || "", framework: prg.framework || "SCQF", applicationFee: prg.applicationFee || "", feeCurrency: prg.feeCurrency || "HKD" }); setModal("editProgram"); };
   const saveEditProgram = () => {
     setData(d => ({
       ...d,
       programs: (d.programs || []).map(p =>
         p.id === selected.id
-          ? { ...p, name: form.name, awardBodyId: form.awardBodyId, framework: form.framework || "SCQF", applicationFee: form.applicationFee ? Number(form.applicationFee) : 0 }
+          ? { ...p, name: form.name, awardBodyId: form.awardBodyId, framework: form.framework || "SCQF", applicationFee: form.applicationFee ? Number(form.applicationFee) : 0, feeCurrency: form.feeCurrency||"HKD" }
           : p
       ),
     }));
@@ -4605,7 +4605,18 @@ const ProgramsModule = ({ data, setData, user }) => {
             <div className="form-group full"><label>Program Name</label><input value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder="e.g. Business Management" /></div>
             <div className="form-group full"><label>Award Body</label><select value={form.awardBodyId} onChange={e => setForm(f => ({ ...f, awardBodyId: e.target.value }))}><option value="">Select...</option>{awardBodies.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select></div>
             <div className="form-group full"><label>Qualification Framework</label><select value={form.framework||"SCQF"} onChange={e => setForm(f => ({ ...f, framework: e.target.value }))}>{frameworks.map(fw => <option key={fw.id} value={fw.name}>{fw.name}{fw.fullName ? " — " + fw.fullName : ""}</option>)}</select></div>
-            <div className="form-group"><label>Application Fee (THB) <span style={{fontSize:11,color:"var(--text-muted)",fontWeight:400}}>students pay when applying online</span></label><input type="number" value={form.applicationFee||""} onChange={e => setForm(f => ({ ...f, applicationFee: e.target.value }))} placeholder="e.g. 2000 (0 = no fee)" /></div>
+            <div className="form-group"><label>Application Fee <span style={{fontSize:11,color:"var(--text-muted)",fontWeight:400}}>students pay when applying online</span></label>
+              <div style={{display:"flex",gap:8}}>
+                <select value={form.feeCurrency||"HKD"} onChange={e=>setForm(f=>({...f,feeCurrency:e.target.value}))} style={{width:90,padding:"8px 10px",background:"var(--bg-input)",border:"1px solid var(--border)",borderRadius:"var(--radius-sm)",fontSize:13,color:"var(--text-primary)"}}>
+                  <option value="HKD">HKD</option>
+                  <option value="THB">THB</option>
+                  <option value="USD">USD</option>
+                  <option value="GBP">GBP</option>
+                  <option value="MYR">MYR</option>
+                </select>
+                <input type="number" value={form.applicationFee||""} onChange={e=>setForm(f=>({...f,applicationFee:e.target.value}))} placeholder="e.g. 800 (0 = no fee)" style={{flex:1}}/>
+              </div>
+            </div>
           </div>
         </Modal>
       )}
@@ -4616,7 +4627,18 @@ const ProgramsModule = ({ data, setData, user }) => {
             <div className="form-group full"><label>Program Name</label><input value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder="e.g. Business Management" /></div>
             <div className="form-group full"><label>Award Body</label><select value={form.awardBodyId} onChange={e => setForm(f => ({ ...f, awardBodyId: e.target.value }))}><option value="">Select...</option>{awardBodies.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select></div>
             <div className="form-group full"><label>Qualification Framework</label><select value={form.framework||"SCQF"} onChange={e => setForm(f => ({ ...f, framework: e.target.value }))}>{frameworks.map(fw => <option key={fw.id} value={fw.name}>{fw.name}{fw.fullName ? " — " + fw.fullName : ""}</option>)}</select></div>
-            <div className="form-group"><label>Application Fee (THB) <span style={{fontSize:11,color:"var(--text-muted)",fontWeight:400}}>students pay when applying online</span></label><input type="number" value={form.applicationFee||""} onChange={e => setForm(f => ({ ...f, applicationFee: e.target.value }))} placeholder="e.g. 2000 (0 = no fee)" /></div>
+            <div className="form-group"><label>Application Fee <span style={{fontSize:11,color:"var(--text-muted)",fontWeight:400}}>students pay when applying online</span></label>
+              <div style={{display:"flex",gap:8}}>
+                <select value={form.feeCurrency||"HKD"} onChange={e=>setForm(f=>({...f,feeCurrency:e.target.value}))} style={{width:90,padding:"8px 10px",background:"var(--bg-input)",border:"1px solid var(--border)",borderRadius:"var(--radius-sm)",fontSize:13,color:"var(--text-primary)"}}>
+                  <option value="HKD">HKD</option>
+                  <option value="THB">THB</option>
+                  <option value="USD">USD</option>
+                  <option value="GBP">GBP</option>
+                  <option value="MYR">MYR</option>
+                </select>
+                <input type="number" value={form.applicationFee||""} onChange={e=>setForm(f=>({...f,applicationFee:e.target.value}))} placeholder="e.g. 800 (0 = no fee)" style={{flex:1}}/>
+              </div>
+            </div>
           </div>
         </Modal>
       )}
@@ -5230,12 +5252,14 @@ function StudentApplicationForm({ programs, awardBodies, onClose }) {
   const [slipPreview, setSlipPreview] = useState(null);
   const [slipFile, setSlipFile] = useState(null);
   const [payStatus, setPayStatus] = useState("");
+  const [thbEquivalent, setThbEquivalent] = useState(null);
   const [cardError, setCardError] = useState("");
   const [payLoading, setPayLoading] = useState(false);
   const stripeRef = useRef(null);
   const stripeElRef = useRef(null);
   const cardMountRef = useRef(null);
   const appFee = Number(selectedProgram?.applicationFee || 0);
+  const feeCurrency = selectedProgram?.feeCurrency || "HKD";
   const hasFee = appFee > 0;
 
   // Load Stripe.js once
@@ -5281,20 +5305,21 @@ function StudentApplicationForm({ programs, awardBodies, onClose }) {
       const res = await fetch("/.netlify/functions/create-payment-intent", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ amount: appFee, description: `Application Fee — ${form.firstName} ${form.lastName}`, email: form.email })
+        body: JSON.stringify({ amount: appFee, currency: feeCurrency.toLowerCase(), description: `Application Fee — ${form.firstName} ${form.lastName}`, email: form.email })
       });
       if (!res.ok) {
         const errData = await res.json().catch(() => ({}));
         throw new Error(errData.error || "Cannot create payment. Please try again.");
       }
-      const { clientSecret } = await res.json();
+      const { clientSecret, thbAmount } = await res.json();
       const { error, paymentIntent } = await stripeRef.current.confirmCardPayment(clientSecret, {
         payment_method: { card: stripeElRef.current, billing_details: { name: `${form.firstName} ${form.lastName}`, email: form.email } }
       });
       if (error) { setCardError(error.message); setPayLoading(false); return; }
       if (paymentIntent?.status === "succeeded") {
         setPayStatus("paid");
-        await submitWithPayment({ paymentMethod: "stripe_card", paymentIntentId: paymentIntent.id, paymentStatus: "succeeded", amountPaid: appFee });
+        if (thbAmount) setThbEquivalent(thbAmount);
+        await submitWithPayment({ paymentMethod: "stripe_card", paymentIntentId: paymentIntent.id, paymentStatus: "succeeded", amountPaid: appFee, currency: feeCurrency, thbAmount });
       }
     } catch (e) { setCardError("Payment error: " + e.message); }
     setPayLoading(false);
@@ -5303,7 +5328,7 @@ function StudentApplicationForm({ programs, awardBodies, onClose }) {
   const submitWithSlip = async () => {
     if (!slipPreview) { alert("Please upload a payment slip first"); return; }
     setPayLoading(true);
-    await submitWithPayment({ paymentMethod: "bank_transfer_slip", slipFileName: slipFile?.name, slipData: slipPreview, paymentStatus: "slip_uploaded", amountPaid: appFee });
+    await submitWithPayment({ paymentMethod: "bank_transfer_slip", slipFileName: slipFile?.name, slipData: slipPreview, paymentStatus: "slip_uploaded", amountPaid: appFee, currency: feeCurrency });
     setPayLoading(false);
   };
 
@@ -5366,6 +5391,8 @@ function StudentApplicationForm({ programs, awardBodies, onClose }) {
         paymentStatus: paymentData.paymentStatus || "",
         paymentIntentId: paymentData.paymentIntentId || "",
         amountPaid: String(paymentData.amountPaid || 0),
+        paymentCurrency: paymentData.currency || "",
+        thbEquivalent: String(paymentData.thbAmount || ""),
       });
       await fetch("/", {
         method: "POST",
@@ -5753,7 +5780,7 @@ function StudentApplicationForm({ programs, awardBodies, onClose }) {
             <div style={{ background: "linear-gradient(135deg,#1E3A5F,#2563EB)", borderRadius: 16, padding: "22px 28px", marginBottom: 24, color: "#fff", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
               <div>
                 <div style={{ fontSize: 12, opacity: 0.75, textTransform: "uppercase", letterSpacing: "0.6px", marginBottom: 4 }}>Application Fee</div>
-                <div style={{ fontSize: 38, fontWeight: 800, letterSpacing: "-0.5px" }}>฿{appFee.toLocaleString()}</div>
+                <div style={{ fontSize: 38, fontWeight: 800, letterSpacing: "-0.5px" }}>{feeCurrency} {appFee.toLocaleString()}</div>
               </div>
               <div style={{ textAlign: "right", opacity: 0.8, fontSize: 13 }}>
                 <div style={{ fontWeight: 600 }}>{selectedProgram?.name}</div>
@@ -5791,7 +5818,7 @@ function StudentApplicationForm({ programs, awardBodies, onClose }) {
                     )}
                     <button onClick={payByCard} disabled={payLoading}
                       style={{ marginTop: 18, width: "100%", padding: "14px", background: payLoading ? "#94A3B8" : "linear-gradient(135deg,#3B82F6,#2563EB)", border: "none", borderRadius: 10, color: "#fff", fontSize: 15, fontWeight: 700, cursor: payLoading ? "not-allowed" : "pointer", fontFamily: "var(--font-body)", display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
-                      {payLoading ? "Processing…" : `🔒 Pay ฿${appFee.toLocaleString()}`}
+                      {payLoading ? "Processing…" : `🔒 Pay ${feeCurrency} ${appFee.toLocaleString()}`}
                     </button>
                     <div style={{ marginTop: 10, fontSize: 11, color: "#94A3B8", textAlign: "center" }}>
                       🔒 Secured by Stripe — your card details are never stored on our servers
@@ -5804,7 +5831,7 @@ function StudentApplicationForm({ programs, awardBodies, onClose }) {
                   <div style={{ background: "#fff", border: "1.5px solid #E2E8F0", borderRadius: 14, padding: "22px", marginBottom: 16 }}>
                     <div style={{ fontSize: 13, fontWeight: 700, color: "#1E293B", marginBottom: 4 }}>📎 Upload Payment Slip</div>
                     <div style={{ fontSize: 12, color: "#64748B", marginBottom: 16 }}>
-                      Please transfer <strong>฿{appFee.toLocaleString()}</strong> to our bank account, then upload your slip below.
+                      Please transfer <strong>{feeCurrency} {appFee.toLocaleString()}</strong> to our bank account, then upload your slip below.
                     </div>
                     {/* Bank details */}
                     <div style={{ background: "#F8FAFC", border: "1px solid #E2E8F0", borderRadius: 10, padding: "14px 16px", marginBottom: 16, fontSize: 13 }}>
@@ -5862,7 +5889,11 @@ function StudentApplicationForm({ programs, awardBodies, onClose }) {
               <div style={{ background: "#ECFDF5", border: "2px solid #6EE7B7", borderRadius: 14, padding: "28px", textAlign: "center" }}>
                 <div style={{ fontSize: 48, marginBottom: 12 }}>✅</div>
                 <div style={{ fontSize: 18, fontWeight: 700, color: "#065F46" }}>Payment Successful!</div>
-                <div style={{ fontSize: 13, color: "#047857", marginTop: 6 }}>฿{appFee.toLocaleString()} received · Your application has been submitted</div>
+                <div style={{ fontSize: 13, color: "#047857", marginTop: 6 }}>
+                {feeCurrency} {appFee.toLocaleString()} received
+                {thbEquivalent ? ` ≈ ฿${thbEquivalent.toLocaleString()} THB` : ""}
+                {" · "} Your application has been submitted
+              </div>
               </div>
             )}
 
