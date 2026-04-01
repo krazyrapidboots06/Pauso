@@ -35,6 +35,10 @@ const defaultData = () => ({
     },
   ],
   applications: [],
+  frameworks: [
+    { id: "FW-001", name: "SCQF", fullName: "Scottish Credit and Qualifications Framework", defaultLevel: "7", defaultCredit: "15" },
+    { id: "FW-002", name: "AQRF", fullName: "ASEAN Qualifications Reference Framework", defaultLevel: "5", defaultCredit: "10" },
+  ],
   units: [
     { id: "UNT-001", name: "Business Strategy" },
     { id: "UNT-002", name: "Marketing Principles" },
@@ -4072,14 +4076,33 @@ const ProgramsModule = ({ data, setData, user }) => {
   const [selected, setSelected] = useState(null); // selected program for unit editing
   const [unitForm, setUnitForm] = useState({});
   const [abForm, setAbForm] = useState({});
-  const [tab, setTab] = useState("programs"); // programs | awardBodies | results
+  const [tab, setTab] = useState("programs"); // programs | awardBodies | frameworks | results
   const [progSearch, setProgSearch] = useState("");
   const [search, setSearch] = useState("");
   const [stuSearch, setStuSearch] = useState(""); // for Add Result student search
 
   const programs = data.programs || [];
   const awardBodies = data.awardBodies || [];
+  const frameworks = data.frameworks || [];
   const results = data.results || [];
+
+  const [fwForm, setFwForm] = useState({ name: "", fullName: "", defaultLevel: "", defaultCredit: "" });
+  const openAddFW = () => { setFwForm({ name: "", fullName: "", defaultLevel: "", defaultCredit: "" }); setModal("addFW"); };
+  const openEditFW = (fw) => { setSelected(fw); setFwForm({ name: fw.name, fullName: fw.fullName||"", defaultLevel: fw.defaultLevel||"", defaultCredit: fw.defaultCredit||"" }); setModal("editFW"); };
+  const saveFW = () => {
+    const fw = { id: genId("FW"), name: fwForm.name.trim(), fullName: fwForm.fullName.trim(), defaultLevel: fwForm.defaultLevel.trim(), defaultCredit: fwForm.defaultCredit.trim() };
+    setData(d => ({ ...d, frameworks: [...(d.frameworks || []), fw] }));
+    setModal(null);
+  };
+  const saveEditFW = () => {
+    setData(d => ({ ...d, frameworks: (d.frameworks||[]).map(f => f.id===selected.id ? { ...f, name: fwForm.name.trim(), fullName: fwForm.fullName.trim(), defaultLevel: fwForm.defaultLevel.trim(), defaultCredit: fwForm.defaultCredit.trim() } : f) }));
+    setModal(null);
+  };
+  const removeFW = (id) => {
+    const linked = programs.filter(p => p.framework === (frameworks.find(f=>f.id===id)?.name)).length;
+    if (linked > 0 && !confirm(`${linked} program(s) use this framework. Remove anyway?`)) return;
+    setData(d => ({ ...d, frameworks: (d.frameworks||[]).filter(f => f.id !== id) }));
+  };
 
   // For awardBody role, filter to their programs
   const myPrograms = user.role === "awardBody"
@@ -4131,7 +4154,7 @@ const ProgramsModule = ({ data, setData, user }) => {
   };
 
   // ── Unit CRUD ──
-  const openManageUnits = (prg) => { setSelected(prg); const defLevel = (prg.framework||"SCQF")==="SCQF"?"7":"5"; const defCredit = (prg.framework||"SCQF")==="SCQF"?"15":"10"; setUnitForm({ name: "", role: "Core Unit", level: defLevel, credit: defCredit, libSearch: "", linkUnitId: "", linkRole: "Core Unit" }); setModal("units"); };
+  const openManageUnits = (prg) => { setSelected(prg); const fw = (data.frameworks||[]).find(f=>f.name===(prg.framework||"SCQF")); const defLevel = fw?.defaultLevel||"7"; const defCredit = fw?.defaultCredit||"15"; setUnitForm({ name: "", role: "Core Unit", level: defLevel, credit: defCredit, libSearch: "", linkUnitId: "", linkRole: "Core Unit" }); setModal("units"); };
   const addUnit = () => {
     if (!unitForm.name.trim()) return;
     const unit = { id: genId("UNT"), name: unitForm.name.trim(), type: unitForm.type, level: unitForm.level||"7", credit: unitForm.credit||"15" };
@@ -4180,8 +4203,8 @@ const ProgramsModule = ({ data, setData, user }) => {
 
   const linkUnit = (unitId, role) => {
     if ((selected.programUnits || []).some(pu => pu.unitId === unitId)) return;
-    const defLevel = (selected.framework||"SCQF")==="SCQF"?"7":"5";
-    const defCredit = (selected.framework||"SCQF")==="SCQF"?"15":"10";
+    const fw = (data.frameworks||[]).find(f=>f.name===(selected.framework||"SCQF")); const defLevel = fw?.defaultLevel||"7";
+    const defCredit = fw?.defaultCredit||"15";
     const newLink = { unitId, role: role || "Core Unit", level: defLevel, credit: defCredit };
     setData(d => ({
       ...d,
@@ -4302,9 +4325,9 @@ const ProgramsModule = ({ data, setData, user }) => {
 
       <div className="toolbar" style={{ marginBottom: 20 }}>
         <div style={{ display: "flex", gap: 4 }}>
-          {["programs", "awardBodies", "results"].map(t => (
+          {["programs", "awardBodies", "frameworks", "results"].map(t => (
             <button key={t} className={`btn btn-sm ${tab === t ? "btn-primary" : "btn-ghost"}`} onClick={() => setTab(t)}>
-              {t === "programs" ? "Programs & Units" : t === "awardBodies" ? "Award Bodies" : "Student Results"}
+              {t === "programs" ? "Programs & Units" : t === "awardBodies" ? "Award Bodies" : t === "frameworks" ? "Frameworks" : "Student Results"}
             </button>
           ))}
         </div>
@@ -4416,6 +4439,41 @@ const ProgramsModule = ({ data, setData, user }) => {
         </div>
       )}
 
+      {/* ── Frameworks Tab ── */}
+      {tab === "frameworks" && (
+        <div>
+          <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 16 }}>
+            {user.role === "admin" && <button className="btn btn-primary" onClick={openAddFW}><Icon name="plus" size={16} />Add Framework</button>}
+          </div>
+          <div className="card">
+            <div className="table-wrap">
+              <table>
+                <thead><tr><th>ID</th><th>Name</th><th>Full Name</th><th>Default Level</th><th>Default Credit</th><th>Programs</th><th>Actions</th></tr></thead>
+                <tbody>
+                  {frameworks.length === 0 ? <tr><td colSpan={7} className="empty-state">No frameworks — add one above</td></tr> :
+                  frameworks.map(fw => (
+                    <tr key={fw.id}>
+                      <td style={{ fontWeight: 600, color: "var(--text-primary)" }}>{fw.id}</td>
+                      <td style={{ fontWeight: 600, color: "var(--accent-blue)" }}>{fw.name}</td>
+                      <td style={{ color: "var(--text-secondary)", fontSize: 13 }}>{fw.fullName || "—"}</td>
+                      <td><span style={{ background: "var(--accent-blue-soft)", color: "var(--accent-blue)", borderRadius: 6, padding: "2px 10px", fontSize: 12, fontWeight: 600 }}>Lv. {fw.defaultLevel || "—"}</span></td>
+                      <td><span style={{ background: "var(--accent-emerald-soft)", color: "var(--accent-emerald)", borderRadius: 6, padding: "2px 10px", fontSize: 12, fontWeight: 600 }}>{fw.defaultCredit || "—"} cr</span></td>
+                      <td style={{ color: "var(--text-secondary)" }}>{programs.filter(p => p.framework === fw.name).length}</td>
+                      <td style={{ display: "flex", gap: 6 }}>
+                        {user.role === "admin" && <>
+                          <button className="btn btn-sm btn-ghost" onClick={() => openEditFW(fw)}><Icon name="edit" size={13}/>Edit</button>
+                          <button className="btn-icon" onClick={() => removeFW(fw.id)} style={{ color: "var(--accent-rose)" }}><Icon name="trash" size={14} /></button>
+                        </>}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* ── Student Results Tab ── */}
       {tab === "results" && (
         <div>
@@ -4466,7 +4524,7 @@ const ProgramsModule = ({ data, setData, user }) => {
           <div className="form-grid">
             <div className="form-group full"><label>Program Name</label><input value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder="e.g. Business Management" /></div>
             <div className="form-group full"><label>Award Body</label><select value={form.awardBodyId} onChange={e => setForm(f => ({ ...f, awardBodyId: e.target.value }))}><option value="">Select...</option>{awardBodies.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select></div>
-            <div className="form-group full"><label>Qualification Framework</label><select value={form.framework||"SCQF"} onChange={e => setForm(f => ({ ...f, framework: e.target.value }))}><option value="SCQF">SCQF (Scottish Credit and Qualifications Framework)</option><option value="AQRF">AQRF (ASEAN Qualifications Reference Framework)</option></select></div>
+            <div className="form-group full"><label>Qualification Framework</label><select value={form.framework||"SCQF"} onChange={e => setForm(f => ({ ...f, framework: e.target.value }))}>{frameworks.map(fw => <option key={fw.id} value={fw.name}>{fw.name}{fw.fullName ? " — " + fw.fullName : ""}</option>)}</select></div>
           </div>
         </Modal>
       )}
@@ -4476,7 +4534,7 @@ const ProgramsModule = ({ data, setData, user }) => {
           <div className="form-grid">
             <div className="form-group full"><label>Program Name</label><input value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder="e.g. Business Management" /></div>
             <div className="form-group full"><label>Award Body</label><select value={form.awardBodyId} onChange={e => setForm(f => ({ ...f, awardBodyId: e.target.value }))}><option value="">Select...</option>{awardBodies.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select></div>
-            <div className="form-group full"><label>Qualification Framework</label><select value={form.framework||"SCQF"} onChange={e => setForm(f => ({ ...f, framework: e.target.value }))}><option value="SCQF">SCQF (Scottish Credit and Qualifications Framework)</option><option value="AQRF">AQRF (ASEAN Qualifications Reference Framework)</option></select></div>
+            <div className="form-group full"><label>Qualification Framework</label><select value={form.framework||"SCQF"} onChange={e => setForm(f => ({ ...f, framework: e.target.value }))}>{frameworks.map(fw => <option key={fw.id} value={fw.name}>{fw.name}{fw.fullName ? " — " + fw.fullName : ""}</option>)}</select></div>
           </div>
         </Modal>
       )}
@@ -4520,6 +4578,28 @@ const ProgramsModule = ({ data, setData, user }) => {
                 </div>
               </div>
             </div>
+          </div>
+        </Modal>
+      )}
+
+      {modal === "addFW" && (
+        <Modal title="Add Framework" onClose={() => setModal(null)} footer={<><button className="btn btn-ghost" onClick={() => setModal(null)}>Cancel</button><button className="btn btn-primary" onClick={saveFW} disabled={!fwForm.name.trim()}>Save</button></>}>
+          <div className="form-grid">
+            <div className="form-group"><label>Short Name *</label><input value={fwForm.name} onChange={e => setFwForm(f => ({ ...f, name: e.target.value }))} placeholder="e.g. RQF" /></div>
+            <div className="form-group"><label>Full Name</label><input value={fwForm.fullName} onChange={e => setFwForm(f => ({ ...f, fullName: e.target.value }))} placeholder="e.g. Regulated Qualifications Framework" /></div>
+            <div className="form-group"><label>Default Level</label><input value={fwForm.defaultLevel} onChange={e => setFwForm(f => ({ ...f, defaultLevel: e.target.value }))} placeholder="e.g. 7" /></div>
+            <div className="form-group"><label>Default Credit</label><input value={fwForm.defaultCredit} onChange={e => setFwForm(f => ({ ...f, defaultCredit: e.target.value }))} placeholder="e.g. 15" /></div>
+          </div>
+        </Modal>
+      )}
+
+      {modal === "editFW" && selected && (
+        <Modal title="Edit Framework" onClose={() => setModal(null)} footer={<><button className="btn btn-ghost" onClick={() => setModal(null)}>Cancel</button><button className="btn btn-primary" onClick={saveEditFW} disabled={!fwForm.name.trim()}>Save</button></>}>
+          <div className="form-grid">
+            <div className="form-group"><label>Short Name *</label><input value={fwForm.name} onChange={e => setFwForm(f => ({ ...f, name: e.target.value }))} placeholder="e.g. RQF" /></div>
+            <div className="form-group"><label>Full Name</label><input value={fwForm.fullName} onChange={e => setFwForm(f => ({ ...f, fullName: e.target.value }))} placeholder="e.g. Regulated Qualifications Framework" /></div>
+            <div className="form-group"><label>Default Level</label><input value={fwForm.defaultLevel} onChange={e => setFwForm(f => ({ ...f, defaultLevel: e.target.value }))} placeholder="e.g. 7" /></div>
+            <div className="form-group"><label>Default Credit</label><input value={fwForm.defaultCredit} onChange={e => setFwForm(f => ({ ...f, defaultCredit: e.target.value }))} placeholder="e.g. 15" /></div>
           </div>
         </Modal>
       )}
