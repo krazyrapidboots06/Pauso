@@ -6003,7 +6003,7 @@ const ApplicationsModule = ({ data, setData, onEmail }) => {
 
         return (
           <div className="modal-overlay" onClick={() => setModal(null)}>
-            <div className="modal" style={{ maxWidth:720,width:"95vw",maxHeight:"90vh",overflow:"hidden",display:"flex",flexDirection:"column" }} onClick={e=>e.stopPropagation()}>
+            <div className="modal" style={{ maxWidth:860,width:"96vw",maxHeight:"92vh",overflow:"hidden",display:"flex",flexDirection:"column" }} onClick={e=>e.stopPropagation()}>
               {/* Header */}
               <div className="modal-header" style={{ flexShrink:0 }}>
                 <div>
@@ -6020,7 +6020,7 @@ const ApplicationsModule = ({ data, setData, onEmail }) => {
                   const isDone = step > sn || (sn===1 && ["accepted","accepted_condition","under_review","rejected","payment_scheduled","converted"].includes(app.status)) || (sn===2 && ["payment_scheduled","converted"].includes(app.status)) || app.status==="converted";
                   const isActive = step === sn;
                   return (
-                    <React.Fragment key={sn}>
+                    <div key={sn} style={{display:"contents"}}>
                       <div
                         style={{ display:"flex",alignItems:"center",gap:8,cursor:(isDone||isActive)?"pointer":"default",opacity:(!isDone&&!isActive)?0.4:1,padding:"4px 8px",borderRadius:8,background:isActive?"var(--accent-blue-soft)":"transparent" }}
                         onClick={() => { if (isDone || isActive) setStep(sn); }}
@@ -6029,7 +6029,7 @@ const ApplicationsModule = ({ data, setData, onEmail }) => {
                         <span style={{ fontSize:12,fontWeight:600,color:isActive?"var(--accent-blue)":isDone?"#10B981":"var(--text-muted)",whiteSpace:"nowrap" }}>{label}</span>
                       </div>
                       {i < 2 && <div style={{ flex:1,height:2,background:isDone?"#10B981":"var(--border)",margin:"0 4px",borderRadius:2 }}/>}
-                    </React.Fragment>
+                    </div>
                   );
                 })}
               </div>
@@ -6071,11 +6071,11 @@ const ApplicationsModule = ({ data, setData, onEmail }) => {
                       ) : requiredDocs.map(doc => (
                         <div key={doc.id} style={{ display:"flex",alignItems:"center",gap:10,padding:"8px 12px",borderRadius:8,border:`1px solid ${docChecklist[doc.id]?"#10B981":"var(--border)"}`,background:docChecklist[doc.id]?"#ECFDF5":"var(--bg-surface)",marginBottom:6,cursor:"pointer" }}
                           onClick={() => setDocChecklist(c => ({ ...c, [doc.id]: !c[doc.id] }))}>
-                          <div style={{ width:20,height:20,borderRadius:4,border:`2px solid ${docChecklist[doc.id]?"#10B981":"var(--border)"}`,background:docChecklist[doc.id]?"#10B981":"transparent",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0 }}>
-                            {docChecklist[doc.id] && <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="3"><polyline points="20 6 9 17 4 12"/></svg>}
+                          <div style={{ width:24,height:24,borderRadius:6,border:`2px solid ${docChecklist[doc.id]?"#10B981":"var(--border)"}`,background:docChecklist[doc.id]?"#10B981":"transparent",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0 }}>
+                            {docChecklist[doc.id] && <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="3"><polyline points="20 6 9 17 4 12"/></svg>}
                           </div>
                           <div style={{ flex:1 }}>
-                            <div style={{ fontSize:13,fontWeight:600,color:"var(--text-primary)" }}>{doc.label}{doc.required && <span style={{ color:"var(--accent-rose)",marginLeft:4 }}>*</span>}</div>
+                            <div style={{ fontSize:14,fontWeight:600,color:"var(--text-primary)" }}>{doc.label}{doc.required && <span style={{ color:"var(--accent-rose)",marginLeft:4 }}>*</span>}</div>
                             {doc.hint && <div style={{ fontSize:11,color:"var(--text-muted)" }}>{doc.hint}</div>}
                           </div>
                           <span style={{ fontSize:11,fontWeight:600,color:docChecklist[doc.id]?"#10B981":"var(--text-muted)" }}>{docChecklist[doc.id]?"✓ Verified":"Pending"}</span>
@@ -6094,15 +6094,15 @@ const ApplicationsModule = ({ data, setData, onEmail }) => {
                           { key:"rejected",       label:"✕ Reject",           color:"#EF4444", bg:"#FEF2F2", border:"#FCA5A5" },
                         ].map(opt => (
                           <div key={opt.key} onClick={() => setReviewDecision(opt.key)}
-                            style={{ padding:"10px 14px",borderRadius:8,border:`2px solid ${reviewDecision===opt.key?opt.border:"var(--border)"}`,background:reviewDecision===opt.key?opt.bg:"var(--bg-surface)",cursor:"pointer",display:"flex",alignItems:"center",gap:8 }}>
+                            style={{ padding:"14px 18px",borderRadius:10,border:`2px solid ${reviewDecision===opt.key?opt.border:"var(--border)"}`,background:reviewDecision===opt.key?opt.bg:"var(--bg-surface)",cursor:"pointer",display:"flex",alignItems:"center",gap:10 }}>
                             <div style={{ width:16,height:16,borderRadius:"50%",border:`2px solid ${reviewDecision===opt.key?opt.color:"var(--border)"}`,background:reviewDecision===opt.key?opt.color:"transparent",flexShrink:0 }}/>
-                            <span style={{ fontSize:13,fontWeight:600,color:reviewDecision===opt.key?opt.color:"var(--text-primary)" }}>{opt.label}</span>
+                            <span style={{ fontSize:14,fontWeight:600,color:reviewDecision===opt.key?opt.color:"var(--text-primary)" }}>{opt.label}</span>
                           </div>
                         ))}
                       </div>
                       <label style={{ fontSize:12,fontWeight:600,color:"var(--text-secondary)",display:"block",marginBottom:4 }}>Comment / Conditions</label>
                       <textarea value={reviewComment} onChange={e=>setReviewComment(e.target.value)} placeholder="Notes, conditions, or reason for rejection…"
-                        style={{ width:"100%",minHeight:72,padding:"8px 10px",background:"var(--bg-input)",border:"1px solid var(--border)",borderRadius:"var(--radius-sm)",fontSize:13,fontFamily:"var(--font-body)",resize:"vertical",boxSizing:"border-box",color:"var(--text-primary)" }}/>
+                        style={{ width:"100%",minHeight:90,padding:"10px 12px",background:"var(--bg-input)",border:"1px solid var(--border)",borderRadius:"var(--radius-sm)",fontSize:13,fontFamily:"var(--font-body)",resize:"vertical",boxSizing:"border-box",color:"var(--text-primary)" }}/>
                     </div>
                   </div>
                 )}
@@ -6117,28 +6117,28 @@ const ApplicationsModule = ({ data, setData, onEmail }) => {
 
                     {/* Application Fee */}
                     <div style={{ fontSize:12,fontWeight:700,color:"var(--text-primary)",marginBottom:10 }}>Payment Plan</div>
-                    <div style={{ display:"flex",alignItems:"center",gap:10,marginBottom:12,padding:"8px 12px",background:"var(--bg-surface)",borderRadius:8,border:"1px solid var(--border)" }}>
+                    <div style={{ display:"flex",alignItems:"center",gap:12,marginBottom:14,padding:"12px 16px",background:"var(--bg-surface)",borderRadius:10,border:"1px solid var(--border)" }}>
                       <div style={{ fontSize:12,fontWeight:600,color:"var(--text-secondary)",width:130,flexShrink:0 }}>Application Fee</div>
                       <input type="number" placeholder="0" value={feePlan.applicationFee}
                         onChange={e=>setFeePlan(f=>({...f,applicationFee:e.target.value}))}
-                        style={{ width:120,padding:"6px 10px",background:"var(--bg-input)",border:"1px solid var(--border)",borderRadius:"var(--radius-sm)",fontSize:13,color:"var(--text-primary)" }}/>
+                        style={{ width:140,padding:"9px 12px",background:"var(--bg-input)",border:"1px solid var(--border)",borderRadius:"var(--radius-sm)",fontSize:14,color:"var(--text-primary)" }}/>
                       <span style={{ fontSize:12,color:"var(--text-muted)" }}>THB — due immediately</span>
                     </div>
 
                     {/* Installments */}
                     <div style={{ fontSize:12,fontWeight:600,color:"var(--text-secondary)",marginBottom:8 }}>Installments</div>
                     {feePlan.installments.map((inst,i) => (
-                      <div key={i} style={{ display:"flex",alignItems:"center",gap:8,marginBottom:8,padding:"8px 12px",background:"var(--bg-surface)",borderRadius:8,border:"1px solid var(--border)" }}>
+                      <div key={i} style={{ display:"flex",alignItems:"center",gap:10,marginBottom:10,padding:"12px 14px",background:"var(--bg-surface)",borderRadius:10,border:"1px solid var(--border)" }}>
                         <span style={{ fontSize:12,color:"var(--text-muted)",width:26,textAlign:"center",flexShrink:0,fontWeight:600 }}>#{i+1}</span>
                         <input type="number" placeholder="Amount (THB)" value={inst.amount}
                           onChange={e=>updateInstallment(i,"amount",e.target.value)}
-                          style={{ flex:1,padding:"6px 10px",background:"var(--bg-input)",border:"1px solid var(--border)",borderRadius:"var(--radius-sm)",fontSize:13,color:"var(--text-primary)" }}/>
+                          style={{ flex:1,padding:"9px 12px",background:"var(--bg-input)",border:"1px solid var(--border)",borderRadius:"var(--radius-sm)",fontSize:14,color:"var(--text-primary)" }}/>
                         <input type="date" value={inst.dueDate}
                           onChange={e=>updateInstallment(i,"dueDate",e.target.value)}
-                          style={{ flex:"0 0 150px",padding:"6px 10px",background:"var(--bg-input)",border:"1px solid var(--border)",borderRadius:"var(--radius-sm)",fontSize:13,color:"var(--text-primary)" }}/>
+                          style={{ flex:"0 0 170px",padding:"9px 12px",background:"var(--bg-input)",border:"1px solid var(--border)",borderRadius:"var(--radius-sm)",fontSize:14,color:"var(--text-primary)" }}/>
                         <input type="text" placeholder="Note (optional)" value={inst.note||""}
                           onChange={e=>updateInstallment(i,"note",e.target.value)}
-                          style={{ flex:1,padding:"6px 10px",background:"var(--bg-input)",border:"1px solid var(--border)",borderRadius:"var(--radius-sm)",fontSize:13,color:"var(--text-primary)" }}/>
+                          style={{ flex:1,padding:"9px 12px",background:"var(--bg-input)",border:"1px solid var(--border)",borderRadius:"var(--radius-sm)",fontSize:14,color:"var(--text-primary)" }}/>
                         {feePlan.installments.length > 1 && (
                           <button className="btn-icon" onClick={()=>removeInstallment(i)} style={{ color:"var(--accent-rose)",flexShrink:0 }}><Icon name="trash" size={14}/></button>
                         )}
@@ -6148,9 +6148,9 @@ const ApplicationsModule = ({ data, setData, onEmail }) => {
 
                     {/* Total */}
                     {feeTotal > 0 && (
-                      <div style={{ padding:"12px 16px",background:"rgba(245,158,11,0.08)",border:"1px solid rgba(245,158,11,0.25)",borderRadius:8,display:"flex",justifyContent:"space-between",alignItems:"center" }}>
+                      <div style={{ padding:"16px 20px",background:"rgba(245,158,11,0.08)",border:"1px solid rgba(245,158,11,0.25)",borderRadius:10,display:"flex",justifyContent:"space-between",alignItems:"center" }}>
                         <span style={{ fontSize:13,fontWeight:600,color:"var(--accent-amber)" }}>ยอดรวมทั้งหมด</span>
-                        <span style={{ fontSize:18,fontWeight:700,color:"var(--accent-amber)" }}>฿{feeTotal.toLocaleString()}</span>
+                        <span style={{ fontSize:22,fontWeight:700,color:"var(--accent-amber)" }}>฿{feeTotal.toLocaleString()}</span>
                       </div>
                     )}
                   </div>
@@ -6179,7 +6179,7 @@ const ApplicationsModule = ({ data, setData, onEmail }) => {
                       if (!Number(inst.amount)) return null;
                       const hasEvid = !!inst.evidenceFile;
                       return (
-                        <div key={i} style={{ padding:"12px 14px",background:hasEvid?"#ECFDF5":"var(--bg-surface)",border:`1px solid ${hasEvid?"#6EE7B7":"var(--border)"}`,borderRadius:8,marginBottom:8 }}>
+                        <div key={i} style={{ padding:"16px 18px",background:hasEvid?"#ECFDF5":"var(--bg-surface)",border:`2px solid ${hasEvid?"#6EE7B7":"var(--border)"}`,borderRadius:12,marginBottom:10 }}>
                           <div style={{ display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:hasEvid?6:10 }}>
                             <div>
                               <div style={{ fontSize:13,fontWeight:600,color:"var(--text-primary)" }}>Installment #{i+1}</div>
