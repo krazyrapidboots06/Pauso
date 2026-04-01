@@ -689,7 +689,7 @@ const LoginPage = ({ onLogin, onPasswordLogin, loading, programs, awardBodies })
       <div className="login-card">
         {/* Logo — use LOGO_BLUE on white background */}
         <img src={LOGO_BLUE} alt="ADVEX Management School" style={{width:180,marginBottom:6}} />
-        <div style={{fontSize:12,color:"#94A3B8",marginBottom:28,letterSpacing:"0.05em",textTransform:"uppercase",fontWeight:500}}>Information Management System</div>
+        <div style={{fontSize:12,color:"#94A3B8",marginBottom:28,letterSpacing:"0.05em",textTransform:"uppercase",fontWeight:500}}>School Management System (SMS)</div>
 
         {/* ── Apply for Admission CTA — prominent ── */}
         <div className="apply-cta-section">
