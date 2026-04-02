@@ -137,10 +137,6 @@ const defaultData = () => ({
   ],
   approvalQueue: [],
   activityLog: [],
-  billingEntities: [
-    { id: "BE-001", name: "ADVEX Management School (Thailand)", country: "TH", currency: "THB", gateway: "ksher", taxId: "", address: "Bangkok, Thailand", active: true },
-    { id: "BE-002", name: "ADVEX Management School (Hong Kong)", country: "HK", currency: "HKD", gateway: "stripe", taxId: "", address: "Hong Kong", active: false },
-  ],
   users: [
     { id: "USR-001", email: "alex@advex.ac.th", role: "admin", name: "Alex", domain: "advex.ac.th", passwordHash: null, passwordIsDefault: true },
     { id: "USR-002", email: "tommy@advex.ac.th", role: "admin", name: "Tommy", domain: "advex.ac.th", passwordHash: null, passwordIsDefault: true },
@@ -176,7 +172,6 @@ const Icon = ({ name, size = 20 }) => {
     google: <svg width={size} height={size} viewBox="0 0 24 24"><path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z" fill="#4285F4"/><path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/><path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/><path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/></svg>,
     cloud: <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>,
     sync: <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>,
-    "arrow-left": <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 12H5"/><polyline points="12 19 5 12 12 5"/></svg>,
   };
   return icons[name] || null;
 };
@@ -284,20 +279,14 @@ body, #root { font-family: var(--font-body); background: var(--bg-deep); color: 
 .sidebar-user .info .role { color: #64748B; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; }
 .main-content { flex: 1; margin-left: 260px; padding: 28px 32px; min-height: 100vh; }
 .page-header { margin-bottom: 28px; }
-.capacity-banner { display: flex; align-items: flex-start; gap: 14px; padding: 14px 18px; border-radius: 12px; margin-bottom: 20px; font-size: 13px; line-height: 1.5; }
-.capacity-banner.warn { background: rgba(245,158,11,0.1); border: 1px solid rgba(245,158,11,0.35); color: var(--accent-amber); }
-.capacity-banner.danger { background: rgba(239,68,68,0.08); border: 1px solid rgba(239,68,68,0.3); color: #DC2626; }
-.capacity-banner-icon { font-size: 20px; flex-shrink: 0; line-height: 1; }
-.capacity-banner-title { font-weight: 700; margin-bottom: 2px; }
-.capacity-banner-body { color: var(--text-secondary); font-size: 12px; }
 .page-header h1 { font-family: var(--font-display); font-size: 28px; margin-bottom: 4px; }
 .page-header p { color: var(--text-secondary); font-size: 14px; }
 
-.stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(var(--card-min-width, 240px),1fr)); gap: 20px; margin-bottom: 32px; }
+.stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px,1fr)); gap: 20px; margin-bottom: 32px; }
 .stat-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 16px; padding: 24px 28px; transition: border-color 0.2s, transform 0.15s; }
 .stat-card:hover { border-color: rgba(59,130,246,0.3); transform: translateY(-2px); }
 .stat-card .label { font-size: 14px; color: var(--text-muted); font-weight: 600; margin-bottom: 8px; }
-.stat-card .value { font-size: 28px; font-weight: 700; font-family: var(--font-display); }
+.stat-card .value { font-size: 32px; font-weight: 700; font-family: var(--font-display); }
 .stat-card .sub { font-size: 12px; color: var(--text-muted); margin-top: 5px; }
 .stat-blue .value { color: var(--accent-blue); }
 .stat-emerald .value { color: var(--accent-emerald); }
@@ -356,13 +345,6 @@ tr:hover td { background: #F8FAFC; }
 .modal-header h3 { font-size: 18px; font-weight: 600; }
 .modal-body { padding: 24px; }
 .modal-footer { padding: 16px 24px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 10px; }
-.page-panel { background: var(--bg-card); border: 1px solid var(--border); border-radius: 16px; margin-top: 0; animation: fadeIn 0.15s; }
-.page-panel-header { display: flex; align-items: center; gap: 12px; padding: 16px 24px; border-bottom: 1px solid var(--border); }
-.page-panel-header h3 { font-size: 18px; font-weight: 600; margin: 0; flex: 1; }
-.page-panel-body { padding: 24px; }
-.page-panel-footer { padding: 16px 24px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 10px; background: var(--bg-card); border-radius: 0 0 16px 16px; }
-.back-btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg-surface); color: var(--text-secondary); font-size: 13px; font-weight: 500; cursor: pointer; transition: all 0.15s; font-family: var(--font-body); }
-.back-btn:hover { background: var(--bg-card); color: var(--text-primary); border-color: var(--accent-blue); }
 
 .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .form-grid .full { grid-column: 1 / -1; }
@@ -545,18 +527,6 @@ const Modal = ({ title, onClose, children, footer }) => (
       <div className="modal-body">{children}</div>
       {footer && <div className="modal-footer">{footer}</div>}
     </div>
-  </div>
-
-);
-
-const PagePanel = ({ title, onClose, children, footer }) => (
-  <div className="page-panel">
-    <div className="page-panel-header">
-      <button className="back-btn" onClick={onClose}><Icon name="arrow-left" size={15}/>Back</button>
-      <h3>{title}</h3>
-    </div>
-    <div className="page-panel-body">{children}</div>
-    {footer && <div className="page-panel-footer">{footer}</div>}
   </div>
 );
 
@@ -809,259 +779,81 @@ const LoginPage = ({ onLogin, onPasswordLogin, loading, programs, awardBodies })
 
 /* ─────────────────────── DASHBOARD ─────────────────────── */
 const Dashboard = ({ data, userRole = "admin", userRoles = [] }) => {
-  const now = new Date();
-  const [selMonth, setSelMonth] = useState(now.getMonth());
-  const [selYear, setSelYear] = useState(now.getFullYear());
-
-  const { students, fees, applications = [], agencies, programs = [] } = data;
-
-  // ── Month options (last 12 months) ──
-  const monthOpts = [];
-  for (let i = 11; i >= 0; i--) {
-    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-    monthOpts.push({ label: d.toLocaleString("en", { month: "long", year: "numeric" }), month: d.getMonth(), year: d.getFullYear() });
-  }
-  const prefix = `${selYear}-${String(selMonth + 1).padStart(2, "0")}`;
-
-  // ── Applications this month ──
-  const appsThisMonth = applications.filter(a => (a.submittedAt || "").startsWith(prefix));
-  const appsTotal = applications.length;
-
-  // ── Application status counts ──
-  const STATUS_LABELS = {
-    new: { label: "New", color: "#6366F1" },
-    reviewing: { label: "Reviewing", color: "#3B82F6" },
-    under_review: { label: "Under Review", color: "#8B5CF6" },
-    accepted: { label: "Accepted", color: "#10B981" },
-    accepted_condition: { label: "Accepted (Cond.)", color: "#14B8A6" },
-    payment_scheduled: { label: "Payment Scheduled", color: "#F59E0B" },
-    rejected: { label: "Rejected", color: "#F43F5E" },
-    converted: { label: "Enrolled ✓", color: "#22C55E" },
-  };
-  const statusCounts = appsThisMonth.reduce((acc, a) => { acc[a.status] = (acc[a.status] || 0) + 1; return acc; }, {});
-  const statusMax = Math.max(...Object.values(statusCounts), 1);
-
-  // ── Top programs by application count (all time) ──
-  const progAppCount = applications.reduce((acc, a) => {
-    const name = a.programName || programs.find(p => p.id === a.programId)?.name || "Unknown";
-    acc[name] = (acc[name] || 0) + 1;
-    return acc;
-  }, {});
-  const topPrograms = Object.entries(progAppCount).sort((a, b) => b[1] - a[1]).slice(0, 5);
-  const topProgMax = topPrograms[0]?.[1] || 1;
-
-  // ── Top agencies ──
-  const agencyStats = agencies.map(ag => {
-    const agStudents = students.filter(s => s.agencyId === ag.id);
-    const agApps = applications.filter(a => a.agencyId === ag.id || agStudents.some(s => s.id === a.studentId));
-    const agFees = fees.filter(f => agStudents.some(s => s.id === f.studentId));
-    const collected = agFees.reduce((s, f) => s + (f.paid || 0), 0);
-    const total = agFees.reduce((s, f) => s + (f.amount || 0), 0);
-    return { name: ag.name, apps: agApps.length, students: agStudents.length, collected, total };
-  }).filter(a => a.apps > 0 || a.students > 0).sort((a, b) => b.apps - a.apps).slice(0, 6);
-
-  // ── Student status summary ──
-  const stuByStatus = students.reduce((acc, s) => { acc[s.status] = (acc[s.status] || 0) + 1; return acc; }, {});
-  const pendingApproval = (data.approvalQueue || []).filter(q => q.status === "pending").length;
+  const { students, fees, transactions } = data;
+  // Financial data visible to admin only (or users who have admin in their roles)
+  const canSeeFinance = userRole === "admin" || userRoles.includes("admin");
+  const activeStudents = students.filter(s => s.status === "Active").length;
+  const totalRevenue = transactions.filter(t => t.type === "Income").reduce((s, t) => s + t.amount, 0);
+  const totalExpense = transactions.filter(t => t.type === "Expense").reduce((s, t) => s + t.amount, 0);
   const overdueFees = fees.filter(f => f.status === "Overdue").length;
-
-  const fmtCur = n => `฿${Number(n || 0).toLocaleString()}`;
-  const pct = (a, b) => b > 0 ? Math.round((a / b) * 100) : 0;
-
+  const pendingFees = fees.filter(f => f.status === "Pending").length;
+  const totalCollected = fees.reduce((s, f) => s + f.paid, 0);
+  const totalDue = fees.reduce((s, f) => s + f.amount, 0);
+  const months = ["Sep", "Oct", "Nov", "Dec", "Jan", "Feb"];
+  const incomeByMonth = months.map(m => {
+    const map = { Sep: "2024-09", Oct: "2024-10", Nov: "2024-11", Dec: "2024-12", Jan: "2025-01", Feb: "2025-02" };
+    return transactions.filter(t => t.type === "Income" && t.date.startsWith(map[m])).reduce((s, t) => s + t.amount, 0);
+  });
+  const maxIncome = Math.max(...incomeByMonth, 1);
   return (
     <div>
-      <div className="page-header"><h1>Dashboard</h1><p>Operations overview — students, applications & partners</p></div>
-
-      {/* ── Capacity banner ── */}
-      {(()=>{
-        const total = students.length;
-        if (total >= 500) return (
-          <div className="capacity-banner danger">
-            <div className="capacity-banner-icon">🔴</div>
-            <div><div className="capacity-banner-title">ระบบมีนักเรียน {total} คน — ถึงเวลา Optimize แล้ว</div>
-            <div className="capacity-banner-body">ขนาดข้อมูลเริ่มส่งผลต่อความเร็ว แนะนำปรึกษาการแยก Blob หรือย้ายไป Supabase</div></div>
-          </div>
-        );
-        if (total >= 300) return (
-          <div className="capacity-banner warn">
-            <div className="capacity-banner-icon">⚠️</div>
-            <div><div className="capacity-banner-title">นักเรียน {total} คน — เริ่มเข้าใกล้ 500 คน</div>
-            <div className="capacity-banner-body">ระบบยังทำงานได้ดี แต่ควรเริ่มวางแผน optimize ก่อนถึง 500 คน</div></div>
-          </div>
-        );
-        return null;
-      })()}
-
-      {/* ── KPI row ── */}
-      <div className="stat-grid" style={{ gridTemplateColumns: "repeat(4, 1fr)" }}>
-        <div className="stat-card stat-blue">
-          <div className="label">Active Students</div>
-          <div className="value">{stuByStatus["Active"] || 0}</div>
-          <div className="sub">of {students.length} total</div>
-        </div>
-        <div className="stat-card stat-violet" style={{ "--accent": "#8B5CF6" }}>
-          <div className="label">Applications (Total)</div>
-          <div className="value">{appsTotal}</div>
-          <div className="sub">{applications.filter(a => a.status === "converted").length} enrolled</div>
-        </div>
-        <div className="stat-card stat-amber">
-          <div className="label">Pending Approval</div>
-          <div className="value">{pendingApproval}</div>
-          <div className="sub">in approval queue</div>
-        </div>
-        <div className="stat-card stat-rose">
-          <div className="label">Overdue Fees</div>
-          <div className="value">{overdueFees}</div>
-          <div className="sub">{fees.filter(f => f.status === "Pending").length} pending</div>
-        </div>
+      <div className="page-header"><h1>Dashboard</h1><p>Overview of your school operations</p></div>
+      <div className="stat-grid">
+        <div className="stat-card stat-blue"><div className="label">Active Students</div><div className="value">{activeStudents}</div><div className="sub">of {students.length} total</div></div>
+        {canSeeFinance && <div className="stat-card stat-emerald"><div className="label">Total Revenue</div><div className="value">{formatCurrency(totalRevenue)}</div><div className="sub">All time income</div></div>}
+        {canSeeFinance && <div className="stat-card stat-rose"><div className="label">Total Expenses</div><div className="value">{formatCurrency(totalExpense)}</div><div className="sub">All time spending</div></div>}
+        <div className="stat-card stat-amber"><div className="label">Overdue Fees</div><div className="value">{overdueFees}</div><div className="sub">{pendingFees} pending</div></div>
       </div>
-
-      {/* ── Row 1: Applications this month + Status breakdown ── */}
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16, marginBottom: 16 }}>
-
-        {/* Applications this month */}
-        <div className="card">
-          <div className="card-header" style={{ alignItems: "center" }}>
-            <h3 style={{ flex: 1 }}>Applications</h3>
-            <select
-              value={`${selYear}-${selMonth}`}
-              onChange={e => { const [y, m] = e.target.value.split("-"); setSelYear(Number(y)); setSelMonth(Number(m)); }}
-              style={{ padding: "5px 10px", fontSize: 12, background: "var(--bg-input)", border: "1px solid var(--border)", borderRadius: 7, color: "var(--text-primary)", fontFamily: "var(--font-body)" }}
-            >
-              {monthOpts.map(o => (
-                <option key={o.label} value={`${o.year}-${o.month}`}>{o.label}</option>
-              ))}
-            </select>
-          </div>
-          <div className="card-body">
-            <div style={{ display: "flex", alignItems: "flex-end", gap: 16, marginBottom: 20 }}>
-              <div style={{ fontSize: 48, fontWeight: 800, color: "var(--accent-blue)", lineHeight: 1 }}>{appsThisMonth.length}</div>
-              <div style={{ fontSize: 13, color: "var(--text-secondary)", paddingBottom: 6 }}>
-                applications<br/>
-                <span style={{ color: "var(--text-muted)", fontSize: 11 }}>
-                  {appsThisMonth.filter(a => a.status === "converted").length} enrolled · {appsThisMonth.filter(a => a.status === "rejected").length} rejected
-                </span>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16, marginBottom: 24 }}>
+        {canSeeFinance && (
+          <div className="card">
+            <div className="card-header"><h3>Revenue Trend</h3></div>
+            <div className="card-body">
+              <div className="chart-bar-group" style={{ paddingBottom: 28 }}>
+                {months.map((m, i) => (
+                  <div key={m} className="chart-bar" style={{ height: `${Math.max((incomeByMonth[i] / maxIncome) * 100, 4)}%`, background: "linear-gradient(180deg, var(--accent-blue), rgba(59,130,246,0.4))" }}>
+                    <span className="chart-value">{incomeByMonth[i] > 0 ? `${(incomeByMonth[i]/1000).toFixed(0)}k` : ""}</span>
+                    <span className="chart-label">{m}</span>
+                  </div>
+                ))}
               </div>
             </div>
-            {/* Mini bar by status */}
-            {Object.entries(statusCounts).length === 0
-              ? <div style={{ fontSize: 13, color: "var(--text-muted)", textAlign: "center", padding: "16px 0" }}>No applications this month</div>
-              : Object.entries(STATUS_LABELS).filter(([k]) => statusCounts[k]).map(([k, { label, color }]) => (
-                <div key={k} style={{ marginBottom: 8 }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, marginBottom: 3 }}>
-                    <span style={{ color: "var(--text-secondary)" }}>{label}</span>
-                    <span style={{ fontWeight: 600, color }}>{statusCounts[k] || 0}</span>
-                  </div>
-                  <div style={{ height: 6, background: "var(--bg-surface)", borderRadius: 10 }}>
-                    <div style={{ height: "100%", width: `${pct(statusCounts[k] || 0, statusMax)}%`, background: color, borderRadius: 10, transition: "width 0.4s" }} />
-                  </div>
-                </div>
-              ))
-            }
           </div>
-        </div>
-
-        {/* Top Programs */}
-        <div className="card">
-          <div className="card-header"><h3>Top Programs by Applications</h3></div>
+        )}
+        <div className="card" style={canSeeFinance ? {} : { gridColumn: "1 / -1" }}>
+          <div className="card-header"><h3>Fee Collection</h3></div>
           <div className="card-body">
-            {topPrograms.length === 0
-              ? <div style={{ fontSize: 13, color: "var(--text-muted)", textAlign: "center", padding: "24px 0" }}>No application data yet</div>
-              : topPrograms.map(([name, count], i) => (
-                <div key={name} style={{ marginBottom: 12 }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, marginBottom: 4 }}>
-                    <span style={{ color: "var(--text-primary)", fontWeight: i === 0 ? 600 : 400, display: "flex", alignItems: "center", gap: 6 }}>
-                      {i === 0 && <span style={{ fontSize: 10, background: "rgba(245,158,11,0.15)", color: "#D97706", padding: "1px 6px", borderRadius: 6, fontWeight: 700 }}>TOP</span>}
-                      {name}
-                    </span>
-                    <span style={{ fontWeight: 700, color: "var(--accent-blue)" }}>{count}</span>
-                  </div>
-                  <div style={{ height: 7, background: "var(--bg-surface)", borderRadius: 10 }}>
-                    <div style={{ height: "100%", width: `${pct(count, topProgMax)}%`, background: i === 0 ? "linear-gradient(90deg,#3B82F6,#6366F1)" : "var(--border)", borderRadius: 10, transition: "width 0.4s" }} />
-                  </div>
-                </div>
-              ))
-            }
+            <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+              <div>
+                <div className="flex-between" style={{marginBottom:8}}><span className="text-sm" style={{color:"var(--text-secondary)"}}>Collected</span><span className="text-sm" style={{fontWeight:600}}>{formatCurrency(totalCollected)}</span></div>
+                <div style={{ height: 10, background: "var(--bg-surface)", borderRadius: 20 }}><div style={{ height: "100%", width: `${(totalCollected/totalDue)*100}%`, background: "linear-gradient(90deg, var(--accent-emerald), #34D399)", borderRadius: 20 }} /></div>
+              </div>
+              <div>
+                <div className="flex-between" style={{marginBottom:8}}><span className="text-sm" style={{color:"var(--text-secondary)"}}>Outstanding</span><span className="text-sm" style={{fontWeight:600}}>{formatCurrency(totalDue - totalCollected)}</span></div>
+                <div style={{ height: 10, background: "var(--bg-surface)", borderRadius: 20 }}><div style={{ height: "100%", width: `${((totalDue-totalCollected)/totalDue)*100}%`, background: "linear-gradient(90deg, var(--accent-amber), #FCD34D)", borderRadius: 20 }} /></div>
+              </div>
+              <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:12,marginTop:8}}>
+                <div style={{textAlign:"center"}}><div style={{fontSize:22,fontWeight:700,color:"var(--accent-emerald)"}}>{fees.filter(f=>f.status==="Paid").length}</div><div style={{fontSize:11,color:"var(--text-muted)"}}>Paid</div></div>
+                <div style={{textAlign:"center"}}><div style={{fontSize:22,fontWeight:700,color:"var(--accent-amber)"}}>{fees.filter(f=>f.status==="Pending").length}</div><div style={{fontSize:11,color:"var(--text-muted)"}}>Pending</div></div>
+                <div style={{textAlign:"center"}}><div style={{fontSize:22,fontWeight:700,color:"var(--accent-rose)"}}>{fees.filter(f=>f.status==="Overdue").length}</div><div style={{fontSize:11,color:"var(--text-muted)"}}>Overdue</div></div>
+              </div>
+            </div>
           </div>
         </div>
       </div>
-
-      {/* ── Row 2: Student status + Top Agencies ── */}
-      <div style={{ display: "grid", gridTemplateColumns: "340px 1fr", gap: 16, marginBottom: 16 }}>
-
-        {/* Student status donut-style */}
+      {canSeeFinance && (
         <div className="card">
-          <div className="card-header"><h3>Student Status</h3></div>
-          <div className="card-body">
-            {[
-              { key: "Active", color: "#10B981", label: "Active" },
-              { key: "Pending", color: "#F59E0B", label: "Pending" },
-              { key: "Graduated", color: "#3B82F6", label: "Graduated" },
-              { key: "Graduation Requested", color: "#8B5CF6", label: "Grad Requested" },
-              { key: "Withdrawn", color: "#F43F5E", label: "Withdrawn" },
-            ].map(({ key, color, label }) => {
-              const cnt = stuByStatus[key] || 0;
-              const total = students.length || 1;
-              return (
-                <div key={key} style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
-                  <div style={{ width: 10, height: 10, borderRadius: "50%", background: color, flexShrink: 0 }} />
-                  <span style={{ flex: 1, fontSize: 13, color: "var(--text-secondary)" }}>{label}</span>
-                  <span style={{ fontWeight: 700, fontSize: 14, color: cnt > 0 ? "var(--text-primary)" : "var(--text-muted)", minWidth: 28, textAlign: "right" }}>{cnt}</span>
-                  <div style={{ width: 80, height: 6, background: "var(--bg-surface)", borderRadius: 10 }}>
-                    <div style={{ height: "100%", width: `${pct(cnt, total)}%`, background: color, borderRadius: 10 }} />
-                  </div>
-                  <span style={{ fontSize: 11, color: "var(--text-muted)", minWidth: 32, textAlign: "right" }}>{pct(cnt, total)}%</span>
-                </div>
-              );
-            })}
-          </div>
+          <div className="card-header"><h3>Recent Transactions</h3></div>
+          <div className="table-wrap"><table><thead><tr><th>Date</th><th>Description</th><th>Category</th><th>Type</th><th className="text-right">Amount</th></tr></thead><tbody>
+            {transactions.slice(0, 5).map(t => (
+              <tr key={t.id}><td>{t.date}</td><td style={{color:"var(--text-primary)"}}>{t.description}</td><td>{t.category}</td><td><Badge type={t.type.toLowerCase()}>{t.type}</Badge></td><td className="text-right" style={{fontWeight:600, color: t.type==="Income" ? "var(--accent-emerald)" : "var(--accent-rose)"}}>{t.type==="Income" ? "+" : "-"}{formatCurrency(t.amount)}</td></tr>
+            ))}
+          </tbody></table></div>
         </div>
-
-        {/* Top Agencies */}
-        <div className="card">
-          <div className="card-header"><h3>Top Partners — Applications & Fee Collection</h3></div>
-          <div className="card-body" style={{ padding: 0 }}>
-            {agencyStats.length === 0
-              ? <div style={{ fontSize: 13, color: "var(--text-muted)", textAlign: "center", padding: "32px 0" }}>No partner data yet</div>
-              : <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
-                  <thead>
-                    <tr style={{ borderBottom: "1px solid var(--border)" }}>
-                      <th style={{ padding: "10px 16px", textAlign: "left", fontSize: 11, color: "var(--text-muted)", fontWeight: 600, textTransform: "uppercase" }}>Partner</th>
-                      <th style={{ padding: "10px 12px", textAlign: "center", fontSize: 11, color: "var(--text-muted)", fontWeight: 600, textTransform: "uppercase" }}>Applications</th>
-                      <th style={{ padding: "10px 12px", textAlign: "center", fontSize: 11, color: "var(--text-muted)", fontWeight: 600, textTransform: "uppercase" }}>Students</th>
-                      <th style={{ padding: "10px 12px", textAlign: "right", fontSize: 11, color: "var(--text-muted)", fontWeight: 600, textTransform: "uppercase" }}>Collected</th>
-                      <th style={{ padding: "10px 16px 10px 8px", textAlign: "right", fontSize: 11, color: "var(--text-muted)", fontWeight: 600, textTransform: "uppercase" }}>Rate</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {agencyStats.map((ag, i) => (
-                      <tr key={ag.name} style={{ borderBottom: "1px solid var(--border)", background: i % 2 === 0 ? "transparent" : "var(--bg-surface)" }}>
-                        <td style={{ padding: "10px 16px", fontWeight: 600, color: "var(--text-primary)", display: "flex", alignItems: "center", gap: 7 }}>
-                          {i === 0 && <span style={{ fontSize: 10, background: "rgba(245,158,11,0.15)", color: "#D97706", padding: "1px 6px", borderRadius: 6, fontWeight: 700 }}>🏆</span>}
-                          {ag.name}
-                        </td>
-                        <td style={{ padding: "10px 12px", textAlign: "center" }}>
-                          <span style={{ fontWeight: 700, color: "#6366F1" }}>{ag.apps}</span>
-                        </td>
-                        <td style={{ padding: "10px 12px", textAlign: "center", color: "var(--text-secondary)" }}>{ag.students}</td>
-                        <td style={{ padding: "10px 12px", textAlign: "right", fontWeight: 600, color: "#10B981" }}>{fmtCur(ag.collected)}</td>
-                        <td style={{ padding: "10px 16px 10px 8px", textAlign: "right" }}>
-                          <span style={{ fontSize: 11, fontWeight: 700, color: ag.total > 0 && pct(ag.collected, ag.total) >= 80 ? "#10B981" : "var(--accent-amber)" }}>
-                            {ag.total > 0 ? `${pct(ag.collected, ag.total)}%` : "—"}
-                          </span>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-            }
-          </div>
-        </div>
-      </div>
-
+      )}
     </div>
   );
-}
+};
 
 /* ─────────────────────── STUDENT PROFILE PDF ─────────────────────── */
 const generateStudentProfilePDF = (student, data) => {
@@ -1377,7 +1169,6 @@ const StudentsModule = ({ data, setData, onLog }) => {
   return (
     <div>
       <div className="page-header"><h1>Students</h1><p>Manage student information and enrollment</p></div>
-      {!modal && (<>
       <div className="toolbar">
         <div className="search-box"><Icon name="search" size={16} /><input placeholder="Search students..." value={search} onChange={e=>setSearch(e.target.value)} /></div>
         <select className="filter-select" value={statusFilter} onChange={e=>setStatusFilter(e.target.value)}><option>All</option><option>Active</option><option>Pending</option><option>Graduation Requested</option><option>Graduated</option></select>
@@ -1408,9 +1199,8 @@ const StudentsModule = ({ data, setData, onLog }) => {
           </tr>
         ))}
       </tbody></table></div></div>
-      </>)}
       {modal === "view" && selected && (
-        <PagePanel title={`${selected.firstName} ${selected.lastName}`} onClose={()=>{ setModal(null); setTranscriptEnrollment(null); }} footer={
+        <Modal title={`${selected.firstName} ${selected.lastName}`} onClose={()=>{ setModal(null); setTranscriptEnrollment(null); }} footer={
           <div style={{display:"flex",gap:8,flexWrap:"wrap",alignItems:"center",width:"100%"}}>
             {/* Print Student Profile PDF */}
             <button className="btn btn-sm btn-ghost" style={{fontSize:11,display:"flex",alignItems:"center",gap:5}}
@@ -1569,10 +1359,10 @@ const StudentsModule = ({ data, setData, onLog }) => {
           <table><thead><tr><th>Program</th><th>Unit</th><th>Type</th><th>Score</th><th>Grade</th><th>Date</th></tr></thead><tbody>
             {data.results.filter(r=>r.studentId===selected.id).map(r=>{ const prg=data.programs?.find(p=>p.id===r.programId); const unt=(data.units||[]).find(u=>u.id===r.unitId)||prg?.units?.find(u=>u.id===r.unitId); const role=(prg?.programUnits||[]).find(pu=>pu.unitId===r.unitId)?.role||unt?.type||""; return (<tr key={r.id}><td>{prg?.name||"—"}</td><td>{unt?.name||"—"}</td><td style={{fontSize:11,color:"var(--text-muted)"}}>{role}</td><td style={{fontWeight:600}}>{r.score?`${r.score}%`:"—"}</td><td><Badge type={r.grade.toLowerCase()}>{r.grade}</Badge></td><td>{r.date}</td></tr>); })}
           </tbody></table>}
-        </PagePanel>
+        </Modal>
       )}
       {(modal === "add" || modal === "edit") && (
-        <PagePanel title={modal === "add" ? "Add Student" : "Edit Student"} onClose={()=>setModal(null)} footer={<><button className="btn btn-ghost" onClick={()=>setModal(null)}>Cancel</button><button className="btn btn-primary" onClick={save}>Save</button></>}>
+        <Modal title={modal === "add" ? "Add Student" : "Edit Student"} onClose={()=>setModal(null)} footer={<><button className="btn btn-ghost" onClick={()=>setModal(null)}>Cancel</button><button className="btn btn-primary" onClick={save}>Save</button></>}>
           <div style={{display:"flex",gap:20,marginBottom:20,alignItems:"flex-start"}}>
             <PhotoUpload photo={form.photo||null} onChange={p=>setForm(f=>({...f,photo:p}))} />
             <div style={{flex:1}}>
@@ -1683,7 +1473,7 @@ const StudentsModule = ({ data, setData, onLog }) => {
             label="Documents (Passport, Visa, Certificates, etc.)"
             hint="PDF, Word, Images — up to 5MB each"
           />
-        </PagePanel>
+        </Modal>
       )}
     </div>
   );
@@ -2752,28 +2542,6 @@ const FeesModule = ({ data, setData, onLog }) => {
   const [modal, setModal] = useState(null); const [form, setForm] = useState({});
   const [studentSearch, setStudentSearch] = useState("");
   const [editFee, setEditFee] = useState(null);
-  const [fxRates, setFxRates] = useState({}); // { "THB_USD": 0.0278, ... }
-  const [fxLoading, setFxLoading] = useState(false);
-
-  const fetchFxRate = async (from, to) => {
-    const key = `${from}_${to}`;
-    if (fxRates[key] || from === to) return;
-    setFxLoading(true);
-    try {
-      const res = await fetch(`/.netlify/functions/get-fx-rate?from=${from}&to=${to}`);
-      if (res.ok) { const d = await res.json(); setFxRates(r => ({ ...r, [key]: d.rate })); }
-    } catch(e) {}
-    setFxLoading(false);
-  };
-
-  const getBillingEntity = (fee) => (data.billingEntities||[]).find(be => be.id === fee.billingEntityId);
-  const getStudentBillingEntity = (studentId) => {
-    const stu = data.students?.find(s => s.id === studentId);
-    if (!stu) return null;
-    const primEnr = (stu.enrollments||[])[0];
-    const prog = primEnr ? data.programs?.find(p => p.id === primEnr.programId) : data.programs?.find(p => p.id === stu.programId);
-    return prog ? (data.billingEntities||[]).find(be => be.id === prog.billingEntityId) : null;
-  };
 
   const filtered = useMemo(() => {
     let list = data.fees.map(f => ({ ...f, student: data.students.find(s => s.id === f.studentId) }));
@@ -2789,24 +2557,16 @@ const FeesModule = ({ data, setData, onLog }) => {
     return data.students.filter(s => `${s.id} ${s.firstName} ${s.lastName}`.toLowerCase().includes(q));
   }, [data.students, studentSearch]);
 
-  const openAdd = () => { setForm({ studentId:"",description:"",amount:"",currency:"THB",billingEntityId:"",localAmount:"",fxRate:"",paid:"0",dueDate:"",paidDate:"",status:"Pending",method:"",receipt:null }); setStudentSearch(""); setModal("add"); };
+  const openAdd = () => { setForm({ studentId:"",description:"",amount:"",paid:"0",dueDate:"",paidDate:"",status:"Pending",method:"",receipt:null }); setStudentSearch(""); setModal("add"); };
 
   const openEdit = (fee) => {
     setEditFee(fee);
-    const be = getBillingEntity(fee) || getStudentBillingEntity(fee.studentId);
-    setForm({ studentId: fee.studentId, description: fee.description, amount: String(fee.amount), paid: String(fee.paid),
-      dueDate: fee.dueDate||"", paidDate: fee.paidDate||"", status: fee.status, method: fee.method||"", receipt: fee.receipt||null,
-      currency: fee.currency || be?.currency || "THB", billingEntityId: fee.billingEntityId || be?.id || "",
-      localAmount: fee.localAmount ? String(fee.localAmount) : "", fxRate: fee.fxRate ? String(fee.fxRate) : "" });
-    if (be) fetchFxRate(be.currency, "USD");
+    setForm({ studentId: fee.studentId, description: fee.description, amount: String(fee.amount), paid: String(fee.paid), dueDate: fee.dueDate||"", paidDate: fee.paidDate||"", status: fee.status, method: fee.method||"", receipt: fee.receipt||null });
     setModal("edit");
   };
 
   const save = () => {
-    const fee = { ...form, id: genId("FEE"), amount: Number(form.amount), paid: Number(form.paid),
-      currency: form.currency || "THB", billingEntityId: form.billingEntityId || "",
-      localAmount: form.localAmount ? Number(form.localAmount) : undefined,
-      fxRate: form.fxRate ? Number(form.fxRate) : undefined };
+    const fee = { ...form, id: genId("FEE"), amount: Number(form.amount), paid: Number(form.paid) };
     setData(d => ({ ...d, fees: [...d.fees, fee] }));
     if (Number(form.paid) > 0) {
       const txn = { id: genId("TXN"), date: form.paidDate || new Date().toISOString().slice(0,10), type: "Income", category: "Tuition", description: `${form.studentId} - ${form.description}`, amount: Number(form.paid), account: "Main Account" };
@@ -2818,10 +2578,7 @@ const FeesModule = ({ data, setData, onLog }) => {
   const saveEdit = () => {
     setData(d => ({
       ...d,
-      fees: d.fees.map(f => f.id === editFee.id ? { ...f, description: form.description, amount: Number(form.amount), paid: Number(form.paid),
-        dueDate: form.dueDate, paidDate: form.paidDate, status: form.status, method: form.method, receipt: form.receipt,
-        currency: form.currency||"THB", billingEntityId: form.billingEntityId||"",
-        localAmount: form.localAmount ? Number(form.localAmount) : undefined, fxRate: form.fxRate ? Number(form.fxRate) : undefined } : f),
+      fees: d.fees.map(f => f.id === editFee.id ? { ...f, description: form.description, amount: Number(form.amount), paid: Number(form.paid), dueDate: form.dueDate, paidDate: form.paidDate, status: form.status, method: form.method, receipt: form.receipt } : f),
     }));
     setModal(null); setEditFee(null);
   };
@@ -2853,7 +2610,6 @@ const FeesModule = ({ data, setData, onLog }) => {
   return (
     <div>
       <div className="page-header"><h1>Fee Management</h1><p>Track student fees and payments</p></div>
-      {!modal && (<>
       <div className="stat-grid">
         <div className="stat-card stat-emerald"><div className="label">Total Collected</div><div className="value">{formatCurrency(totalPaid)}</div></div>
         <div className="stat-card stat-amber"><div className="label">Outstanding</div><div className="value">{formatCurrency(totalDue - totalPaid)}</div></div>
@@ -2873,33 +2629,14 @@ const FeesModule = ({ data, setData, onLog }) => {
             <td>{f.student ? `${f.student.firstName} ${f.student.lastName}` : f.studentId}</td>
             <td style={{fontSize:12,color:"var(--text-secondary)"}}>{data.programs?.find(p=>p.id===f.programId)?.name||"—"}</td>
             <td>{f.description}</td>
-            <td className="text-right" style={{fontWeight:600}}>
-              {f.currency && f.currency !== "THB" ? <><span style={{fontSize:11,color:"var(--text-muted)",marginRight:3}}>{f.currency}</span>{Number(f.amount).toLocaleString()}</> : formatCurrency(f.amount)}
-              {f.localAmount && f.currency !== "USD" ? <div style={{fontSize:10,color:"var(--text-muted)"}}>≈ USD {Number(f.localAmount).toLocaleString()}</div> : null}
-            </td>
-            <td className="text-right">
-              {f.currency && f.currency !== "THB" ? <><span style={{fontSize:11,color:"var(--text-muted)",marginRight:3}}>{f.currency}</span>{Number(f.paid).toLocaleString()}</> : formatCurrency(f.paid)}
-            </td>
+            <td className="text-right" style={{fontWeight:600}}>{formatCurrency(f.amount)}</td>
+            <td className="text-right">{formatCurrency(f.paid)}</td>
             <td>{f.dueDate}</td>
             <td><Badge type={f.status.toLowerCase()}>{f.status}</Badge></td>
             <td>{f.receipt ? <a href={f.receipt.key?Netlify.getFileUrl(f.receipt.key):f.receipt.url} target="_blank" rel="noopener noreferrer" className="btn-icon" title="View receipt" style={{color:"var(--accent-emerald)"}}><Icon name="file" size={14}/></a> : <span style={{color:"var(--text-muted)",fontSize:12}}>&mdash;</span>}</td>
             <td>
               <div style={{display:"flex",gap:4,alignItems:"center"}}>
-{f.status !== "Paid" && (() => {
-                  const be = getBillingEntity(f);
-                  if (be?.gateway === "ksher") return (
-                    <button className="btn btn-sm btn-primary" style={{background:"var(--accent-emerald)",gap:4}} onClick={async()=>{
-                      try {
-                        const res = await fetch("/.netlify/functions/create-ksher-payment", { method:"POST", headers:{"Content-Type":"application/json"},
-                          body: JSON.stringify({ studentId:f.studentId, amount:f.amount, currency:f.currency||"THB", orderNo:f.id, productName:f.description }) });
-                        const d = await res.json();
-                        if (d.pay_url) window.open(d.pay_url, "_blank");
-                        else alert("Ksher error: " + (d.error||"Unknown"));
-                      } catch(e) { alert("Payment error: "+e.message); }
-                    }} title="Pay via PromptPay / Ksher"><Icon name="credit-card" size={12}/>PromptPay</button>
-                  );
-                  return <button className="btn btn-sm btn-primary" onClick={()=>markPaid(f)} title="Mark as Paid"><Icon name="check" size={12}/>Mark Paid</button>;
-                })()}
+                {f.status !== "Paid" && <button className="btn btn-sm btn-primary" onClick={()=>markPaid(f)} title="Mark as Paid"><Icon name="check" size={12}/>Pay</button>}
                 <button className="btn-icon" title="Edit" onClick={()=>openEdit(f)}><Icon name="edit" size={14}/></button>
                 {f.status === "Paid" && <button className="btn-icon" title="Reverse payment" onClick={()=>reverseFee(f)} style={{color:"var(--accent-rose)"}}><Icon name="sync" size={14}/></button>}
               </div>
@@ -2907,74 +2644,35 @@ const FeesModule = ({ data, setData, onLog }) => {
           </tr>
         ))}
       </tbody></table></div></div>
-      </>)}
       {modal === "add" && (
-        <PagePanel title="Add Fee Record" onClose={()=>setModal(null)} footer={<><button className="btn btn-ghost" onClick={()=>setModal(null)}>Cancel</button><button className="btn btn-primary" onClick={save}>Save</button></>}>
+        <Modal title="Add Fee Record" onClose={()=>setModal(null)} footer={<><button className="btn btn-ghost" onClick={()=>setModal(null)}>Cancel</button><button className="btn btn-primary" onClick={save}>Save</button></>}>
           <div className="form-grid">
-            <div className="form-group full">
-              <label>Student Search</label>
-              <input placeholder="Type name or ID to filter..." value={studentSearch} onChange={e=>setStudentSearch(e.target.value)} />
-            </div>
-            <div className="form-group">
-              <label>Student</label>
-              <select value={form.studentId} onChange={e=>{
-                const sid = e.target.value;
-                const be = getStudentBillingEntity(sid);
-                if (be) fetchFxRate(be.currency, "USD");
-                setForm(f=>({...f, studentId:sid, billingEntityId:be?.id||"", currency:be?.currency||"THB"}));
-              }}>
-                <option value="">Select student...</option>
-                {filteredStudents.map(s=><option key={s.id} value={s.id}>{s.id} — {s.firstName} {s.lastName}</option>)}
-              </select>
-            </div>
-            <div className="form-group"><label>Status</label><select value={form.status} onChange={e=>setForm(f=>({...f,status:e.target.value}))}><option>Pending</option><option>Paid</option><option>Partial</option><option>Overdue</option></select></div>
-            <div className="form-group full" style={{background:"rgba(59,130,246,0.04)",border:"1px solid rgba(59,130,246,0.15)",borderRadius:8,padding:"10px 14px"}}>
-              <label style={{fontSize:12,color:"var(--accent-blue)",fontWeight:600,marginBottom:6,display:"block"}}>🏦 Billing Entity &amp; Currency</label>
-              <div style={{display:"flex",gap:10,alignItems:"center",flexWrap:"wrap"}}>
-                <select value={form.billingEntityId||""} onChange={e=>{
-                  const be = (data.billingEntities||[]).find(b=>b.id===e.target.value);
-                  if (be) fetchFxRate(be.currency,"USD");
-                  setForm(f=>({...f,billingEntityId:e.target.value,currency:be?.currency||f.currency}));
-                }} style={{flex:2,minWidth:200,padding:"8px 10px",background:"var(--bg-input)",border:"1px solid var(--border)",borderRadius:"var(--radius-sm)",fontSize:13,color:"var(--text-primary)"}}>
-                  <option value="">— Not assigned —</option>
-                  {(data.billingEntities||[]).filter(be=>be.active).map(be=><option key={be.id} value={be.id}>{be.name} ({be.currency})</option>)}
-                </select>
-                <div style={{display:"flex",alignItems:"center",gap:6,flex:1}}>
-                  <span style={{fontSize:12,color:"var(--text-muted)"}}>Currency:</span>
-                  <span style={{fontWeight:700,fontSize:14,color:"var(--text-primary)"}}>{form.currency||"THB"}</span>
-                  {form.billingEntityId && (()=>{ const be=(data.billingEntities||[]).find(b=>b.id===form.billingEntityId); return be ? <span style={{fontSize:11,padding:"2px 8px",background:"rgba(16,185,129,0.1)",color:"var(--accent-emerald)",borderRadius:10,fontWeight:600,marginLeft:4}}>{be.gateway==="ksher"?"🔗 Ksher/PromptPay":be.gateway==="stripe"?"💳 Stripe":be.gateway==="airwallex"?"🌐 Airwallex":"🏦 Manual"}</span> : null; })()}
-                </div>
-              </div>
-            </div>
-            <div className="form-group full"><label>Description</label><input value={form.description} onChange={e=>setForm(f=>({...f,description:e.target.value}))} placeholder="e.g. Tuition Fee - Term 1" /></div>
-            <div className="form-group">
-              <label>Amount ({form.currency||"THB"})</label>
-              <input type="number" value={form.amount} onChange={e=>{
-                const amt = e.target.value; const rate = fxRates[`${form.currency||"THB"}_USD`];
-                setForm(f=>({...f, amount:amt, localAmount: rate&&amt ? (Number(amt)*rate).toFixed(2) : f.localAmount, fxRate: rate||f.fxRate}));
-              }} placeholder="e.g. 45000" />
-            </div>
-            <div className="form-group">
-              <label>≈ USD Reference {fxLoading && <span style={{fontSize:11,color:"var(--text-muted)"}}>⟳ fetching…</span>}</label>
-              <div style={{display:"flex",gap:6,alignItems:"center"}}>
-                <input type="number" value={form.localAmount||""} onChange={e=>setForm(f=>({...f,localAmount:e.target.value}))} placeholder="auto-calculated" style={{flex:1}} />
-                {form.currency&&form.currency!=="USD"&&fxRates[`${form.currency}_USD`] && (
-                  <span style={{fontSize:11,color:"var(--text-muted)",whiteSpace:"nowrap",flexShrink:0}}>@ {fxRates[`${form.currency}_USD`].toFixed(4)}</span>
-                )}
-              </div>
-            </div>
-            <div className="form-group"><label>Paid Amount ({form.currency||"THB"})</label><input type="number" value={form.paid} onChange={e=>setForm(f=>({...f,paid:e.target.value}))} /></div>
-            <div className="form-group"><label>Due Date</label><input type="date" value={form.dueDate} onChange={e=>setForm(f=>({...f,dueDate:e.target.value}))} /></div>
-            <div className="form-group"><label>Paid Date</label><input type="date" value={form.paidDate} onChange={e=>setForm(f=>({...f,paidDate:e.target.value}))} /></div>
-            <div className="form-group"><label>Payment Method</label><select value={form.method||""} onChange={e=>setForm(f=>({...f,method:e.target.value}))}><option value="">N/A</option><option>Bank Transfer</option><option>PromptPay</option><option>Credit Card</option><option>Cash</option><option>Wire Transfer</option></select></div>
-            <div className="form-group full">
-              <FileUpload files={form.receipt ? [form.receipt] : []} onChange={files=>setForm(f=>({...f,receipt:files[0]||null}))} accept=".pdf,.jpg,.jpeg,.png" multiple={false} label="Payment Receipt / Slip (optional)" hint="Upload receipt — PDF or Image, max 5MB" />
-            </div>
-          </div>
-        </PagePanel>
+      <div className="form-group full">
+        <label>Student Search</label>
+        <input placeholder="Type name or ID to filter..." value={studentSearch} onChange={e=>setStudentSearch(e.target.value)} />
+      </div>
+      <div className="form-group">
+        <label>Student</label>
+        <select value={form.studentId} onChange={e=>setForm(f=>({...f,studentId:e.target.value}))}>
+          <option value="">Select student...</option>
+          {filteredStudents.map(s=><option key={s.id} value={s.id}>{s.id} — {s.firstName} {s.lastName}</option>)}
+        </select>
+      </div>
+      <div className="form-group"><label>Status</label><select value={form.status} onChange={e=>setForm(f=>({...f,status:e.target.value}))}><option>Pending</option><option>Paid</option><option>Partial</option><option>Overdue</option></select></div>
+      <div className="form-group full"><label>Description</label><input value={form.description} onChange={e=>setForm(f=>({...f,description:e.target.value}))} placeholder="e.g. Tuition Fee - Term 1" /></div>
+      <div className="form-group"><label>Amount</label><input type="number" value={form.amount} onChange={e=>setForm(f=>({...f,amount:e.target.value}))} /></div>
+      <div className="form-group"><label>Paid Amount</label><input type="number" value={form.paid} onChange={e=>setForm(f=>({...f,paid:e.target.value}))} /></div>
+      <div className="form-group"><label>Due Date</label><input type="date" value={form.dueDate} onChange={e=>setForm(f=>({...f,dueDate:e.target.value}))} /></div>
+      <div className="form-group"><label>Paid Date</label><input type="date" value={form.paidDate} onChange={e=>setForm(f=>({...f,paidDate:e.target.value}))} /></div>
+      <div className="form-group"><label>Payment Method</label><select value={form.method||""} onChange={e=>setForm(f=>({...f,method:e.target.value}))}><option value="">N/A</option><option>Bank Transfer</option><option>Credit Card</option><option>Cash</option><option>Wire Transfer</option></select></div>
+      <div className="form-group full">
+        <FileUpload files={form.receipt ? [form.receipt] : []} onChange={files=>setForm(f=>({...f,receipt:files[0]||null}))} accept=".pdf,.jpg,.jpeg,.png" multiple={false} label="Payment Receipt / Slip (optional)" hint="Upload receipt — PDF or Image, max 5MB" />
+      </div>
+    </div>
+        </Modal>
       )}
       {modal === "edit" && editFee && (
-        <PagePanel title={`Edit Fee — ${editFee.description}`} onClose={()=>{setModal(null);setEditFee(null);}} footer={
+        <Modal title={`Edit Fee — ${editFee.description}`} onClose={()=>{setModal(null);setEditFee(null);}} footer={
           <div style={{display:"flex",gap:8,width:"100%"}}>
             <button className="btn" style={{background:"var(--accent-rose-soft)",color:"var(--accent-rose)",border:"1px solid rgba(244,63,94,0.3)"}} onClick={()=>reverseFee(editFee)}>↩ Reverse Payment</button>
             <div style={{flex:1}}/>
@@ -2986,67 +2684,29 @@ const FeesModule = ({ data, setData, onLog }) => {
             <strong>Editing:</strong> {editFee.id} · Use "Reverse Payment" to reset a mistaken payment to Pending.
           </div>
           <div className="form-grid">
-            <div className="form-group full">
-              <label>Student Search</label>
-              <input placeholder="Type name or ID to filter..." value={studentSearch} onChange={e=>setStudentSearch(e.target.value)} />
-            </div>
-            <div className="form-group">
-              <label>Student</label>
-              <select value={form.studentId} onChange={e=>{
-                const sid = e.target.value;
-                const be = getStudentBillingEntity(sid);
-                if (be) fetchFxRate(be.currency, "USD");
-                setForm(f=>({...f, studentId:sid, billingEntityId:be?.id||"", currency:be?.currency||"THB"}));
-              }}>
-                <option value="">Select student...</option>
-                {filteredStudents.map(s=><option key={s.id} value={s.id}>{s.id} — {s.firstName} {s.lastName}</option>)}
-              </select>
-            </div>
-            <div className="form-group"><label>Status</label><select value={form.status} onChange={e=>setForm(f=>({...f,status:e.target.value}))}><option>Pending</option><option>Paid</option><option>Partial</option><option>Overdue</option></select></div>
-            <div className="form-group full" style={{background:"rgba(59,130,246,0.04)",border:"1px solid rgba(59,130,246,0.15)",borderRadius:8,padding:"10px 14px"}}>
-              <label style={{fontSize:12,color:"var(--accent-blue)",fontWeight:600,marginBottom:6,display:"block"}}>🏦 Billing Entity &amp; Currency</label>
-              <div style={{display:"flex",gap:10,alignItems:"center",flexWrap:"wrap"}}>
-                <select value={form.billingEntityId||""} onChange={e=>{
-                  const be = (data.billingEntities||[]).find(b=>b.id===e.target.value);
-                  if (be) fetchFxRate(be.currency,"USD");
-                  setForm(f=>({...f,billingEntityId:e.target.value,currency:be?.currency||f.currency}));
-                }} style={{flex:2,minWidth:200,padding:"8px 10px",background:"var(--bg-input)",border:"1px solid var(--border)",borderRadius:"var(--radius-sm)",fontSize:13,color:"var(--text-primary)"}}>
-                  <option value="">— Not assigned —</option>
-                  {(data.billingEntities||[]).filter(be=>be.active).map(be=><option key={be.id} value={be.id}>{be.name} ({be.currency})</option>)}
-                </select>
-                <div style={{display:"flex",alignItems:"center",gap:6,flex:1}}>
-                  <span style={{fontSize:12,color:"var(--text-muted)"}}>Currency:</span>
-                  <span style={{fontWeight:700,fontSize:14,color:"var(--text-primary)"}}>{form.currency||"THB"}</span>
-                  {form.billingEntityId && (()=>{ const be=(data.billingEntities||[]).find(b=>b.id===form.billingEntityId); return be ? <span style={{fontSize:11,padding:"2px 8px",background:"rgba(16,185,129,0.1)",color:"var(--accent-emerald)",borderRadius:10,fontWeight:600,marginLeft:4}}>{be.gateway==="ksher"?"🔗 Ksher/PromptPay":be.gateway==="stripe"?"💳 Stripe":be.gateway==="airwallex"?"🌐 Airwallex":"🏦 Manual"}</span> : null; })()}
-                </div>
-              </div>
-            </div>
-            <div className="form-group full"><label>Description</label><input value={form.description} onChange={e=>setForm(f=>({...f,description:e.target.value}))} placeholder="e.g. Tuition Fee - Term 1" /></div>
-            <div className="form-group">
-              <label>Amount ({form.currency||"THB"})</label>
-              <input type="number" value={form.amount} onChange={e=>{
-                const amt = e.target.value; const rate = fxRates[`${form.currency||"THB"}_USD`];
-                setForm(f=>({...f, amount:amt, localAmount: rate&&amt ? (Number(amt)*rate).toFixed(2) : f.localAmount, fxRate: rate||f.fxRate}));
-              }} placeholder="e.g. 45000" />
-            </div>
-            <div className="form-group">
-              <label>≈ USD Reference {fxLoading && <span style={{fontSize:11,color:"var(--text-muted)"}}>⟳ fetching…</span>}</label>
-              <div style={{display:"flex",gap:6,alignItems:"center"}}>
-                <input type="number" value={form.localAmount||""} onChange={e=>setForm(f=>({...f,localAmount:e.target.value}))} placeholder="auto-calculated" style={{flex:1}} />
-                {form.currency&&form.currency!=="USD"&&fxRates[`${form.currency}_USD`] && (
-                  <span style={{fontSize:11,color:"var(--text-muted)",whiteSpace:"nowrap",flexShrink:0}}>@ {fxRates[`${form.currency}_USD`].toFixed(4)}</span>
-                )}
-              </div>
-            </div>
-            <div className="form-group"><label>Paid Amount ({form.currency||"THB"})</label><input type="number" value={form.paid} onChange={e=>setForm(f=>({...f,paid:e.target.value}))} /></div>
-            <div className="form-group"><label>Due Date</label><input type="date" value={form.dueDate} onChange={e=>setForm(f=>({...f,dueDate:e.target.value}))} /></div>
-            <div className="form-group"><label>Paid Date</label><input type="date" value={form.paidDate} onChange={e=>setForm(f=>({...f,paidDate:e.target.value}))} /></div>
-            <div className="form-group"><label>Payment Method</label><select value={form.method||""} onChange={e=>setForm(f=>({...f,method:e.target.value}))}><option value="">N/A</option><option>Bank Transfer</option><option>PromptPay</option><option>Credit Card</option><option>Cash</option><option>Wire Transfer</option></select></div>
-            <div className="form-group full">
-              <FileUpload files={form.receipt ? [form.receipt] : []} onChange={files=>setForm(f=>({...f,receipt:files[0]||null}))} accept=".pdf,.jpg,.jpeg,.png" multiple={false} label="Payment Receipt / Slip (optional)" hint="Upload receipt — PDF or Image, max 5MB" />
-            </div>
-          </div>
-        </PagePanel>
+      <div className="form-group full">
+        <label>Student Search</label>
+        <input placeholder="Type name or ID to filter..." value={studentSearch} onChange={e=>setStudentSearch(e.target.value)} />
+      </div>
+      <div className="form-group">
+        <label>Student</label>
+        <select value={form.studentId} onChange={e=>setForm(f=>({...f,studentId:e.target.value}))}>
+          <option value="">Select student...</option>
+          {filteredStudents.map(s=><option key={s.id} value={s.id}>{s.id} — {s.firstName} {s.lastName}</option>)}
+        </select>
+      </div>
+      <div className="form-group"><label>Status</label><select value={form.status} onChange={e=>setForm(f=>({...f,status:e.target.value}))}><option>Pending</option><option>Paid</option><option>Partial</option><option>Overdue</option></select></div>
+      <div className="form-group full"><label>Description</label><input value={form.description} onChange={e=>setForm(f=>({...f,description:e.target.value}))} placeholder="e.g. Tuition Fee - Term 1" /></div>
+      <div className="form-group"><label>Amount</label><input type="number" value={form.amount} onChange={e=>setForm(f=>({...f,amount:e.target.value}))} /></div>
+      <div className="form-group"><label>Paid Amount</label><input type="number" value={form.paid} onChange={e=>setForm(f=>({...f,paid:e.target.value}))} /></div>
+      <div className="form-group"><label>Due Date</label><input type="date" value={form.dueDate} onChange={e=>setForm(f=>({...f,dueDate:e.target.value}))} /></div>
+      <div className="form-group"><label>Paid Date</label><input type="date" value={form.paidDate} onChange={e=>setForm(f=>({...f,paidDate:e.target.value}))} /></div>
+      <div className="form-group"><label>Payment Method</label><select value={form.method||""} onChange={e=>setForm(f=>({...f,method:e.target.value}))}><option value="">N/A</option><option>Bank Transfer</option><option>Credit Card</option><option>Cash</option><option>Wire Transfer</option></select></div>
+      <div className="form-group full">
+        <FileUpload files={form.receipt ? [form.receipt] : []} onChange={files=>setForm(f=>({...f,receipt:files[0]||null}))} accept=".pdf,.jpg,.jpeg,.png" multiple={false} label="Payment Receipt / Slip (optional)" hint="Upload receipt — PDF or Image, max 5MB" />
+      </div>
+    </div>
+        </Modal>
       )}
     </div>
   );
@@ -3126,7 +2786,6 @@ const FinanceModule = ({ data, setData }) => {
 
   return (
     <div>
-      {!modal && (<>
       <div className="page-header"><h1>Finance & Accounting</h1><p>Track income, expenses, AR/AP, and chart of accounts</p></div>
       <div className="stat-grid">
         <div className="stat-card stat-emerald"><div className="label">Total Income</div><div className="value">{formatCurrency(totalIncome)}</div></div>
@@ -3324,9 +2983,8 @@ const FinanceModule = ({ data, setData }) => {
         </div>
       )}
 
-      </>)}
       {modal === "addTxn" && (
-        <PagePanel title="Add Transaction" onClose={() => setModal(null)} footer={<><button className="btn btn-ghost" onClick={() => setModal(null)}>Cancel</button><button className="btn btn-primary" onClick={saveTxn}>Save</button></>}>
+        <Modal title="Add Transaction" onClose={() => setModal(null)} footer={<><button className="btn btn-ghost" onClick={() => setModal(null)}>Cancel</button><button className="btn btn-primary" onClick={saveTxn}>Save</button></>}>
           <div className="form-grid">
             <div className="form-group"><label>Date</label><input type="date" value={form.date} onChange={e => setForm(f => ({ ...f, date: e.target.value }))} /></div>
             <div className="form-group"><label>Type</label><select value={form.type} onChange={e => setForm(f => ({ ...f, type: e.target.value }))}><option>Income</option><option>Expense</option></select></div>
@@ -3345,21 +3003,22 @@ const FinanceModule = ({ data, setData }) => {
               />
             </div>
           </div>
-        </PagePanel>
+        </Modal>
       )}
       {modal === "addCOA" && (
-        <PagePanel title="Add Account" onClose={() => setModal(null)} footer={<><button className="btn btn-ghost" onClick={() => setModal(null)}>Cancel</button><button className="btn btn-primary" onClick={saveCOA} disabled={!coaForm.code || !coaForm.name}>Save</button></>}>
+        <Modal title="Add Account" onClose={() => setModal(null)} footer={<><button className="btn btn-ghost" onClick={() => setModal(null)}>Cancel</button><button className="btn btn-primary" onClick={saveCOA} disabled={!coaForm.code || !coaForm.name}>Save</button></>}>
           <div className="form-grid">
             <div className="form-group"><label>Account Code</label><input value={coaForm.code} onChange={e => setCoaForm(f => ({ ...f, code: e.target.value }))} placeholder="e.g. 6000" /></div>
             <div className="form-group"><label>Account Type</label><select value={coaForm.type} onChange={e => setCoaForm(f => ({ ...f, type: e.target.value }))}>{COA_TYPES.map(t => <option key={t}>{t}</option>)}</select></div>
             <div className="form-group full"><label>Account Name</label><input value={coaForm.name} onChange={e => setCoaForm(f => ({ ...f, name: e.target.value }))} placeholder="e.g. Insurance Expense" /></div>
           </div>
-        </PagePanel>
+        </Modal>
       )}
     </div>
   );
 };
 
+/* ─────────────────────── PARTNER PORTAL ─────────────────────── */
 /* ─────────────────────── PARTNER PORTAL (agency role users) ─────────────────────── */
 const AgencyPortalUser = ({ data, setData, user }) => {
   const agency = data.agencies.find(a => a.id === user.agencyId);
@@ -3405,7 +3064,6 @@ const AgencyPortalUser = ({ data, setData, user }) => {
 
   return (
     <div>
-      {!modal && (<>
       <div className="page-header"><h1>{agency?.name||"Partner Portal"}</h1><p>Manage your students and payment submissions</p></div>
       <div className="stat-grid">
         <div className="stat-card stat-blue"><div className="label">My Students</div><div className="value">{myStudents.length}</div></div>
@@ -3497,11 +3155,9 @@ const AgencyPortalUser = ({ data, setData, user }) => {
 
       </>
       )}
-      </>)}
-
       {/* Add Student Modal */}
       {modal === "addStudent" && (
-        <PagePanel title="Add New Student" onClose={()=>setModal(null)} footer={<><button className="btn btn-ghost" onClick={()=>setModal(null)}>Cancel</button><button className="btn btn-primary" onClick={submitStudent}>Submit for Approval</button></>}>
+        <Modal title="Add New Student" onClose={()=>setModal(null)} footer={<><button className="btn btn-ghost" onClick={()=>setModal(null)}>Cancel</button><button className="btn btn-primary" onClick={submitStudent}>Submit for Approval</button></>}>
           <div style={{background:"var(--accent-amber-soft)",padding:"10px 14px",borderRadius:8,marginBottom:16,fontSize:13,color:"var(--accent-amber)"}}>
             This submission will be reviewed by school staff before the student is enrolled.
           </div>
@@ -3546,12 +3202,12 @@ const AgencyPortalUser = ({ data, setData, user }) => {
           </div>
           <hr className="divider"/>
           <FileUpload files={studentForm.documents||[]} onChange={docs=>setStudentForm(f=>({...f,documents:docs}))} accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" label="Supporting Documents (Passport, Certificates, etc.)" hint="PDF, Word, Images — up to 5MB each"/>
-        </PagePanel>
+        </Modal>
       )}
 
       {/* Payment Evidence Modal */}
       {modal === "evidence" && (
-        <PagePanel title="Submit Payment Evidence" onClose={()=>setModal(null)} footer={<><button className="btn btn-ghost" onClick={()=>setModal(null)}>Cancel</button><button className="btn btn-primary" onClick={submitEvidence}>Submit Evidence</button></>}>
+        <Modal title="Submit Payment Evidence" onClose={()=>setModal(null)} footer={<><button className="btn btn-ghost" onClick={()=>setModal(null)}>Cancel</button><button className="btn btn-primary" onClick={submitEvidence}>Submit Evidence</button></>}>
           <div style={{background:"var(--accent-blue-soft,var(--accent-amber-soft))",padding:"10px 14px",borderRadius:8,marginBottom:16,fontSize:13,color:"var(--accent-blue,var(--accent-amber))"}}>
             Evidence will be reviewed by school staff before payment status is updated.
           </div>
@@ -3569,7 +3225,7 @@ const AgencyPortalUser = ({ data, setData, user }) => {
           </div>
           <hr className="divider"/>
           <FileUpload files={evidenceForm.receipt?[evidenceForm.receipt]:[]} onChange={files=>setEvidenceForm(f=>({...f,receipt:files[0]||null}))} accept=".pdf,.jpg,.jpeg,.png" multiple={false} label="Payment Receipt / Slip" hint="Upload receipt — PDF or Image, max 5MB"/>
-        </PagePanel>
+        </Modal>
       )}
     </div>
   );
@@ -3622,7 +3278,6 @@ const ApprovalQueue = ({ data, setData, onLog }) => {
 
   return (
     <div>
-      {!modal && (<>
       <div className="page-header"><h1>Approval Queue</h1><p>Review and approve partner submissions</p></div>
       <div className="stat-grid">
         <div className="stat-card stat-amber"><div className="label">Pending Review</div><div className="value">{pending.length}</div></div>
@@ -3698,9 +3353,8 @@ const ApprovalQueue = ({ data, setData, onLog }) => {
         </div>
       )}
 
-      </>)}
       {modal === "review" && selected && (
-        <PagePanel title={selected.action==="approved"?"Approve Submission":"Reject Submission"} onClose={()=>setModal(null)} footer={<>
+        <Modal title={selected.action==="approved"?"Approve Submission":"Reject Submission"} onClose={()=>setModal(null)} footer={<>
           <button className="btn btn-ghost" onClick={()=>setModal(null)}>Cancel</button>
           {selected.action==="approved"
             ? <button className="btn btn-primary" onClick={()=>confirm("approved")}>Confirm Approve</button>
@@ -3719,7 +3373,7 @@ const ApprovalQueue = ({ data, setData, onLog }) => {
           {selected.action==="approved" && selected.type==="payment" && (
             <div style={{fontSize:13,color:"var(--text-secondary)"}}>Approving will update the student's fee payment status to reflect ฿{Number(selected.paymentData?.amount||0).toLocaleString()} received.</div>
           )}
-        </PagePanel>
+        </Modal>
       )}
     </div>
   );
@@ -3945,10 +3599,10 @@ const StudentPaymentReport = ({ data, onBack }) => {
         </tbody>
       </table></div></div>
       {selectedStudent && (
-        <PagePanel title={`Payment Details — ${selectedStudent.firstName} ${selectedStudent.lastName}`} onClose={()=>setSelectedStudent(null)}
+        <Modal title={`Payment Details — ${selectedStudent.firstName} ${selectedStudent.lastName}`} onClose={()=>setSelectedStudent(null)}
           footer={<div style={{display:"flex",gap:8,width:"100%"}}><button className="btn btn-primary" onClick={()=>printStudentPaymentPDF(selectedStudent,selectedStudent.fees,data.programs,selectedStudent.agencyName)}>⬇ PDF Report</button><div style={{flex:1}}/><button className="btn btn-ghost" onClick={()=>setSelectedStudent(null)}>Close</button></div>}>
           <PayDetailBody s={selectedStudent} />
-        </PagePanel>
+        </Modal>
       )}
     </div>
   );
@@ -4070,7 +3724,6 @@ const AgencyPortal = ({ data, setData, user }) => {
         <h1>Recruitment Partners</h1>
         <p>{canManage ? "Manage partners, payment schedules and overdue tracking" : `Welcome, ${user.name}`}</p>
       </div>
-      {!modal && (<>
 
       {isPartnership && (
         <div style={{background:"rgba(139,92,246,0.08)",border:"0.5px solid rgba(139,92,246,0.25)",borderRadius:8,padding:"10px 14px",marginBottom:16,display:"flex",alignItems:"center",gap:12,flexWrap:"wrap"}}>
@@ -4080,7 +3733,7 @@ const AgencyPortal = ({ data, setData, user }) => {
             {agencies.map(a=><option key={a.id} value={a.id}>{a.parentId?"↳ ":""}{a.name}</option>)}
           </select>
           {actingAsAgencyId && (
-            <button className="btn btn-sm btn-primary" onClick={()=>window.open(`/?partner=${actingAsAgencyId}`,"_blank")}>🔗 Open Agency Portal</button>
+            <button className="btn btn-sm btn-primary" onClick={()=>setModal("actOnBehalf")}>Open Agency Portal</button>
           )}
         </div>
       )}
@@ -4206,9 +3859,14 @@ const AgencyPortal = ({ data, setData, user }) => {
         }
       </>}
 
-      </>)}
+      {modal === "actOnBehalf" && actingAsAgencyId && (
+        <Modal title={`Acting as: ${data.agencies.find(a=>a.id===actingAsAgencyId)?.name||""}`} onClose={()=>setModal(null)}>
+          <AgencyPortalUser data={data} setData={setData} user={{...user, role:"agency", agencyId:actingAsAgencyId, name:data.agencies.find(a=>a.id===actingAsAgencyId)?.name||""}} />
+        </Modal>
+      )}
+
       {modal === "viewAgency" && selected && (
-        <PagePanel title={selected.name} onClose={()=>setModal(null)}>
+        <Modal title={selected.name} onClose={()=>setModal(null)}>
           <div className="detail-grid">
             {[["ID",selected.id],["Contact Person",selected.contact],["Email",selected.email],["Phone",selected.phone],["Country",selected.country],["Commission", selected.commissionType==="fixed" ? `฿${Number(selected.commission||0).toLocaleString()} (fixed)` : `${selected.commission||0}%`],["Status",<Badge type={selected.status?.toLowerCase()||"active"}>{selected.status}</Badge>],["Authorized Signatory",selected.authorizedSignatory||"—"]].map(([dt,dd],i)=>(
               <div key={i} className="detail-item"><div className="dt">{dt}</div><div className="dd">{dd}</div></div>
@@ -4228,11 +3886,11 @@ const AgencyPortal = ({ data, setData, user }) => {
               </div>
             ))}
           </div>}
-        </PagePanel>
+        </Modal>
       )}
 
       {(modal === "addAgency" || modal === "editAgency") && (
-        <PagePanel title={modal === "addAgency" ? "Add Partner" : "Edit Partner"} onClose={()=>setModal(null)} footer={<><button className="btn btn-ghost" onClick={()=>setModal(null)}>Cancel</button><button className="btn btn-primary" onClick={saveAgency}>Save</button></>}>
+        <Modal title={modal === "addAgency" ? "Add Partner" : "Edit Partner"} onClose={()=>setModal(null)} footer={<><button className="btn btn-ghost" onClick={()=>setModal(null)}>Cancel</button><button className="btn btn-primary" onClick={saveAgency}>Save</button></>}>
           <div className="form-grid">
             <div className="form-group full"><label>Partner Name</label><input value={form.name||""} onChange={e=>setForm(f=>({...f,name:e.target.value}))}/></div>
             <div className="form-group"><label>Contact Person</label><input value={form.contact||""} onChange={e=>setForm(f=>({...f,contact:e.target.value}))}/></div>
@@ -4284,7 +3942,7 @@ const AgencyPortal = ({ data, setData, user }) => {
           ))}
           <hr className="divider"/>
           <FileUpload files={form.documents||[]} onChange={docs=>setForm(f=>({...f,documents:docs}))} accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" label="Partner Documents (Contract, License, etc.)" hint="PDF, Word, Images — up to 5MB each"/>
-        </PagePanel>
+        </Modal>
       )}
     </div>
   );
@@ -4318,7 +3976,7 @@ const ManageUnitsModal = ({ selected, unitForm, setUnitForm, data, results, getP
   const inputStyle = { padding:"9px 10px", background:"var(--bg-input)", border:"1px solid var(--border)", borderRadius:"var(--radius-sm)", color:"var(--text-primary)", fontSize:13, fontFamily:"var(--font-body)" };
 
   return (
-    <PagePanel title={`Units — ${selected.name}`} onClose={onClose}>
+    <Modal title={`Units — ${selected.name}`} onClose={onClose}>
       {/* Info bar */}
       <div style={{marginBottom:14,padding:"10px 12px",background:"var(--bg-surface)",borderRadius:8,fontSize:12,color:"var(--text-muted)"}}>
         Award Body: <strong style={{color:"var(--text-secondary)"}}>{getAB(selected.awardBodyId)?.name||"—"}</strong>
@@ -4482,7 +4140,7 @@ const ManageUnitsModal = ({ selected, unitForm, setUnitForm, data, results, getP
           })}
         </div>
       </div>
-    </PagePanel>
+    </Modal>
   );
 };
 
@@ -4551,19 +4209,19 @@ const ProgramsModule = ({ data, setData, user }) => {
   };
 
   // ── Program CRUD ──
-  const openAddProgram = () => { setForm({ name: "", awardBodyId: awardBodies[0]?.id || "", framework: "SCQF", applicationFee: "", feeCurrency: "HKD", billingEntityId: (data.billingEntities||[])[0]?.id || "" }); setModal("addProgram"); };
+  const openAddProgram = () => { setForm({ name: "", awardBodyId: awardBodies[0]?.id || "", framework: "SCQF", applicationFee: "", feeCurrency: "HKD" }); setModal("addProgram"); };
   const saveProgram = () => {
-    const prg = { id: genId("PRG"), name: form.name, awardBodyId: form.awardBodyId, framework: form.framework||"SCQF", applicationFee: form.applicationFee ? Number(form.applicationFee) : 0, feeCurrency: form.feeCurrency||"HKD", billingEntityId: form.billingEntityId||"" , units: [] };
+    const prg = { id: genId("PRG"), name: form.name, awardBodyId: form.awardBodyId, framework: form.framework||"SCQF", applicationFee: form.applicationFee ? Number(form.applicationFee) : 0, feeCurrency: form.feeCurrency||"HKD", units: [] };
     setData(d => ({ ...d, programs: [...(d.programs || []), prg] }));
     setModal(null);
   };
-  const openEditProgram = (prg) => { setSelected(prg); setForm({ name: prg.name, awardBodyId: prg.awardBodyId || "", framework: prg.framework || "SCQF", applicationFee: prg.applicationFee || "", feeCurrency: prg.feeCurrency || "HKD", billingEntityId: prg.billingEntityId || "" }); setModal("editProgram"); };
+  const openEditProgram = (prg) => { setSelected(prg); setForm({ name: prg.name, awardBodyId: prg.awardBodyId || "", framework: prg.framework || "SCQF", applicationFee: prg.applicationFee || "", feeCurrency: prg.feeCurrency || "HKD" }); setModal("editProgram"); };
   const saveEditProgram = () => {
     setData(d => ({
       ...d,
       programs: (d.programs || []).map(p =>
         p.id === selected.id
-          ? { ...p, name: form.name, awardBodyId: form.awardBodyId, framework: form.framework || "SCQF", applicationFee: form.applicationFee ? Number(form.applicationFee) : 0, feeCurrency: form.feeCurrency||"HKD", billingEntityId: form.billingEntityId||"" }
+          ? { ...p, name: form.name, awardBodyId: form.awardBodyId, framework: form.framework || "SCQF", applicationFee: form.applicationFee ? Number(form.applicationFee) : 0, feeCurrency: form.feeCurrency||"HKD" }
           : p
       ),
     }));
@@ -4743,7 +4401,6 @@ const ProgramsModule = ({ data, setData, user }) => {
 
   return (
     <div>
-      {!modal && (<>
       <div className="page-header"><h1>Programs</h1><p>Manage programs, award bodies, units, and student results</p></div>
 
       <div className="toolbar" style={{ marginBottom: 20 }}>
@@ -4789,7 +4446,6 @@ const ProgramsModule = ({ data, setData, user }) => {
                       &bull; <span style={{color:"var(--accent-blue)",fontWeight:600}}>{fw}</span>
                       &bull; {pUnits.length} unit(s)
                       {sharedCount > 0 && <span style={{marginLeft:6,color:"var(--accent-amber)",fontSize:11}}>({sharedCount} shared)</span>}
-                      {(() => { const be = (data.billingEntities||[]).find(b=>b.id===prg.billingEntityId); return be ? <span style={{marginLeft:8,padding:"1px 7px",background:"rgba(16,185,129,0.1)",color:"var(--accent-emerald)",borderRadius:10,fontSize:11,fontWeight:600}}>🏦 {be.currency} · {be.gateway}</span> : null; })()}
                     </div>
                   </div>
                   <div style={{ display: "flex", gap: 6 }}>
@@ -4942,20 +4598,13 @@ const ProgramsModule = ({ data, setData, user }) => {
         </div>
       )}
 
-      </>)}
       {/* ── Modals ── */}
       {modal === "addProgram" && (
-        <PagePanel title="Add Program" onClose={() => setModal(null)} footer={<><button className="btn btn-ghost" onClick={() => setModal(null)}>Cancel</button><button className="btn btn-primary" onClick={saveProgram} disabled={!form.name.trim()}>Save</button></>}>
+        <Modal title="Add Program" onClose={() => setModal(null)} footer={<><button className="btn btn-ghost" onClick={() => setModal(null)}>Cancel</button><button className="btn btn-primary" onClick={saveProgram} disabled={!form.name.trim()}>Save</button></>}>
           <div className="form-grid">
             <div className="form-group full"><label>Program Name</label><input value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder="e.g. Business Management" /></div>
             <div className="form-group full"><label>Award Body</label><select value={form.awardBodyId} onChange={e => setForm(f => ({ ...f, awardBodyId: e.target.value }))}><option value="">Select...</option>{awardBodies.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select></div>
             <div className="form-group full"><label>Qualification Framework</label><select value={form.framework||"SCQF"} onChange={e => setForm(f => ({ ...f, framework: e.target.value }))}>{frameworks.map(fw => <option key={fw.id} value={fw.name}>{fw.name}{fw.fullName ? " — " + fw.fullName : ""}</option>)}</select></div>
-            <div className="form-group full"><label>Billing Entity <span style={{fontSize:11,color:"var(--text-muted)",fontWeight:400}}>legal entity that collects fees for this program</span></label>
-              <select value={form.billingEntityId||""} onChange={e=>setForm(f=>({...f,billingEntityId:e.target.value}))}>
-                <option value="">— Not assigned —</option>
-                {(data.billingEntities||[]).filter(be=>be.active).map(be=><option key={be.id} value={be.id}>{be.name} ({be.currency} · {be.gateway})</option>)}
-              </select>
-            </div>
             <div className="form-group"><label>Application Fee <span style={{fontSize:11,color:"var(--text-muted)",fontWeight:400}}>students pay when applying online</span></label>
               <div style={{display:"flex",gap:8}}>
                 <select value={form.feeCurrency||"HKD"} onChange={e=>setForm(f=>({...f,feeCurrency:e.target.value}))} style={{width:90,padding:"8px 10px",background:"var(--bg-input)",border:"1px solid var(--border)",borderRadius:"var(--radius-sm)",fontSize:13,color:"var(--text-primary)"}}>
@@ -4969,21 +4618,15 @@ const ProgramsModule = ({ data, setData, user }) => {
               </div>
             </div>
           </div>
-        </PagePanel>
+        </Modal>
       )}
 
       {modal === "editProgram" && selected && (
-        <PagePanel title="Edit Program" onClose={() => setModal(null)} footer={<><button className="btn btn-ghost" onClick={() => setModal(null)}>Cancel</button><button className="btn btn-primary" onClick={saveEditProgram} disabled={!form.name.trim()}>Save</button></>}>
+        <Modal title="Edit Program" onClose={() => setModal(null)} footer={<><button className="btn btn-ghost" onClick={() => setModal(null)}>Cancel</button><button className="btn btn-primary" onClick={saveEditProgram} disabled={!form.name.trim()}>Save</button></>}>
           <div className="form-grid">
             <div className="form-group full"><label>Program Name</label><input value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder="e.g. Business Management" /></div>
             <div className="form-group full"><label>Award Body</label><select value={form.awardBodyId} onChange={e => setForm(f => ({ ...f, awardBodyId: e.target.value }))}><option value="">Select...</option>{awardBodies.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select></div>
             <div className="form-group full"><label>Qualification Framework</label><select value={form.framework||"SCQF"} onChange={e => setForm(f => ({ ...f, framework: e.target.value }))}>{frameworks.map(fw => <option key={fw.id} value={fw.name}>{fw.name}{fw.fullName ? " — " + fw.fullName : ""}</option>)}</select></div>
-            <div className="form-group full"><label>Billing Entity <span style={{fontSize:11,color:"var(--text-muted)",fontWeight:400}}>legal entity that collects fees for this program</span></label>
-              <select value={form.billingEntityId||""} onChange={e=>setForm(f=>({...f,billingEntityId:e.target.value}))}>
-                <option value="">— Not assigned —</option>
-                {(data.billingEntities||[]).filter(be=>be.active).map(be=><option key={be.id} value={be.id}>{be.name} ({be.currency} · {be.gateway})</option>)}
-              </select>
-            </div>
             <div className="form-group"><label>Application Fee <span style={{fontSize:11,color:"var(--text-muted)",fontWeight:400}}>students pay when applying online</span></label>
               <div style={{display:"flex",gap:8}}>
                 <select value={form.feeCurrency||"HKD"} onChange={e=>setForm(f=>({...f,feeCurrency:e.target.value}))} style={{width:90,padding:"8px 10px",background:"var(--bg-input)",border:"1px solid var(--border)",borderRadius:"var(--radius-sm)",fontSize:13,color:"var(--text-primary)"}}>
@@ -4997,11 +4640,11 @@ const ProgramsModule = ({ data, setData, user }) => {
               </div>
             </div>
           </div>
-        </PagePanel>
+        </Modal>
       )}
 
       {modal === "addAB" && (
-        <PagePanel title="Add Award Body" onClose={() => setModal(null)} footer={<><button className="btn btn-ghost" onClick={() => setModal(null)}>Cancel</button><button className="btn btn-primary" onClick={saveAB} disabled={!abForm.name.trim()}>Save</button></>}>
+        <Modal title="Add Award Body" onClose={() => setModal(null)} footer={<><button className="btn btn-ghost" onClick={() => setModal(null)}>Cancel</button><button className="btn btn-primary" onClick={saveAB} disabled={!abForm.name.trim()}>Save</button></>}>
           <div className="form-grid">
             <div className="form-group full"><label>Name</label><input value={abForm.name} onChange={e => setAbForm(f => ({ ...f, name: e.target.value }))} placeholder="e.g. Pearson (Edexcel)" /></div>
             <div className="form-group"><label>Contact</label><input value={abForm.contact} onChange={e => setAbForm(f => ({ ...f, contact: e.target.value }))} /></div>
@@ -5018,11 +4661,11 @@ const ProgramsModule = ({ data, setData, user }) => {
               </div>
             </div>
           </div>
-        </PagePanel>
+        </Modal>
       )}
 
       {modal === "editAB" && selected && (
-        <PagePanel title="Edit Award Body" onClose={() => setModal(null)} footer={<><button className="btn btn-ghost" onClick={() => setModal(null)}>Cancel</button><button className="btn btn-primary" onClick={saveEditAB} disabled={!abForm.name.trim()}>Save</button></>}>
+        <Modal title="Edit Award Body" onClose={() => setModal(null)} footer={<><button className="btn btn-ghost" onClick={() => setModal(null)}>Cancel</button><button className="btn btn-primary" onClick={saveEditAB} disabled={!abForm.name.trim()}>Save</button></>}>
           <div className="form-grid">
             <div className="form-group full"><label>Name</label><input value={abForm.name} onChange={e => setAbForm(f => ({ ...f, name: e.target.value }))} placeholder="e.g. Pearson (Edexcel)" /></div>
             <div className="form-group"><label>Contact</label><input value={abForm.contact} onChange={e => setAbForm(f => ({ ...f, contact: e.target.value }))} /></div>
@@ -5040,29 +4683,29 @@ const ProgramsModule = ({ data, setData, user }) => {
               </div>
             </div>
           </div>
-        </PagePanel>
+        </Modal>
       )}
 
       {modal === "addFW" && (
-        <PagePanel title="Add Framework" onClose={() => setModal(null)} footer={<><button className="btn btn-ghost" onClick={() => setModal(null)}>Cancel</button><button className="btn btn-primary" onClick={saveFW} disabled={!fwForm.name.trim()}>Save</button></>}>
+        <Modal title="Add Framework" onClose={() => setModal(null)} footer={<><button className="btn btn-ghost" onClick={() => setModal(null)}>Cancel</button><button className="btn btn-primary" onClick={saveFW} disabled={!fwForm.name.trim()}>Save</button></>}>
           <div className="form-grid">
             <div className="form-group"><label>Short Name *</label><input value={fwForm.name} onChange={e => setFwForm(f => ({ ...f, name: e.target.value }))} placeholder="e.g. RQF" /></div>
             <div className="form-group"><label>Full Name</label><input value={fwForm.fullName} onChange={e => setFwForm(f => ({ ...f, fullName: e.target.value }))} placeholder="e.g. Regulated Qualifications Framework" /></div>
             <div className="form-group"><label>Default Level</label><input value={fwForm.defaultLevel} onChange={e => setFwForm(f => ({ ...f, defaultLevel: e.target.value }))} placeholder="e.g. 7" /></div>
             <div className="form-group"><label>Default Credit</label><input value={fwForm.defaultCredit} onChange={e => setFwForm(f => ({ ...f, defaultCredit: e.target.value }))} placeholder="e.g. 15" /></div>
           </div>
-        </PagePanel>
+        </Modal>
       )}
 
       {modal === "editFW" && selected && (
-        <PagePanel title="Edit Framework" onClose={() => setModal(null)} footer={<><button className="btn btn-ghost" onClick={() => setModal(null)}>Cancel</button><button className="btn btn-primary" onClick={saveEditFW} disabled={!fwForm.name.trim()}>Save</button></>}>
+        <Modal title="Edit Framework" onClose={() => setModal(null)} footer={<><button className="btn btn-ghost" onClick={() => setModal(null)}>Cancel</button><button className="btn btn-primary" onClick={saveEditFW} disabled={!fwForm.name.trim()}>Save</button></>}>
           <div className="form-grid">
             <div className="form-group"><label>Short Name *</label><input value={fwForm.name} onChange={e => setFwForm(f => ({ ...f, name: e.target.value }))} placeholder="e.g. RQF" /></div>
             <div className="form-group"><label>Full Name</label><input value={fwForm.fullName} onChange={e => setFwForm(f => ({ ...f, fullName: e.target.value }))} placeholder="e.g. Regulated Qualifications Framework" /></div>
             <div className="form-group"><label>Default Level</label><input value={fwForm.defaultLevel} onChange={e => setFwForm(f => ({ ...f, defaultLevel: e.target.value }))} placeholder="e.g. 7" /></div>
             <div className="form-group"><label>Default Credit</label><input value={fwForm.defaultCredit} onChange={e => setFwForm(f => ({ ...f, defaultCredit: e.target.value }))} placeholder="e.g. 15" /></div>
           </div>
-        </PagePanel>
+        </Modal>
       )}
 
       {modal === "units" && selected && (
@@ -5086,7 +4729,7 @@ const ProgramsModule = ({ data, setData, user }) => {
       )}
 
       {modal === "editResult" && selected && (
-        <PagePanel title="Edit Result" onClose={() => setModal(null)} footer={<><button className="btn btn-ghost" onClick={() => setModal(null)}>Cancel</button><button className="btn btn-primary" onClick={saveEditResult} disabled={!resultForm.unitId}>Save</button></>}>
+        <Modal title="Edit Result" onClose={() => setModal(null)} footer={<><button className="btn btn-ghost" onClick={() => setModal(null)}>Cancel</button><button className="btn btn-primary" onClick={saveEditResult} disabled={!resultForm.unitId}>Save</button></>}>
           <div className="form-grid">
             {(()=>{ const filteredStus = (data.students||[]).filter(s => `${s.firstName} ${s.lastName} ${s.id}`.toLowerCase().includes(stuSearch.toLowerCase())); return (<div className="form-group full"><label>Student</label><div style={{display:"flex",gap:8,marginBottom:6}}><div className="search-box" style={{flex:1}}><Icon name="search" size={14}/><input placeholder="Search name or ID..." value={stuSearch} onChange={e=>setStuSearch(e.target.value)} style={{fontSize:13}}/></div></div><select value={resultForm.studentId} onChange={e => setResultForm(f => ({ ...f, studentId: e.target.value }))}><option value="">— select student —</option>{filteredStus.map(s => <option key={s.id} value={s.id}>{s.firstName} {s.lastName} ({s.id})</option>)}</select></div>); })()}
             <div className="form-group"><label>Program</label><select value={resultForm.programId} onChange={e => setResultForm(f => ({ ...f, programId: e.target.value, unitId: "" }))}><option value="">Select...</option>{myPrograms.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></div>
@@ -5095,11 +4738,11 @@ const ProgramsModule = ({ data, setData, user }) => {
             <div className="form-group"><label>Grade</label><select value={resultForm.grade} onChange={e => setResultForm(f => ({ ...f, grade: e.target.value }))}><option>Distinction</option><option>Merit</option><option>Pass</option><option>Fail</option></select></div>
             <div className="form-group full"><label>Date</label><input type="date" value={resultForm.date} onChange={e => setResultForm(f => ({ ...f, date: e.target.value }))} /></div>
           </div>
-        </PagePanel>
+        </Modal>
       )}
 
       {modal === "addResult" && (
-        <PagePanel title="Add Result" onClose={() => setModal(null)} footer={<><button className="btn btn-ghost" onClick={() => setModal(null)}>Cancel</button><button className="btn btn-primary" onClick={saveResult} disabled={!resultForm.studentId || !resultForm.programId || !resultForm.unitId}>Save</button></>}>
+        <Modal title="Add Result" onClose={() => setModal(null)} footer={<><button className="btn btn-ghost" onClick={() => setModal(null)}>Cancel</button><button className="btn btn-primary" onClick={saveResult} disabled={!resultForm.studentId || !resultForm.programId || !resultForm.unitId}>Save</button></>}>
           <div className="form-grid">
             {(()=>{ const filteredStus = (data.students||[]).filter(s => `${s.firstName} ${s.lastName} ${s.id}`.toLowerCase().includes(stuSearch.toLowerCase())); return (<div className="form-group full"><label>Student</label><div style={{display:"flex",gap:8,marginBottom:6}}><div className="search-box" style={{flex:1}}><Icon name="search" size={14}/><input placeholder="Search name or ID..." value={stuSearch} onChange={e=>setStuSearch(e.target.value)} style={{fontSize:13}}/></div></div><select value={resultForm.studentId} onChange={e => setResultForm(f => ({ ...f, studentId: e.target.value }))}><option value="">— select student —</option>{filteredStus.map(s => <option key={s.id} value={s.id}>{s.firstName} {s.lastName} ({s.id})</option>)}</select>{stuSearch && filteredStus.length === 0 && <div style={{fontSize:12,color:"var(--accent-rose)",marginTop:4}}>No students match</div>}</div>); })()}
             <div className="form-group"><label>Program</label><select value={resultForm.programId} onChange={e => setResultForm(f => ({ ...f, programId: e.target.value, unitId: "" }))}><option value="">Select...</option>{myPrograms.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></div>
@@ -5108,7 +4751,7 @@ const ProgramsModule = ({ data, setData, user }) => {
             <div className="form-group"><label>Grade</label><select value={resultForm.grade} onChange={e => setResultForm(f => ({ ...f, grade: e.target.value }))}><option>Distinction</option><option>Merit</option><option>Pass</option><option>Fail</option></select></div>
             <div className="form-group full"><label>Date</label><input type="date" value={resultForm.date} onChange={e => setResultForm(f => ({ ...f, date: e.target.value }))} /></div>
           </div>
-        </PagePanel>
+        </Modal>
       )}
     </div>
   );
@@ -5271,32 +4914,6 @@ const UsersModule = ({ data, setData, onLog }) => {
   const [form, setForm] = useState({});
   const [newPw, setNewPw] = useState("");
   const [pwMsg, setPwMsg] = useState("");
-  const [resetConfirm, setResetConfirm] = useState("");
-  const [resetDone, setResetDone] = useState(false);
-
-  const doReset = () => {
-    if (resetConfirm !== "RESET") return;
-    // Clear operational data, keep structural data
-    setData(d => ({
-      ...d,
-      fees: [],
-      transactions: [],
-      applications: [],
-      approvalQueue: [],
-      results: [],
-      activityLog: [],
-      students: (d.students || []).map(s => ({
-        ...s,
-        enrollments: [],
-        documents: [],
-        photo: null,
-      })),
-    }));
-    if (onLog) onLog("Reset Operational Data", "Cleared: fees, transactions, applications, approvalQueue, results, activityLog, student enrollments & documents");
-    setResetDone(true);
-    setResetConfirm("");
-    setTimeout(() => { setModal(null); setResetDone(false); }, 2500);
-  };
 
   const users = data.users || [];
   const pendingUsers = users.filter(u => u.role === "pending");
@@ -5410,14 +5027,10 @@ const UsersModule = ({ data, setData, onLog }) => {
 
   return (
     <div>
-      {!modal && (<>
       <div className="page-header">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
           <div><h1>User Management</h1><p>Manage staff accounts and access roles</p></div>
-          <div style={{display:"flex",gap:8}}>
-            <button className="btn btn-primary" onClick={openAdd}><Icon name="plus" size={15} /> Add User</button>
-            <button className="btn" style={{background:"rgba(244,63,94,0.1)",color:"var(--accent-rose)",border:"1px solid rgba(244,63,94,0.3)"}} onClick={()=>{setResetConfirm("");setResetDone(false);setModal("reset");}}>🗑 Reset Data</button>
-          </div>
+          <button className="btn btn-primary" onClick={openAdd}><Icon name="plus" size={15} /> Add User</button>
         </div>
       </div>
 
@@ -5491,62 +5104,8 @@ const UsersModule = ({ data, setData, onLog }) => {
         </div>
       </div>
 
-      </>)}
-      {modal === "reset" && (
-        <PagePanel title="Reset Operational Data" onClose={()=>setModal(null)}>
-          <div style={{maxWidth:520}}>
-            <div style={{background:"rgba(244,63,94,0.07)",border:"1px solid rgba(244,63,94,0.25)",borderRadius:12,padding:"20px 24px",marginBottom:24}}>
-              <div style={{fontSize:16,fontWeight:700,color:"var(--accent-rose)",marginBottom:10}}>⚠️ This action cannot be undone</div>
-              <div style={{fontSize:13,color:"var(--text-secondary)",lineHeight:1.7}}>
-                The following data will be <strong>permanently deleted</strong>:
-              </div>
-              <ul style={{fontSize:13,color:"var(--accent-rose)",marginTop:10,paddingLeft:20,lineHeight:2}}>
-                <li>Student enrollments &amp; documents</li>
-                <li>All fee records</li>
-                <li>All finance transactions</li>
-                <li>All applications</li>
-                <li>Approval queue</li>
-                <li>All student results / grades</li>
-                <li>Activity log</li>
-              </ul>
-            </div>
-            <div style={{background:"rgba(16,185,129,0.07)",border:"1px solid rgba(16,185,129,0.25)",borderRadius:12,padding:"16px 20px",marginBottom:24}}>
-              <div style={{fontSize:13,fontWeight:600,color:"#10B981",marginBottom:8}}>✅ The following will be KEPT:</div>
-              <div style={{fontSize:13,color:"var(--text-secondary)",lineHeight:2}}>
-                Students (names, profiles) · Programs &amp; Units · Award Bodies &amp; Frameworks · Users &amp; Roles · Partners / Agencies
-              </div>
-            </div>
-            {!resetDone ? (
-              <div className="form-group">
-                <label style={{fontWeight:600,color:"var(--text-primary)"}}>Type <span style={{fontFamily:"monospace",background:"var(--bg-surface)",padding:"2px 8px",borderRadius:4,color:"var(--accent-rose)"}}>RESET</span> to confirm</label>
-                <input
-                  value={resetConfirm}
-                  onChange={e=>setResetConfirm(e.target.value)}
-                  placeholder="Type RESET here..."
-                  style={{fontFamily:"monospace",fontSize:15,letterSpacing:2}}
-                  autoFocus
-                />
-                <button
-                  className="btn"
-                  style={{marginTop:12,width:"100%",padding:"12px",background:resetConfirm==="RESET"?"var(--accent-rose)":"var(--bg-surface)",color:resetConfirm==="RESET"?"#fff":"var(--text-muted)",border:"none",fontSize:14,fontWeight:600,borderRadius:8,cursor:resetConfirm==="RESET"?"pointer":"default",transition:"all 0.2s"}}
-                  onClick={doReset}
-                  disabled={resetConfirm !== "RESET"}
-                >
-                  🗑 Permanently Reset Operational Data
-                </button>
-              </div>
-            ) : (
-              <div style={{textAlign:"center",padding:"24px 0"}}>
-                <div style={{fontSize:40,marginBottom:12}}>✅</div>
-                <div style={{fontSize:16,fontWeight:700,color:"#10B981"}}>Reset Complete</div>
-                <div style={{fontSize:13,color:"var(--text-secondary)",marginTop:6}}>All operational data has been cleared. System is ready for live use.</div>
-              </div>
-            )}
-          </div>
-        </PagePanel>
-      )}
       {(modal === "edit" || modal === "add") && (
-        <PagePanel
+        <Modal
           title={modal === "add" ? "Add New User" : `Edit User — ${selected?.name || selected?.email}`}
           onClose={() => setModal(null)}
           footer={<><button className="btn btn-ghost" onClick={() => setModal(null)}>Cancel</button><button className="btn btn-primary" onClick={save}>Save</button></>}
@@ -5640,7 +5199,7 @@ const UsersModule = ({ data, setData, onLog }) => {
               This user is still using the default password. They should change it after login.
             </div>
           )}
-        </PagePanel>
+        </Modal>
       )}
     </div>
   );
@@ -6724,7 +6283,6 @@ const ApplicationsModule = ({ data, setData, onEmail }) => {
               </select>
             </div>
           </div>
-          {!modal && (
           <div className="table-wrap">
             <table>
               <thead><tr><th>Applicant</th><th>Program</th><th>Intake</th><th>Submitted</th><th>Step</th><th>Status</th><th>Actions</th></tr></thead>
@@ -6767,12 +6325,10 @@ const ApplicationsModule = ({ data, setData, onEmail }) => {
               </tbody>
             </table>
           </div>
-          )}
         </div>
       )}
 
-
-      {/* ── Application Panel (full page) ── */}
+      {/* ── 3-Step Application Modal ── */}
       {modal === "app" && selected && (() => {
         const app = selected;
         const ab = data.awardBodies?.find(a => a.id === app.awardBodyId);
@@ -6786,14 +6342,16 @@ const ApplicationsModule = ({ data, setData, onEmail }) => {
         const stepLabels = ["1. Document Review", "2. Payment Schedule", "3. Evidence & Enrol"];
 
         return (
-          <div className="page-panel" style={{ display:"flex", flexDirection:"column" }}>
+          <div className="modal-overlay" onClick={() => setModal(null)}>
+            <div className="modal" style={{ maxWidth:860,width:"96vw",maxHeight:"92vh",overflow:"hidden",display:"flex",flexDirection:"column" }} onClick={e=>e.stopPropagation()}>
               {/* Header */}
-              <div className="page-panel-header" style={{ flexShrink:0 }}>
-                <button className="back-btn" onClick={() => setModal(null)}><Icon name="arrow-left" size={15}/>Back</button>
-                <div style={{flex:1}}>
-                  <h3 style={{ margin:0, fontSize:16 }}>{app.firstName} {app.lastName}</h3>
+              <div className="modal-header" style={{ flexShrink:0 }}>
+                <div>
+                  <h3 style={{ margin:0 }}>{app.firstName} {app.lastName}</h3>
+                  <div style={{ fontSize:12,color:"var(--text-muted)",marginTop:2 }}>{app.programName||"—"} · {app.awardBodyName||"—"} · Intake: {app.intake||"—"}</div>
                 </div>
-                </div>
+                <button className="btn-icon" onClick={() => setModal(null)}><Icon name="x" size={18}/></button>
+              </div>
 
               {/* Step indicator */}
               <div style={{ display:"flex",alignItems:"center",gap:0,padding:"12px 20px",background:"var(--bg-surface)",borderBottom:"1px solid var(--border)",flexShrink:0 }}>
@@ -7048,6 +6606,7 @@ const ApplicationsModule = ({ data, setData, onEmail }) => {
                 )}
               </div>
             </div>
+          </div>
         );
       })()}
     </div>
@@ -7243,225 +6802,6 @@ const sendEmail = async (type, application, data, extra = {}) => {
   }
 };
 
-/* ─────────────────────── BILLING ENTITIES MODULE ─────────────────────── */
-const GATEWAY_OPTIONS = [
-  { value: "ksher", label: "Ksher (PromptPay / Thailand)", currency: "THB", country: "TH" },
-  { value: "stripe", label: "Stripe (Card / International)", currency: "HKD", country: "HK" },
-  { value: "airwallex", label: "Airwallex (Intl Wire)", currency: "HKD", country: "HK" },
-  { value: "manual", label: "Manual (Bank Transfer)", currency: "", country: "" },
-];
-
-const CURRENCY_FLAGS = { THB: "🇹🇭", HKD: "🇭🇰", USD: "🇺🇸", EUR: "🇪🇺", MYR: "🇲🇾", AED: "🇦🇪" };
-
-const BillingEntitiesModule = ({ data, setData, onLog }) => {
-  const [modal, setModal] = useState(null); // null | "add" | "edit"
-  const [form, setForm] = useState({});
-  const [deleteConfirm, setDeleteConfirm] = useState(null);
-
-  const entities = data.billingEntities || [];
-
-  const emptyForm = () => ({
-    name: "", country: "TH", currency: "THB", gateway: "ksher",
-    taxId: "", address: "", active: true,
-  });
-
-  const openAdd = () => { setForm(emptyForm()); setModal("add"); };
-  const openEdit = (e) => { setForm({ ...e }); setModal("edit"); };
-  const closeModal = () => { setModal(null); setForm({}); };
-
-  const handleGatewayChange = (gw) => {
-    const opt = GATEWAY_OPTIONS.find(o => o.value === gw);
-    setForm(f => ({
-      ...f, gateway: gw,
-      currency: opt?.currency || f.currency,
-      country: opt?.country || f.country,
-    }));
-  };
-
-  const save = () => {
-    if (!form.name.trim()) return alert("Entity name is required.");
-    if (!form.currency.trim()) return alert("Currency is required.");
-    if (modal === "add") {
-      const newE = { ...form, id: genId("BE") };
-      const updated = { ...data, billingEntities: [...entities, newE] };
-      setData(updated);
-      if (onLog) onLog("Added billing entity", newE.name);
-    } else {
-      const updated = { ...data, billingEntities: entities.map(e => e.id === form.id ? { ...form } : e) };
-      setData(updated);
-      if (onLog) onLog("Updated billing entity", form.name);
-    }
-    closeModal();
-  };
-
-  const deleteEntity = (id) => {
-    const e = entities.find(x => x.id === id);
-    // Check if any program uses this entity
-    const inUse = (data.programs || []).some(p => p.billingEntityId === id);
-    if (inUse) return alert("Cannot delete — this entity is assigned to one or more programs.");
-    const updated = { ...data, billingEntities: entities.filter(x => x.id !== id) };
-    setData(updated);
-    if (onLog) onLog("Deleted billing entity", e?.name || id);
-    setDeleteConfirm(null);
-  };
-
-  const toggleActive = (id) => {
-    const updated = { ...data, billingEntities: entities.map(e => e.id === id ? { ...e, active: !e.active } : e) };
-    setData(updated);
-  };
-
-  const gwLabel = (gw) => GATEWAY_OPTIONS.find(o => o.value === gw)?.label || gw;
-
-  return (
-    <div className="module-content">
-      <div className="page-header">
-        <div>
-          <h1>Billing Entities</h1>
-          <p>Manage legal entities for multi-currency fee collection (Thailand, Hong Kong, etc.)</p>
-        </div>
-        <button className="btn btn-primary" onClick={openAdd}>+ Add Entity</button>
-      </div>
-
-      {/* Info card */}
-      <div style={{background:"#EFF6FF",border:"1px solid #BFDBFE",borderRadius:8,padding:"12px 16px",marginBottom:20,fontSize:13,color:"#1E40AF"}}>
-        <strong>ℹ️ How it works:</strong> Each Billing Entity maps to a legal company, currency, and payment gateway.
-        Assign an entity to each Program so the system knows which gateway to use when collecting fees.
-      </div>
-
-      {/* Entities table */}
-      {entities.length === 0 ? (
-        <div style={{textAlign:"center",padding:40,color:"var(--text-muted)"}}>
-          <div style={{fontSize:32,marginBottom:8}}>🏢</div>
-          <div>No billing entities yet. Add your first entity to get started.</div>
-        </div>
-      ) : (
-        <div className="table-wrap">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>Entity Name</th>
-                <th>Country</th>
-                <th>Currency</th>
-                <th>Gateway</th>
-                <th>Tax ID</th>
-                <th>Status</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {entities.map(e => (
-                <tr key={e.id} style={{opacity: e.active ? 1 : 0.55}}>
-                  <td>
-                    <div style={{fontWeight:600,color:"var(--text-primary)"}}>{e.name}</div>
-                    {e.address && <div style={{fontSize:11,color:"var(--text-muted)"}}>{e.address}</div>}
-                  </td>
-                  <td style={{fontSize:13}}>{CURRENCY_FLAGS[e.currency] || "🏳"} {e.country}</td>
-                  <td style={{fontFamily:"monospace",fontWeight:600}}>{e.currency}</td>
-                  <td style={{fontSize:12}}>
-                    <span style={{background:"#F1F5F9",padding:"2px 8px",borderRadius:20,color:"#475569"}}>
-                      {gwLabel(e.gateway)}
-                    </span>
-                  </td>
-                  <td style={{fontSize:12,color:"var(--text-secondary)"}}>{e.taxId || "—"}</td>
-                  <td>
-                    <label style={{display:"flex",alignItems:"center",gap:6,cursor:"pointer"}}>
-                      <input type="checkbox" checked={!!e.active} onChange={() => toggleActive(e.id)} style={{accentColor:"#3B82F6"}} />
-                      <span style={{fontSize:12,color:e.active?"#16A34A":"#94A3B8"}}>{e.active ? "Active" : "Inactive"}</span>
-                    </label>
-                  </td>
-                  <td>
-                    <div style={{display:"flex",gap:6}}>
-                      <button className="btn-icon" onClick={() => openEdit(e)} title="Edit"><Icon name="edit" size={15}/></button>
-                      <button className="btn-icon" onClick={() => setDeleteConfirm(e.id)} title="Delete" style={{color:"var(--accent-rose)"}}><Icon name="delete" size={15}/></button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      {/* Add/Edit Modal */}
-      {modal && (
-        <Modal title={modal === "add" ? "Add Billing Entity" : "Edit Billing Entity"} onClose={closeModal}
-          footer={<><button className="btn btn-primary" onClick={save}>Save</button><button className="btn btn-ghost" onClick={closeModal}>Cancel</button></>}>
-          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:"14px 20px"}}>
-            <div className="form-group full">
-              <label>Entity Name *</label>
-              <input type="text" value={form.name||""} onChange={e=>setForm(f=>({...f,name:e.target.value}))}
-                placeholder="e.g. ADVEX Management School (Thailand)" />
-            </div>
-
-            <div className="form-group">
-              <label>Payment Gateway *</label>
-              <select value={form.gateway||"manual"} onChange={e=>handleGatewayChange(e.target.value)}>
-                {GATEWAY_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-              </select>
-            </div>
-
-            <div className="form-group">
-              <label>Currency *</label>
-              <select value={form.currency||"THB"} onChange={e=>setForm(f=>({...f,currency:e.target.value}))}>
-                {["THB","HKD","USD","EUR","MYR","AED","SGD"].map(c => (
-                  <option key={c} value={c}>{CURRENCY_FLAGS[c]||""} {c}</option>
-                ))}
-              </select>
-            </div>
-
-            <div className="form-group">
-              <label>Country Code</label>
-              <input type="text" value={form.country||""} onChange={e=>setForm(f=>({...f,country:e.target.value.toUpperCase()}))}
-                placeholder="TH / HK / MY" maxLength={4} />
-            </div>
-
-            <div className="form-group">
-              <label>Tax ID / VAT No.</label>
-              <input type="text" value={form.taxId||""} onChange={e=>setForm(f=>({...f,taxId:e.target.value}))}
-                placeholder="e.g. 0105565012345" />
-            </div>
-
-            <div className="form-group full">
-              <label>Address</label>
-              <input type="text" value={form.address||""} onChange={e=>setForm(f=>({...f,address:e.target.value}))}
-                placeholder="Full registered address" />
-            </div>
-
-            <div className="form-group">
-              <label style={{display:"flex",alignItems:"center",gap:8}}>
-                <input type="checkbox" checked={!!form.active} onChange={e=>setForm(f=>({...f,active:e.target.checked}))} style={{accentColor:"#3B82F6"}} />
-                Active (available for programs)
-              </label>
-            </div>
-          </div>
-
-          {/* Gateway info hint */}
-          {form.gateway === "ksher" && (
-            <div style={{marginTop:12,padding:"10px 14px",background:"#FFF7ED",border:"1px solid #FED7AA",borderRadius:6,fontSize:12,color:"#9A3412"}}>
-              🔑 <strong>Ksher credentials</strong> must be set in Netlify environment variables:
-              <code style={{display:"block",marginTop:4}}>KSHER_APP_ID · KSHER_PRIVATE_KEY</code>
-            </div>
-          )}
-          {form.gateway === "stripe" && (
-            <div style={{marginTop:12,padding:"10px 14px",background:"#F0FDF4",border:"1px solid #BBF7D0",borderRadius:6,fontSize:12,color:"#166534"}}>
-              🔑 <strong>Stripe key</strong> is set in Finance → Settings → Stripe Publishable Key.
-            </div>
-          )}
-        </Modal>
-      )}
-
-      {/* Delete confirm */}
-      {deleteConfirm && (
-        <Modal title="Delete Billing Entity?" onClose={() => setDeleteConfirm(null)}
-          footer={<><button className="btn" style={{background:"#EF4444",color:"#fff"}} onClick={() => deleteEntity(deleteConfirm)}>Delete</button><button className="btn btn-ghost" onClick={() => setDeleteConfirm(null)}>Cancel</button></>}>
-          <p>Are you sure you want to delete this billing entity?</p>
-          <p style={{fontSize:13,color:"var(--text-muted)"}}>This cannot be undone. If any programs are assigned to this entity, deletion will be blocked.</p>
-        </Modal>
-      )}
-    </div>
-  );
-};
-
 /* ─────────────────────── MAIN APP ─────────────────────── */
 export default function App() {
   const [data, setData] = useState(defaultData);
@@ -7472,17 +6812,11 @@ export default function App() {
   const [syncStatus, setSyncStatus] = useState("idle"); // idle | syncing | synced | error
   const [previewRole, setPreviewRole] = useState(null); // admin role-preview
   const [showChangePassword, setShowChangePassword] = useState(false);
-  const [cardSize, setCardSize] = useState(() => Number(localStorage.getItem("cardSize") || 240));
-  const [partnerPortalMode, setPartnerPortalMode] = useState(null); // { agencyId } — standalone URL mode
   const saveRef = useRef(null);
 
   // Initialize Google Auth
   useEffect(() => {
     Auth.initGoogleAuth().then(() => setAuthReady(true));
-    // Detect ?partner=AGY-xxx URL param — standalone partner portal mode (no login)
-    const params = new URLSearchParams(window.location.search);
-    const pid = params.get("partner");
-    if (pid) setPartnerPortalMode({ agencyId: pid });
     // Pre-load Blobs data so the public Application Form shows current programs/award bodies
     // Also migrate frameworks if missing from stored data
     const DEFAULT_FW = [
@@ -7690,39 +7024,6 @@ export default function App() {
     setSyncStatus("idle");
   };
 
-  // ── Standalone Partner Portal ── (?partner=AGY-xxx in URL, no login needed) ──
-  if (partnerPortalMode) {
-    const pAgency = data.agencies.find(a => a.id === partnerPortalMode.agencyId);
-    if (!pAgency) return (
-      <>
-        <style>{CSS}</style>
-        <div style={{display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",minHeight:"100vh",gap:16,color:"var(--text-muted)"}}>
-          <img src={LOGO_BLUE} alt="ADVEX" style={{width:140}} />
-          <p style={{fontSize:15}}>{data.agencies.length === 0 ? "Loading partner portal…" : "Partner not found. Please check the link."}</p>
-        </div>
-      </>
-    );
-    const portalUser = { email: pAgency.email||"", name: pAgency.name, role: "agency", agencyId: partnerPortalMode.agencyId };
-    return (
-      <>
-        <style>{CSS}</style>
-        <div className="app-layout" style={{"--card-min-width":`${cardSize}px`}}>
-          <div className="main-content">
-            {/* Slim banner showing partner name + ADVEX logo */}
-            <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",padding:"10px 24px",borderBottom:"1px solid var(--border)",background:"var(--bg-card)",gap:12}}>
-              <img src={LOGO_BLUE} alt="ADVEX" style={{height:32}} />
-              <span style={{fontSize:13,color:"var(--text-secondary)"}}>Partner Portal — <strong style={{color:"var(--text-primary)"}}>{pAgency.name}</strong></span>
-              <span style={{fontSize:11,color:"var(--text-muted)"}}>Standalone View</span>
-            </div>
-            <div className="page-content">
-              <AgencyPortalUser data={data} setData={updateData} user={portalUser} />
-            </div>
-          </div>
-        </div>
-      </>
-    );
-  }
-
   if (!user) return (
     <>
       <style>{CSS}</style>
@@ -7779,7 +7080,6 @@ export default function App() {
       { key: "users", label: "User Management", icon: "students" },
       { key: "activityLog", label: "Activity Log", icon: "check" },
       { key: "moodleSync", label: "Moodle Sync", icon: "award" },
-      { key: "billingEntities", label: "Billing Entities", icon: "finance" },
     ],
     adminStaff: [
       { key: "dashboard", label: "Dashboard", icon: "dashboard" },
@@ -7867,7 +7167,6 @@ export default function App() {
       case "programs": return <ProgramsModule data={data} setData={updateData} user={effectiveUser} />;
       case "users": return <UsersModule data={data} setData={updateData} onLog={(a,d)=>addLog(user?.email,user?.role,"data_change",a,d)} />;
       case "activityLog": return (effectiveUser.role === "admin" || SUPERADMIN_EMAILS.includes(user?.email)) ? <ActivityLog data={data} setData={setData} saveToDrive={saveToDrive} /> : <Dashboard data={data} userRole={effectiveUser.role} />;
-      case "billingEntities": return <BillingEntitiesModule data={data} setData={updateData} onLog={(a,d)=>addLog(user?.email,user?.role,"data_change",a,d)} />;
       default: return <Dashboard data={data} />;
     }
   };
@@ -7902,28 +7201,13 @@ export default function App() {
           }}
         />
       )}
-      <div className="app-layout" style={{"--card-min-width": `${cardSize}px`}}>
+      <div className="app-layout">
         <div className="sidebar">
           <div className="sidebar-brand"><img src={LOGO_BLUE} alt="ADVEX" style={{width:160,display:"block"}} /></div>
           <nav className="sidebar-nav">{navItems.map(n => (<button key={n.key} className={`nav-item ${page===n.key?"active":""}`} onClick={()=>setPage(n.key)}><Icon name={n.icon} size={18} />{n.label}</button>))}</nav>
           <div className="sidebar-footer">
             <div style={{padding:"4px 14px 8px",display:"flex",justifyContent:"space-between",alignItems:"center"}}>
               <SyncBadge />
-            </div>
-            {/* Card Size Slider */}
-            <div style={{padding:"8px 14px 10px",borderTop:"1px solid #E2E8F0"}}>
-              <div style={{fontSize:10,color:"#64748B",textTransform:"uppercase",letterSpacing:"0.05em",marginBottom:5}}>
-                📐 Card Size
-              </div>
-              <div style={{display:"flex",alignItems:"center",gap:8}}>
-                <span style={{fontSize:10,color:"#94A3B8"}}>S</span>
-                <input type="range" min={180} max={480} step={20} value={cardSize}
-                  onChange={e=>{ const v=Number(e.target.value); setCardSize(v); localStorage.setItem("cardSize",v); }}
-                  style={{flex:1,accentColor:"#3B82F6",cursor:"pointer",height:4}}
-                />
-                <span style={{fontSize:10,color:"#94A3B8"}}>L</span>
-                <span style={{fontSize:10,color:"#3B82F6",fontWeight:600,minWidth:28}}>{cardSize}</span>
-              </div>
             </div>
             {/* Role Preview Switcher — admin only */}
             {user.role === "admin" && (
