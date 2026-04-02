@@ -2891,13 +2891,17 @@ const FeesModule = ({ data, setData, onLog, embedded }) => {
                   if (be?.gateway === "ksher") return (
                     <button className="btn btn-sm btn-primary" style={{background:"var(--accent-emerald)",gap:4}} onClick={async()=>{
                       try {
+                        const surcharge = Number(be?.cardSurcharge||0);
+                        const totalAmt = surcharge > 0 ? Math.round(f.amount * (1 + surcharge/100)) : f.amount;
+                        const confirmed = surcharge > 0 ? confirm(`Card surcharge ${surcharge}% applies.\nTotal charged: ${f.currency||"THB"} ${totalAmt.toLocaleString()} (fee: ${f.amount.toLocaleString()} + surcharge: ${(totalAmt-f.amount).toLocaleString()})`) : true;
+                        if (!confirmed) return;
                         const res = await fetch("/.netlify/functions/create-ksher-payment", { method:"POST", headers:{"Content-Type":"application/json"},
-                          body: JSON.stringify({ studentId:f.studentId, amount:f.amount, currency:f.currency||"THB", orderNo:f.id, productName:f.description }) });
+                          body: JSON.stringify({ studentId:f.studentId, amount:totalAmt, currency:f.currency||"THB", orderNo:f.id, productName:f.description }) });
                         const d = await res.json();
                         if (d.pay_url) window.open(d.pay_url, "_blank");
                         else alert("Ksher error: " + (d.error||"Unknown"));
                       } catch(e) { alert("Payment error: "+e.message); }
-                    }} title="Pay via PromptPay / Ksher"><Icon name="credit-card" size={12}/>PromptPay</button>
+                    }} title={`Pay via PromptPay / Ksher${be?.cardSurcharge&&Number(be.cardSurcharge)>0?` (+${be.cardSurcharge}% surcharge)`:""}`}><Icon name="credit-card" size={12}/>PromptPay{be?.cardSurcharge&&Number(be.cardSurcharge)>0&&<span style={{fontSize:9,opacity:0.8}}>+{be.cardSurcharge}%</span>}</button>
                   );
                   return <button className="btn btn-sm btn-primary" onClick={()=>markPaid(f)} title="Mark as Paid"><Icon name="check" size={12}/>Mark Paid</button>;
                 })()}
@@ -7485,7 +7489,7 @@ const BillingEntitiesModule = ({ data, setData, onLog }) => {
 
   const emptyForm = () => ({
     name: "", country: "TH", currency: "THB", gateway: "ksher",
-    taxId: "", address: "", active: true,
+    taxId: "", address: "", active: true, cardSurcharge: "",
   });
 
   const openAdd = () => { setForm(emptyForm()); setModal("add"); };
@@ -7567,6 +7571,7 @@ const BillingEntitiesModule = ({ data, setData, onLog }) => {
                 <th>Currency</th>
                 <th>Gateway</th>
                 <th>Tax ID</th>
+                <th>Card Surcharge</th>
                 <th>Status</th>
                 <th>Actions</th>
               </tr>
@@ -7642,6 +7647,20 @@ const BillingEntitiesModule = ({ data, setData, onLog }) => {
               <label>Tax ID / VAT No.</label>
               <input type="text" value={form.taxId||""} onChange={e=>setForm(f=>({...f,taxId:e.target.value}))}
                 placeholder="e.g. 0105565012345" />
+            </div>
+
+            <div className="form-group">
+              <label>Card Surcharge % <span style={{fontWeight:400,color:"var(--text-muted)",fontSize:11}}>charged on top of fee for card payments</span></label>
+              <div style={{position:"relative"}}>
+                <input type="number" min="0" max="20" step="0.1" value={form.cardSurcharge||""} onChange={e=>setForm(f=>({...f,cardSurcharge:e.target.value}))}
+                  placeholder="e.g. 5" style={{paddingRight:28}}/>
+                <span style={{position:"absolute",right:10,top:"50%",transform:"translateY(-50%)",color:"var(--text-muted)",fontSize:13,pointerEvents:"none"}}>%</span>
+              </div>
+              {form.cardSurcharge&&Number(form.cardSurcharge)>0&&(
+                <div style={{fontSize:11,color:"var(--accent-amber)",marginTop:4}}>
+                  ฿1,000 fee → student pays ฿{(1000*(1+Number(form.cardSurcharge)/100)).toFixed(0)} (+฿{(1000*Number(form.cardSurcharge)/100).toFixed(0)} surcharge)
+                </div>
+              )}
             </div>
 
             <div className="form-group full">
