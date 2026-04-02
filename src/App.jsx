@@ -7679,7 +7679,7 @@ const BillingEntitiesModule = ({ data, setData, onLog }) => {
 
           {/* Gateway info hint */}
           {form.gateway === "ksher" && (
-            <div style={{marginTop:12,padding:"10px 14px",background:"#FFF7ED",border:"1px solid #FED7AA",borderRadius:6,fontSize:12,color:"#9A3412"}}>
+            <div style={{marginTop:12,padding:"10px 14px",background:"#EFF6FF",border:"1px solid #BFDBFE",borderRadius:6,fontSize:12,color:"#1E40AF"}}>
               🔑 <strong>Ksher credentials</strong> must be set in Netlify environment variables:
               <code style={{display:"block",marginTop:4}}>KSHER_APP_ID · KSHER_PRIVATE_KEY</code>
             </div>
