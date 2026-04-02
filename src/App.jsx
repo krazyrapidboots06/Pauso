@@ -4607,14 +4607,14 @@ const ManageUnitsModal = ({ selected, unitForm, setUnitForm, data, results, getP
 };
 
 
-const ProgramsModule = ({ data, setData, user, embedded }) => {
+const ProgramsModule = ({ data, setData, user, embedded, showResults }) => {
   const isAdmin = user.role === "admin" || user.role === "awardBody";
   const [modal, setModal] = useState(null);
   const [form, setForm] = useState({});
   const [selected, setSelected] = useState(null); // selected program for unit editing
   const [unitForm, setUnitForm] = useState({});
   const [abForm, setAbForm] = useState({});
-  const [tab, setTab] = useState("programs"); // programs | awardBodies | frameworks | results
+  const [tab, setTab] = useState(showResults ? "results" : "programs"); // programs | awardBodies | frameworks | results
   const [progSearch, setProgSearch] = useState("");
   const [search, setSearch] = useState("");
   const [stuSearch, setStuSearch] = useState(""); // for Add Result student search
@@ -4864,17 +4864,17 @@ const ProgramsModule = ({ data, setData, user, embedded }) => {
   return (
     <div>
       {!modal && (<>
-      {!embedded&&(<div className="page-header"><h1>Programs</h1><p>Manage programs, award bodies, units, and student results</p></div>)}
+      {!embedded&&(<div className="page-header"><h1>Programs</h1><p>Manage programs, award bodies, and units</p></div>)}
 
-      <div className="toolbar" style={{ marginBottom: 20 }}>
+      {!showResults && <div className="toolbar" style={{ marginBottom: 20 }}>
         <div style={{ display: "flex", gap: 4 }}>
-          {["programs", "awardBodies", "frameworks", "results"].map(t => (
+          {["programs", "awardBodies", "frameworks"].map(t => (
             <button key={t} className={`btn btn-sm ${tab === t ? "btn-primary" : "btn-ghost"}`} onClick={() => setTab(t)}>
-              {t === "programs" ? "Programs & Units" : t === "awardBodies" ? "Award Bodies" : t === "frameworks" ? "Frameworks" : "Student Results"}
+              {t === "programs" ? "Programs & Units" : t === "awardBodies" ? "Award Bodies" : "Frameworks"}
             </button>
           ))}
         </div>
-      </div>
+      </div>}
 
       {/* ── Programs & Units Tab ── */}
       {tab === "programs" && (
@@ -7646,13 +7646,13 @@ const BillingEntitiesModule = ({ data, setData, onLog }) => {
 };
 
 /* ─────────────────────── STUDENT RECORDS (Students + Applications) ─────────────────────── */
-const StudentRecordsModule = ({ data, setData, onLog, onEmail, initialTab }) => {
+const StudentRecordsModule = ({ data, setData, onLog, onEmail, user, initialTab }) => {
   const newAppsCount = (data.applications||[]).filter(a=>a.status==="new").length;
   const pendingCount = (data.approvalQueue||[]).filter(q=>q.status==="pending").length;
   const [tab, setTab] = useState(initialTab || "students");
   return (
     <div>
-      <div className="page-header"><h1>Students Management</h1><p>Manage students, applications, approvals and grade sync</p></div>
+      <div className="page-header"><h1>Students Management</h1><p>Manage students, applications, approvals, results and grade sync</p></div>
       <div className="toolbar" style={{marginBottom:20}}>
         <div style={{display:"flex",gap:4,flexWrap:"wrap"}}>
           <button className={`btn btn-sm ${tab==="students"?"btn-primary":"btn-ghost"}`} onClick={()=>setTab("students")}>👤 Students</button>
@@ -7662,12 +7662,14 @@ const StudentRecordsModule = ({ data, setData, onLog, onEmail, initialTab }) => 
           <button className={`btn btn-sm ${tab==="approvalQueue"?"btn-primary":"btn-ghost"}`} onClick={()=>setTab("approvalQueue")}>
             ✅ Approval Queue{pendingCount>0&&<span style={{marginLeft:4,background:"var(--accent-amber)",color:"#fff",borderRadius:10,fontSize:10,padding:"1px 6px",fontWeight:700}}>{pendingCount}</span>}
           </button>
+          <button className={`btn btn-sm ${tab==="results"?"btn-primary":"btn-ghost"}`} onClick={()=>setTab("results")}>📊 Student Results</button>
           <button className={`btn btn-sm ${tab==="moodleSync"?"btn-primary":"btn-ghost"}`} onClick={()=>setTab("moodleSync")}>🔄 Moodle Sync</button>
         </div>
       </div>
       {tab==="students"&&<StudentsModule data={data} setData={setData} onLog={onLog} embedded />}
       {tab==="applications"&&<ApplicationsModule data={data} setData={setData} onEmail={onEmail} embedded />}
       {tab==="approvalQueue"&&<ApprovalQueue data={data} setData={setData} onLog={onLog} embedded />}
+      {tab==="results"&&<ProgramsModule data={data} setData={setData} user={user||{role:"admin"}} showResults />}
       {tab==="moodleSync"&&<MoodleSyncModule data={data} setData={setData} embedded />}
     </div>
   );
@@ -8247,7 +8249,8 @@ export default function App() {
       case "students":
       case "applications":
       case "moodleSync":
-      case "approvalQueue": return <StudentRecordsModule data={data} setData={updateData} onLog={(a,d)=>addLog(user?.email,user?.role,"data_change",a,d)} onEmail={(type,app,extra)=>sendEmail(type,app,data,extra)} initialTab={page==="applications"?"applications":page==="moodleSync"?"moodleSync":page==="approvalQueue"?"approvalQueue":"students"} />;
+      case "approvalQueue":
+      case "results": return <StudentRecordsModule data={data} setData={updateData} user={effectiveUser} onLog={(a,d)=>addLog(user?.email,user?.role,"data_change",a,d)} onEmail={(type,app,extra)=>sendEmail(type,app,data,extra)} initialTab={page==="applications"?"applications":page==="moodleSync"?"moodleSync":page==="approvalQueue"?"approvalQueue":page==="results"?"results":"students"} />;
       case "fees":
       case "finance": return <FinanceAccountingModule data={data} setData={updateData} onLog={(a,d)=>addLog(user?.email,user?.role,"data_change",a,d)} initialTab={page==="finance"?"finance":"fees"} />;
       case "reports": return <ReportsPage data={data} setPage={setPage} user={effectiveUser} />;
