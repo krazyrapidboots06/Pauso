@@ -1,125 +1,95 @@
 // netlify/functions/ksher-notify.mjs
-// Receives Ksher payment notification webhooks and marks the fee as paid in Netlify Blobs.
+// Receives Ksher payment webhook → marks fee as Paid via our own data.mjs API.
+// No @netlify/blobs import needed — calls our existing /api/data endpoint instead.
 //
-// Ksher calls this URL (mch_notify_url) via POST after a successful payment.
-// Must respond with plain text "success" within 5 seconds.
-//
-// Required env vars: KSHER_API_KEY, NETLIFY_SITE_ID, NETLIFY_TOKEN
+// Required env var: KSHER_PRIVATE_KEY (set in Netlify Dashboard)
 
 import crypto from "crypto";
-import { getStore } from "@netlify/blobs";
 
 function verifySign(params, apiKey) {
-  const sortedKeys = Object.keys(params).filter(k => k !== "sign" && params[k] !== "" && params[k] !== undefined).sort();
+  const sortedKeys = Object.keys(params)
+    .filter(k => k !== "sign" && params[k] !== "" && params[k] !== undefined)
+    .sort();
   const stringA = sortedKeys.map(k => `${k}=${params[k]}`).join("&");
   const stringToSign = stringA + "&key=" + apiKey;
   const expected = crypto.createHash("sha256").update(stringToSign, "utf8").digest("hex").toUpperCase();
-  return expected === params.sign;
+  return expected === String(params.sign || "").toUpperCase();
 }
 
 export const handler = async (event) => {
-  console.log("Ksher notify received:", event.body?.slice(0, 500));
+  const OK = { statusCode: 200, headers: { "Content-Type": "text/plain" }, body: "success" };
+
+  if (event.httpMethod === "OPTIONS") return { statusCode: 204, body: "" };
 
   let params;
-  try {
-    // Ksher sends JSON body
-    params = JSON.parse(event.body || "{}");
-  } catch {
-    return { statusCode: 400, body: "invalid body" };
-  }
+  try { params = JSON.parse(event.body || "{}"); }
+  catch { console.error("ksher-notify: invalid JSON"); return OK; }
 
-  const apiKey = process.env.KSHER_API_KEY;
-  if (!apiKey) {
-    console.error("KSHER_API_KEY not set");
-    return { statusCode: 500, body: "config error" };
-  }
+  const apiKey = process.env.KSHER_PRIVATE_KEY;
+  if (!apiKey) { console.error("ksher-notify: KSHER_PRIVATE_KEY not set"); return OK; }
 
-  // Verify signature
   if (!verifySign(params, apiKey)) {
-    console.error("Ksher notify: signature mismatch");
-    return { statusCode: 403, body: "signature mismatch" };
+    console.error("ksher-notify: signature mismatch");
+    return OK;
   }
 
-  // Only process paid status
-  // Ksher sends status "SUCCESS" or "PAID" for completed payments
   const status = String(params.status || params.trade_state || "").toUpperCase();
   if (status !== "SUCCESS" && status !== "PAID") {
-    console.log("Ksher notify: non-success status:", status);
-    return { statusCode: 200, body: "success" }; // still acknowledge
+    console.log("ksher-notify: non-success status:", status);
+    return OK;
   }
 
-  const orderNo = params.mch_order_no;    // this is our fee ID (e.g. "FEE-001")
-  const paidAmount = Number(params.total_fee || 0) / 100; // convert satang → THB
-  const transId = params.ksher_order_no || params.transaction_id || "";
+  const orderNo    = params.mch_order_no;
+  const paidAmount = Math.round(Number(params.total_fee || 0)) / 100;
+  const transId    = params.ksher_order_no || params.transaction_id || "";
 
-  if (!orderNo) {
-    console.error("Ksher notify: no mch_order_no");
-    return { statusCode: 200, body: "success" };
-  }
+  if (!orderNo) { console.error("ksher-notify: no mch_order_no"); return OK; }
+  console.log(`ksher-notify: ${orderNo} PAID THB ${paidAmount} (${transId})`);
 
   try {
-    const store = getStore({
-      name: "advex-sms",
-      siteID:  process.env.NETLIFY_SITE_ID,
-      token:   process.env.NETLIFY_TOKEN,
+    const host   = event.headers?.host || "sms.advex.ac.th";
+    const proto  = host.includes("localhost") ? "http" : "https";
+    const dataUrl = `${proto}://${host}/.netlify/functions/data`;
+
+    const getRes = await fetch(dataUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "get" }),
     });
+    if (!getRes.ok) throw new Error(`data GET failed: ${getRes.status}`);
+    const smsData = await getRes.json();
 
-    // Load current SMS data
-    const raw = await store.get("sms-data");
-    if (!raw) {
-      console.error("Ksher notify: sms-data not found in Blobs");
-      return { statusCode: 200, body: "success" };
-    }
-
-    const smsData = JSON.parse(raw);
     const today = new Date().toISOString().slice(0, 10);
-
-    // Find and update the fee record
     let feeUpdated = false;
     smsData.fees = (smsData.fees || []).map(fee => {
       if (fee.id === orderNo && fee.status !== "Paid") {
         feeUpdated = true;
-        return {
-          ...fee,
-          paid: paidAmount,
-          status: "Paid",
-          paidDate: today,
-          method: "PromptPay (Ksher)",
-          ksherTransId: transId,
-        };
+        return { ...fee, paid: paidAmount, status: "Paid", paidDate: today, method: "PromptPay (Ksher)", ksherTransId: transId };
       }
       return fee;
     });
 
     if (feeUpdated) {
-      // Add income transaction
       const fee = smsData.fees.find(f => f.id === orderNo);
-      const txn = {
+      smsData.transactions = [...(smsData.transactions || []), {
         id: `TXN-KS-${Date.now()}`,
-        date: today,
-        type: "Income",
-        category: "Tuition",
+        date: today, type: "Income", category: "Tuition",
         description: `${fee?.studentId || orderNo} — ${fee?.description || orderNo} [Ksher ${transId}]`,
-        amount: paidAmount,
-        account: "Main Account",
-      };
-      smsData.transactions = [...(smsData.transactions || []), txn];
-
-      await store.set("sms-data", JSON.stringify(smsData));
-      console.log(`Ksher notify: fee ${orderNo} marked Paid — ฿${paidAmount} (Ksher ${transId})`);
+        amount: paidAmount, account: "Main Account",
+      }];
+      const saveRes = await fetch(dataUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "set", data: smsData }),
+      });
+      if (!saveRes.ok) throw new Error(`data SET failed: ${saveRes.status}`);
+      console.log(`ksher-notify: fee ${orderNo} marked Paid ✅`);
     } else {
-      console.log(`Ksher notify: fee ${orderNo} not found or already Paid`);
+      console.log(`ksher-notify: fee ${orderNo} not found or already Paid`);
     }
-
   } catch (err) {
-    console.error("Ksher notify Blob error:", err.message);
-    // Still return "success" so Ksher doesn't retry forever
+    console.error("ksher-notify error:", err.message);
   }
 
-  // Ksher requires the response body to be exactly "success"
-  return {
-    statusCode: 200,
-    headers: { "Content-Type": "text/plain" },
-    body: "success",
-  };
+  return OK;
 };

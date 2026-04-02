@@ -61,7 +61,7 @@ export const handler = async (event) => {
   }
 
   const appId  = process.env.KSHER_APP_ID;
-  const apiKey = process.env.KSHER_API_KEY;
+  const apiKey = process.env.KSHER_PRIVATE_KEY;
 
   if (!appId || !apiKey) {
     console.error("Missing KSHER_APP_ID or KSHER_API_KEY env vars");
