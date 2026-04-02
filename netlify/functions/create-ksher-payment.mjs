@@ -21,9 +21,7 @@ function buildSign(params, rawPem) {
     .sort()
     .map(k => `${k}=${params[k]}`)
     .join("&");
-
   console.log("[Ksher] Sign string:", sortedStr);
-
   const signer = crypto.createSign("SHA256");
   signer.update(sortedStr, "utf8");
   signer.end();
@@ -49,20 +47,18 @@ export const handler = async (event) => {
     const orderCode = String(orderNo).replace(/[^a-zA-Z0-9]/g, "").slice(0, 32) || `ORD${Date.now()}`;
     const siteBase  = "https://sms.advex.ac.th";
 
-    // ⚠️ Keep redirect URLs simple — no ? or & — these break signature verification
-    const mch_redirect_url      = siteBase;
-    const mch_redirect_url_fail = siteBase;
-
+    // All redirect/refer URLs must be simple — no ? or & (breaks signature)
     const params = {
       appid:                 APP_ID,
       channel_list:          "promptpay,card,linepay,truemoney,airpay",
       fee_type:              String(currency).toUpperCase(),
       mch_code:              orderCode,
       mch_order_no:          orderCode,
-      mch_redirect_url,
-      mch_redirect_url_fail,
+      mch_redirect_url:      siteBase,
+      mch_redirect_url_fail: siteBase,
       nonce_str,
       product_name:          String(productName).slice(0, 64),
+      refer_url:             siteBase,   // ← required, simple URL no query string
       total_fee:             String(Math.round(Number(amount) * 100)),
     };
 
@@ -91,7 +87,6 @@ export const handler = async (event) => {
       return { statusCode: 400, body: JSON.stringify({ error: `Ksher error ${result.code}: ${result.msg}` }) };
     }
 
-    // Docs say response key is "pay_content"
     const pay_url = result.data?.pay_content || result.data?.pay_url || result.data?.redirect_url;
     if (!pay_url) {
       return { statusCode: 502, body: JSON.stringify({ error: "No pay_content in response", raw: result }) };
