@@ -5393,26 +5393,43 @@ const UsersModule = ({ data, setData, onLog, embedded }) => {
   const [pwMsg, setPwMsg] = useState("");
   const [resetConfirm, setResetConfirm] = useState("");
   const [resetDone, setResetDone] = useState(false);
+  const [resetDateFrom, setResetDateFrom] = useState("");
+  const [resetDateTo, setResetDateTo] = useState("");
+  const [resetItems, setResetItems] = useState({
+    enrollments: true, fees: true, transactions: true,
+    applications: true, approvalQueue: true, results: true, activityLog: true,
+  });
+
+  const inRange = (dateStr) => {
+    if (!dateStr) return true;
+    const d = dateStr.slice(0, 10);
+    if (resetDateFrom && d < resetDateFrom) return false;
+    if (resetDateTo && d > resetDateTo) return false;
+    return true;
+  };
 
   const doReset = () => {
     if (resetConfirm !== "RESET") return;
-    // Clear operational data, keep structural data
-    setData(d => ({
-      ...d,
-      fees: [],
-      transactions: [],
-      applications: [],
-      approvalQueue: [],
-      results: [],
-      activityLog: [],
-      students: (d.students || []).map(s => ({
+    const hasDateFilter = resetDateFrom || resetDateTo;
+    setData(d => {
+      const next = { ...d };
+      if (resetItems.fees)         next.fees = hasDateFilter ? (d.fees||[]).filter(f => !inRange(f.createdAt||f.dueDate||f.date)) : [];
+      if (resetItems.transactions)  next.transactions = hasDateFilter ? (d.transactions||[]).filter(t => !inRange(t.date)) : [];
+      if (resetItems.applications)  next.applications = hasDateFilter ? (d.applications||[]).filter(a => !inRange(a.submittedAt||a.createdAt)) : [];
+      if (resetItems.approvalQueue) next.approvalQueue = hasDateFilter ? (d.approvalQueue||[]).filter(q => !inRange(q.submittedAt||q.createdAt)) : [];
+      if (resetItems.results)       next.results = hasDateFilter ? (d.results||[]).filter(r => !inRange(r.date||r.createdAt)) : [];
+      if (resetItems.activityLog)   next.activityLog = hasDateFilter ? (d.activityLog||[]).filter(l => !inRange(l.timestamp)) : [];
+      if (resetItems.enrollments)   next.students = (d.students||[]).map(s => ({
         ...s,
-        enrollments: [],
-        documents: [],
-        photo: null,
-      })),
-    }));
-    if (onLog) onLog("Reset Operational Data", "Cleared: fees, transactions, applications, approvalQueue, results, activityLog, student enrollments & documents");
+        enrollments: hasDateFilter ? (s.enrollments||[]).filter(e => !inRange(e.startDate||e.createdAt)) : [],
+        documents: hasDateFilter ? (s.documents||[]).filter(doc => !inRange(doc.uploadedAt||doc.createdAt)) : [],
+        photo: hasDateFilter ? s.photo : null,
+      }));
+      return next;
+    });
+    const cleared = Object.entries(resetItems).filter(([,v])=>v).map(([k])=>k).join(", ");
+    const dateNote = hasDateFilter ? ` (${resetDateFrom||"start"} → ${resetDateTo||"end"})` : " (all dates)";
+    if (onLog) onLog("Reset Operational Data", `Cleared: ${cleared}${dateNote}`);
     setResetDone(true);
     setResetConfirm("");
     setTimeout(() => { setModal(null); setResetDone(false); }, 2500);
@@ -5614,28 +5631,74 @@ const UsersModule = ({ data, setData, onLog, embedded }) => {
       </>)}
       {modal === "reset" && (
         <PagePanel title="Reset Operational Data" onClose={()=>setModal(null)}>
-          <div style={{maxWidth:520}}>
-            <div style={{background:"rgba(244,63,94,0.07)",border:"1px solid rgba(244,63,94,0.25)",borderRadius:12,padding:"20px 24px",marginBottom:24}}>
-              <div style={{fontSize:16,fontWeight:700,color:"var(--accent-rose)",marginBottom:10}}>⚠️ This action cannot be undone</div>
-              <div style={{fontSize:13,color:"var(--text-secondary)",lineHeight:1.7}}>
-                The following data will be <strong>permanently deleted</strong>:
-              </div>
-              <ul style={{fontSize:13,color:"var(--accent-rose)",marginTop:10,paddingLeft:20,lineHeight:2}}>
-                <li>Student enrollments &amp; documents</li>
-                <li>All fee records</li>
-                <li>All finance transactions</li>
-                <li>All applications</li>
-                <li>Approval queue</li>
-                <li>All student results / grades</li>
-                <li>Activity log</li>
-              </ul>
+          <div style={{maxWidth:560}}>
+            {/* Warning */}
+            <div style={{background:"rgba(244,63,94,0.07)",border:"1px solid rgba(244,63,94,0.25)",borderRadius:12,padding:"14px 18px",marginBottom:20}}>
+              <div style={{fontSize:14,fontWeight:700,color:"var(--accent-rose)"}}>⚠️ This action cannot be undone — deleted data cannot be recovered</div>
             </div>
-            <div style={{background:"rgba(16,185,129,0.07)",border:"1px solid rgba(16,185,129,0.25)",borderRadius:12,padding:"16px 20px",marginBottom:24}}>
-              <div style={{fontSize:13,fontWeight:600,color:"#10B981",marginBottom:8}}>✅ The following will be KEPT:</div>
-              <div style={{fontSize:13,color:"var(--text-secondary)",lineHeight:2}}>
-                Students (names, profiles) · Programs &amp; Units · Award Bodies &amp; Frameworks · Users &amp; Roles · Partners / Agencies
+
+            {/* Date Range Filter */}
+            <div style={{background:"var(--bg-surface)",border:"1px solid var(--border)",borderRadius:10,padding:"16px 18px",marginBottom:20}}>
+              <div style={{fontSize:13,fontWeight:700,color:"var(--text-primary)",marginBottom:12}}>📅 Date Range Filter <span style={{fontSize:11,fontWeight:400,color:"var(--text-muted)"}}>— leave blank to delete ALL dates</span></div>
+              <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12}}>
+                <div className="form-group" style={{margin:0}}>
+                  <label style={{fontSize:12}}>From Date</label>
+                  <input type="date" value={resetDateFrom} onChange={e=>setResetDateFrom(e.target.value)} style={{fontSize:13}}/>
+                </div>
+                <div className="form-group" style={{margin:0}}>
+                  <label style={{fontSize:12}}>To Date</label>
+                  <input type="date" value={resetDateTo} onChange={e=>setResetDateTo(e.target.value)} style={{fontSize:13}}/>
+                </div>
               </div>
+              {(resetDateFrom||resetDateTo)&&(
+                <div style={{marginTop:10,fontSize:12,color:"var(--accent-amber)",fontWeight:600}}>
+                  🎯 Only records dated {resetDateFrom||"(any)"} → {resetDateTo||"(any)"} will be deleted
+                </div>
+              )}
             </div>
+
+            {/* Checkboxes */}
+            <div style={{background:"var(--bg-surface)",border:"1px solid var(--border)",borderRadius:10,padding:"16px 18px",marginBottom:20}}>
+              <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:12}}>
+                <div style={{fontSize:13,fontWeight:700,color:"var(--text-primary)"}}>🗂 Select Data to Delete</div>
+                <div style={{display:"flex",gap:8}}>
+                  <button className="btn btn-sm btn-ghost" style={{fontSize:11}} onClick={()=>setResetItems({enrollments:true,fees:true,transactions:true,applications:true,approvalQueue:true,results:true,activityLog:true})}>Select All</button>
+                  <button className="btn btn-sm btn-ghost" style={{fontSize:11}} onClick={()=>setResetItems({enrollments:false,fees:false,transactions:false,applications:false,approvalQueue:false,results:false,activityLog:false})}>Clear All</button>
+                </div>
+              </div>
+              {[
+                {key:"enrollments",label:"Student Enrollments & Documents",desc:"Enrollment records, uploaded docs, photos"},
+                {key:"fees",label:"Fee Records",desc:"All tuition and fee entries"},
+                {key:"transactions",label:"Finance Transactions",desc:"Income/expense ledger entries"},
+                {key:"applications",label:"Applications",desc:"Student application submissions"},
+                {key:"approvalQueue",label:"Approval Queue",desc:"Pending/processed partner submissions"},
+                {key:"results",label:"Student Results / Grades",desc:"Moodle sync and manually entered grades"},
+                {key:"activityLog",label:"Activity Log",desc:"Login and data change history"},
+              ].map(({key,label,desc})=>(
+                <label key={key} style={{display:"flex",alignItems:"flex-start",gap:10,padding:"8px 0",borderBottom:"1px solid var(--border)",cursor:"pointer"}}>
+                  <input type="checkbox" checked={resetItems[key]} onChange={e=>setResetItems(r=>({...r,[key]:e.target.checked}))} style={{marginTop:2,accentColor:"var(--accent-rose)",width:16,height:16,flexShrink:0}}/>
+                  <div>
+                    <div style={{fontSize:13,fontWeight:600,color:resetItems[key]?"var(--accent-rose)":"var(--text-muted)"}}>{label}</div>
+                    <div style={{fontSize:11,color:"var(--text-muted)"}}>{desc}</div>
+                  </div>
+                </label>
+              ))}
+            </div>
+
+            {/* KEPT section */}
+            <div style={{background:"rgba(16,185,129,0.07)",border:"1px solid rgba(16,185,129,0.25)",borderRadius:10,padding:"12px 16px",marginBottom:20}}>
+              <div style={{fontSize:12,fontWeight:600,color:"#10B981",marginBottom:4}}>✅ Always KEPT (cannot be deleted here):</div>
+              <div style={{fontSize:12,color:"var(--text-secondary)"}}>Students (names/profiles) · Programs · Award Bodies · Frameworks · Users & Roles · Partners</div>
+            </div>
+
+            {/* Summary */}
+            {Object.values(resetItems).some(Boolean) && (
+              <div style={{background:"rgba(244,63,94,0.06)",borderRadius:8,padding:"10px 14px",marginBottom:16,fontSize:12,color:"var(--accent-rose)"}}>
+                Will delete: <strong>{Object.entries(resetItems).filter(([,v])=>v).map(([k])=>({enrollments:"Enrollments",fees:"Fees",transactions:"Transactions",applications:"Applications",approvalQueue:"Approval Queue",results:"Results",activityLog:"Activity Log"})[k]).join(" · ")}</strong>
+                {(resetDateFrom||resetDateTo)&&<span style={{color:"var(--accent-amber)"}}> · Date: {resetDateFrom||"start"} → {resetDateTo||"today"}</span>}
+              </div>
+            )}
+
             {!resetDone ? (
               <div className="form-group">
                 <label style={{fontWeight:600,color:"var(--text-primary)"}}>Type <span style={{fontFamily:"monospace",background:"var(--bg-surface)",padding:"2px 8px",borderRadius:4,color:"var(--accent-rose)"}}>RESET</span> to confirm</label>
@@ -5648,11 +5711,11 @@ const UsersModule = ({ data, setData, onLog, embedded }) => {
                 />
                 <button
                   className="btn"
-                  style={{marginTop:12,width:"100%",padding:"12px",background:resetConfirm==="RESET"?"var(--accent-rose)":"var(--bg-surface)",color:resetConfirm==="RESET"?"#fff":"var(--text-muted)",border:"none",fontSize:14,fontWeight:600,borderRadius:8,cursor:resetConfirm==="RESET"?"pointer":"default",transition:"all 0.2s"}}
+                  style={{marginTop:12,width:"100%",padding:"12px",background:(resetConfirm==="RESET"&&Object.values(resetItems).some(Boolean))?"var(--accent-rose)":"var(--bg-surface)",color:(resetConfirm==="RESET"&&Object.values(resetItems).some(Boolean))?"#fff":"var(--text-muted)",border:"none",fontSize:14,fontWeight:600,borderRadius:8,cursor:(resetConfirm==="RESET"&&Object.values(resetItems).some(Boolean))?"pointer":"default",transition:"all 0.2s"}}
                   onClick={doReset}
-                  disabled={resetConfirm !== "RESET"}
+                  disabled={resetConfirm !== "RESET" || !Object.values(resetItems).some(Boolean)}
                 >
-                  🗑 Permanently Reset Operational Data
+                  🗑 Permanently Delete Selected Data
                 </button>
               </div>
             ) : (
@@ -7640,6 +7703,11 @@ const ProgramManagementModule = ({ data, setData, user, initialTab }) => {
 /* ─────────────────────── SYSTEM MANAGEMENT ─────────────────────── */
 const SystemManagementModule = ({ data, setData, saveToDrive, user, effectiveUser, onLog, initialTab }) => {
   const [tab, setTab] = useState(initialTab || "users");
+  const [restoreFile, setRestoreFile] = useState(null);
+  const [restorePreview, setRestorePreview] = useState(null);
+  const [restoreError, setRestoreError] = useState("");
+  const [restoreDone, setRestoreDone] = useState(false);
+  const [restoreConfirm, setRestoreConfirm] = useState("");
 
   const isAdmin = effectiveUser?.role === "admin" || SUPERADMIN_EMAILS.includes(user?.email);
 
@@ -7647,16 +7715,58 @@ const SystemManagementModule = ({ data, setData, saveToDrive, user, effectiveUse
     { key: "users", label: "👥 Users" },
     ...(isAdmin ? [{ key: "activityLog", label: "📋 Activity Log" }] : []),
     { key: "billingEntities", label: "🏦 Billing Entities" },
+    ...(isAdmin ? [{ key: "dataManagement", label: "💾 Data Management" }] : []),
   ];
+
+  const handleRestoreFile = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    setRestoreError(""); setRestorePreview(null); setRestoreConfirm("");
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      try {
+        const parsed = JSON.parse(ev.target.result);
+        // Validate it looks like an ADVEX backup
+        if (!parsed.students && !parsed.programs && !parsed.fees) {
+          setRestoreError("❌ Invalid backup file — doesn't appear to be an ADVEX SMS backup");
+          return;
+        }
+        setRestoreFile(file);
+        setRestorePreview({
+          students: (parsed.students||[]).length,
+          programs: (parsed.programs||[]).length,
+          fees: (parsed.fees||[]).length,
+          applications: (parsed.applications||[]).length,
+          agencies: (parsed.agencies||[]).length,
+          transactions: (parsed.transactions||[]).length,
+          users: (parsed.users||[]).length,
+          raw: parsed,
+        });
+      } catch {
+        setRestoreError("❌ Invalid JSON file — please select a valid backup file");
+      }
+    };
+    reader.readAsText(file);
+  };
+
+  const doRestore = async () => {
+    if (restoreConfirm !== "RESTORE" || !restorePreview) return;
+    setData(restorePreview.raw);
+    try { await Netlify.writeData(restorePreview.raw); } catch {}
+    if (onLog) onLog("Data Restore", `Restored backup: ${restoreFile?.name}`);
+    setRestoreDone(true);
+    setRestoreConfirm("");
+    setTimeout(() => { setRestoreDone(false); setRestorePreview(null); setRestoreFile(null); }, 3000);
+  };
 
   return (
     <div>
       <div className="page-header">
         <h1>System Management</h1>
-        <p>Manage users, activity logs, and billing entities</p>
+        <p>Manage users, activity logs, billing entities, and data backups</p>
       </div>
       <div className="toolbar" style={{ marginBottom: 20 }}>
-        <div style={{ display: "flex", gap: 4 }}>
+        <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
           {tabs.map(t => (
             <button key={t.key} className={`btn btn-sm ${tab === t.key ? "btn-primary" : "btn-ghost"}`} onClick={() => setTab(t.key)}>{t.label}</button>
           ))}
@@ -7665,6 +7775,97 @@ const SystemManagementModule = ({ data, setData, saveToDrive, user, effectiveUse
       {tab === "users" && <UsersModule data={data} setData={setData} onLog={onLog} embedded />}
       {tab === "activityLog" && isAdmin && <ActivityLog data={data} setData={setData} saveToDrive={saveToDrive} embedded />}
       {tab === "billingEntities" && <BillingEntitiesModule data={data} setData={setData} onLog={onLog} />}
+      {tab === "dataManagement" && isAdmin && (
+        <div style={{maxWidth:600}}>
+          {/* Backup */}
+          <div className="card" style={{marginBottom:20}}>
+            <div className="card-header"><h3>📥 Download Backup</h3></div>
+            <div className="card-body">
+              <p style={{fontSize:13,color:"var(--text-secondary)",marginBottom:16}}>Download a complete snapshot of all your data as a JSON file. Store it securely — use it to restore if anything goes wrong.</p>
+              <button className="btn btn-primary" style={{gap:8}} onClick={()=>Netlify.downloadBackup()}>
+                <Icon name="download" size={16}/>Download Full Backup
+              </button>
+              <div style={{fontSize:11,color:"var(--text-muted)",marginTop:10}}>Includes: students, programs, fees, applications, partners, users, finance, settings</div>
+            </div>
+          </div>
+
+          {/* Restore */}
+          <div className="card">
+            <div className="card-header"><h3>📤 Restore from Backup</h3></div>
+            <div className="card-body">
+              <div style={{background:"rgba(244,63,94,0.07)",border:"1px solid rgba(244,63,94,0.2)",borderRadius:8,padding:"12px 14px",marginBottom:16}}>
+                <div style={{fontSize:13,fontWeight:700,color:"var(--accent-rose)",marginBottom:4}}>⚠️ Restore will overwrite ALL current data</div>
+                <div style={{fontSize:12,color:"var(--text-secondary)"}}>All existing data will be replaced with the backup file contents. Download a current backup first.</div>
+              </div>
+
+              {/* File picker */}
+              <label style={{display:"block",marginBottom:16}}>
+                <div style={{fontSize:12,fontWeight:600,color:"var(--text-secondary)",marginBottom:8}}>Select Backup File (.json)</div>
+                <input type="file" accept=".json" onChange={handleRestoreFile}
+                  style={{fontSize:13,color:"var(--text-primary)"}}/>
+              </label>
+
+              {restoreError && (
+                <div style={{background:"rgba(244,63,94,0.1)",border:"1px solid rgba(244,63,94,0.3)",borderRadius:8,padding:"10px 14px",marginBottom:16,fontSize:13,color:"var(--accent-rose)"}}>{restoreError}</div>
+              )}
+
+              {restorePreview && !restoreDone && (
+                <>
+                  {/* Preview */}
+                  <div style={{background:"rgba(59,130,246,0.07)",border:"1px solid rgba(59,130,246,0.2)",borderRadius:8,padding:"14px 16px",marginBottom:16}}>
+                    <div style={{fontSize:13,fontWeight:700,color:"var(--accent-blue)",marginBottom:10}}>📋 Backup Contents — {restoreFile?.name}</div>
+                    <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:8}}>
+                      {[
+                        ["👤 Students", restorePreview.students],
+                        ["🎓 Programs", restorePreview.programs],
+                        ["💵 Fee Records", restorePreview.fees],
+                        ["📝 Applications", restorePreview.applications],
+                        ["🤝 Partners", restorePreview.agencies],
+                        ["💳 Transactions", restorePreview.transactions],
+                        ["👥 Users", restorePreview.users],
+                      ].map(([label, count]) => (
+                        <div key={label} style={{textAlign:"center",padding:"8px",background:"var(--bg-surface)",borderRadius:6}}>
+                          <div style={{fontSize:11,color:"var(--text-muted)"}}>{label}</div>
+                          <div style={{fontSize:18,fontWeight:700,color:"var(--accent-blue)"}}>{count}</div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Confirm */}
+                  <div className="form-group">
+                    <label style={{fontWeight:600,color:"var(--text-primary)"}}>
+                      Type <span style={{fontFamily:"monospace",background:"var(--bg-surface)",padding:"2px 8px",borderRadius:4,color:"var(--accent-rose)"}}>RESTORE</span> to confirm
+                    </label>
+                    <input
+                      value={restoreConfirm}
+                      onChange={e=>setRestoreConfirm(e.target.value)}
+                      placeholder="Type RESTORE here..."
+                      style={{fontFamily:"monospace",fontSize:14,letterSpacing:2}}
+                    />
+                    <button
+                      className="btn"
+                      style={{marginTop:12,width:"100%",padding:"12px",background:restoreConfirm==="RESTORE"?"var(--accent-blue)":"var(--bg-surface)",color:restoreConfirm==="RESTORE"?"#fff":"var(--text-muted)",border:"none",fontSize:14,fontWeight:600,borderRadius:8,cursor:restoreConfirm==="RESTORE"?"pointer":"default",transition:"all 0.2s"}}
+                      onClick={doRestore}
+                      disabled={restoreConfirm !== "RESTORE"}
+                    >
+                      📤 Restore This Backup
+                    </button>
+                  </div>
+                </>
+              )}
+
+              {restoreDone && (
+                <div style={{textAlign:"center",padding:"24px 0"}}>
+                  <div style={{fontSize:40,marginBottom:8}}>✅</div>
+                  <div style={{fontWeight:700,color:"var(--accent-emerald)"}}>Data Restored Successfully</div>
+                  <div style={{fontSize:13,color:"var(--text-muted)",marginTop:4}}>All data has been replaced with the backup</div>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
@@ -8149,11 +8350,7 @@ export default function App() {
                 <div className="role">{previewRole ? `previewing: ${previewRole}` : `${user.role} • ${user.email?.split("@")[0]}`}</div>
               </div>
             </div>
-            {user.role === "admin" && (
-              <button className="nav-item" onClick={() => Netlify.downloadBackup()} style={{color:"var(--accent-emerald)"}}>
-                <Icon name="download" size={18} />Backup Data
-              </button>
-            )}
+
             {SUPERADMIN_EMAILS.includes(user.email) && (
               <button className="nav-item" onClick={() => setShowChangePassword(true)} style={{color:"var(--text-muted)"}}>
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
