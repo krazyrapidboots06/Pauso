@@ -14,12 +14,12 @@ function fixPem(raw) {
   return `-----BEGIN RSA PRIVATE KEY-----\n${body}\n-----END RSA PRIVATE KEY-----`;
 }
 
-function buildSign(params, rawPem) {
+function buildSign(paramsToSign, rawPem) {
   const pem = fixPem(rawPem);
-  const sortedStr = Object.keys(params)
-    .filter(k => k !== "sign" && params[k] !== "" && params[k] !== undefined && params[k] !== null)
+  const sortedStr = Object.keys(paramsToSign)
+    .filter(k => paramsToSign[k] !== "" && paramsToSign[k] !== undefined && paramsToSign[k] !== null)
     .sort()
-    .map(k => `${k}=${params[k]}`)
+    .map(k => `${k}=${paramsToSign[k]}`)
     .join("&");
   console.log("[Ksher] Sign string:", sortedStr);
   const signer = crypto.createSign("SHA256");
@@ -47,8 +47,8 @@ export const handler = async (event) => {
     const orderCode = String(orderNo).replace(/[^a-zA-Z0-9]/g, "").slice(0, 32) || `ORD${Date.now()}`;
     const siteBase  = "https://sms.advex.ac.th";
 
-    // All redirect/refer URLs must be simple — no ? or & (breaks signature)
-    const params = {
+    // Params included in SIGNATURE (required core params only)
+    const paramsForSign = {
       appid:                 APP_ID,
       channel_list:          "promptpay,card,linepay,truemoney,airpay",
       fee_type:              String(currency).toUpperCase(),
@@ -58,17 +58,18 @@ export const handler = async (event) => {
       mch_redirect_url_fail: siteBase,
       nonce_str,
       product_name:          String(productName).slice(0, 64),
-      refer_url:             siteBase,   // ← required, simple URL no query string
       total_fee:             String(Math.round(Number(amount) * 100)),
+      // ⚠️ refer_url excluded from sign — Ksher does NOT include it in signature verification
     };
 
-    params.sign = buildSign(params, PRIV_KEY);
+    const sign = buildSign(paramsForSign, PRIV_KEY);
 
-    const formBody = Object.entries(params)
+    // All params sent to Ksher (including optional refer_url + sign)
+    const formBody = Object.entries({ ...paramsForSign, refer_url: siteBase, sign })
       .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`)
       .join("&");
 
-    console.log("[Ksher] Calling API, orderCode:", orderCode, "total_fee:", params.total_fee);
+    console.log("[Ksher] Calling API, orderCode:", orderCode, "total_fee:", paramsForSign.total_fee);
 
     const ksherRes = await fetch(KSHER_URL, {
       method:  "POST",
