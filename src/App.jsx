@@ -138,7 +138,7 @@ const defaultData = () => ({
   approvalQueue: [],
   activityLog: [],
   billingEntities: [
-    { id: "BE-001", name: "ADVEX Management School (Thailand)", country: "TH", currency: "THB", gateway: "stripe", taxId: "", address: "Bangkok, Thailand", active: true },
+    { id: "BE-001", name: "ADVEX Management School (Thailand)", country: "TH", currency: "THB", gateway: "stripe_th", taxId: "", address: "Bangkok, Thailand", active: true },
     { id: "BE-002", name: "ADVEX Management School (Hong Kong)", country: "HK", currency: "HKD", gateway: "stripe", taxId: "", address: "Hong Kong", active: false },
   ],
   users: [
@@ -2934,7 +2934,7 @@ const FeesModule = ({ data, setData, onLog, embedded }) => {
                 <div style={{display:"flex",alignItems:"center",gap:6,flex:1}}>
                   <span style={{fontSize:12,color:"var(--text-muted)"}}>Currency:</span>
                   <span style={{fontWeight:700,fontSize:14,color:"var(--text-primary)"}}>{form.currency||"THB"}</span>
-                  {form.billingEntityId && (()=>{ const be=(data.billingEntities||[]).find(b=>b.id===form.billingEntityId); return be ? <span style={{fontSize:11,padding:"2px 8px",background:"rgba(16,185,129,0.1)",color:"var(--accent-emerald)",borderRadius:10,fontWeight:600,marginLeft:4}}>{be.gateway==="ksher"?"🔗 PromptPay":be.gateway==="stripe"?"💳 Stripe":be.gateway==="airwallex"?"🌐 Airwallex":"🏦 Manual"}</span> : null; })()}
+                  {form.billingEntityId && (()=>{ const be=(data.billingEntities||[]).find(b=>b.id===form.billingEntityId); return be ? <span style={{fontSize:11,padding:"2px 8px",background:"rgba(16,185,129,0.1)",color:"var(--accent-emerald)",borderRadius:10,fontWeight:600,marginLeft:4}}>{be.gateway==="stripe_th"?"💳 Stripe TH":be.gateway==="ksher"?"🔗 PromptPay":be.gateway==="stripe"?"💳 Stripe":be.gateway==="airwallex"?"🌐 Airwallex":"🏦 Manual"}</span> : null; })()}
                 </div>
               </div>
             </div>
@@ -3009,7 +3009,7 @@ const FeesModule = ({ data, setData, onLog, embedded }) => {
                 <div style={{display:"flex",alignItems:"center",gap:6,flex:1}}>
                   <span style={{fontSize:12,color:"var(--text-muted)"}}>Currency:</span>
                   <span style={{fontWeight:700,fontSize:14,color:"var(--text-primary)"}}>{form.currency||"THB"}</span>
-                  {form.billingEntityId && (()=>{ const be=(data.billingEntities||[]).find(b=>b.id===form.billingEntityId); return be ? <span style={{fontSize:11,padding:"2px 8px",background:"rgba(16,185,129,0.1)",color:"var(--accent-emerald)",borderRadius:10,fontWeight:600,marginLeft:4}}>{be.gateway==="ksher"?"🔗 PromptPay":be.gateway==="stripe"?"💳 Stripe":be.gateway==="airwallex"?"🌐 Airwallex":"🏦 Manual"}</span> : null; })()}
+                  {form.billingEntityId && (()=>{ const be=(data.billingEntities||[]).find(b=>b.id===form.billingEntityId); return be ? <span style={{fontSize:11,padding:"2px 8px",background:"rgba(16,185,129,0.1)",color:"var(--accent-emerald)",borderRadius:10,fontWeight:600,marginLeft:4}}>{be.gateway==="stripe_th"?"💳 Stripe TH":be.gateway==="ksher"?"🔗 PromptPay":be.gateway==="stripe"?"💳 Stripe":be.gateway==="airwallex"?"🌐 Airwallex":"🏦 Manual"}</span> : null; })()}
                 </div>
               </div>
             </div>
@@ -5923,6 +5923,7 @@ function StudentApplicationForm({ programs, awardBodies, billingEntities, onClos
   // Billing Entity for this program → determines payment gateway
   const appBillingEntity = (billingEntities || []).find(be => be.id === selectedProgram?.billingEntityId) || null;
   const appGateway = appBillingEntity?.gateway || "stripe";
+  const appIsThaiStripe = appGateway === "stripe_th" || appBillingEntity?.id === "BE-001";
   const appSurcharge = Number(appBillingEntity?.cardSurcharge || 0);
 
   // Debug: log what we found (remove after testing)
@@ -5963,9 +5964,9 @@ function StudentApplicationForm({ programs, awardBodies, billingEntities, onClos
     const initCard = () => {
       if (!window.Stripe) { setTimeout(initCard, 150); return; }
       if (stripeRef.current) return;
-      // Choose publishable key based on billing entity gateway country
-      const isThailand = appBillingEntity?.country === "TH" || appBillingEntity?.currency === "THB";
-      const pk = isThailand ? STRIPE_TH_PK : (localStorage.getItem("stripePk") || STRIPE_HK_PK);
+      // Choose publishable key: stripe_th or BE-001 → TH key, else HK key
+      const isThaiStripe = appBillingEntity?.gateway === "stripe_th" || appBillingEntity?.id === "BE-001";
+      const pk = isThaiStripe ? STRIPE_TH_PK : (localStorage.getItem("stripePk") || STRIPE_HK_PK);
       if (!pk) { setCardError("Stripe not configured. Please set Publishable Key in Finance → Settings."); return; }
       const stripe = window.Stripe(pk);
       stripeRef.current = stripe;
@@ -5991,7 +5992,7 @@ function StudentApplicationForm({ programs, awardBodies, billingEntities, onClos
       const res = await fetch("/.netlify/functions/create-payment-intent", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ amount: appFee, currency: feeCurrency.toLowerCase(), description: `Application Fee — ${form.firstName} ${form.lastName}`, email: form.email, entity: appBillingEntity?.country === "TH" ? "th" : "hk" })
+        body: JSON.stringify({ amount: appFee, currency: feeCurrency.toLowerCase(), description: `Application Fee — ${form.firstName} ${form.lastName}`, email: form.email, billingEntityId: appBillingEntity?.id || "", gateway: appBillingEntity?.gateway || "stripe" })
       });
       if (!res.ok) {
         const errData = await res.json().catch(() => ({}));
@@ -7473,7 +7474,8 @@ const sendEmail = async (type, application, data, extra = {}) => {
 
 /* ─────────────────────── BILLING ENTITIES MODULE ─────────────────────── */
 const GATEWAY_OPTIONS = [
-  { value: "stripe", label: "Stripe (Card / International)", currency: "HKD", country: "HK" },
+  { value: "stripe", label: "Stripe (HKD / International)", currency: "HKD", country: "HK" },
+  { value: "stripe_th", label: "Stripe Thailand (THB)", currency: "THB", country: "TH" },
   { value: "airwallex", label: "Airwallex (Intl Wire)", currency: "HKD", country: "HK" },
   { value: "manual", label: "Manual (Bank Transfer)", currency: "", country: "" },
 ];
