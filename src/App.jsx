@@ -5963,8 +5963,10 @@ function StudentApplicationForm({ programs, awardBodies, billingEntities, onClos
     const initCard = () => {
       if (!window.Stripe) { setTimeout(initCard, 150); return; }
       if (stripeRef.current) return;
-      const pk = localStorage.getItem("stripePk") || STRIPE_PUBLISHABLE_KEY;
-      if (!pk) { setCardError("Stripe not configured. Please set Publishable Key in Moodle Sync → Stripe Integration."); return; }
+      // Choose publishable key based on billing entity gateway country
+      const isThailand = appBillingEntity?.country === "TH" || appBillingEntity?.currency === "THB";
+      const pk = isThailand ? STRIPE_TH_PK : (localStorage.getItem("stripePk") || STRIPE_HK_PK);
+      if (!pk) { setCardError("Stripe not configured. Please set Publishable Key in Finance → Settings."); return; }
       const stripe = window.Stripe(pk);
       stripeRef.current = stripe;
       const elements = stripe.elements({ locale: "en" });
@@ -5989,7 +5991,7 @@ function StudentApplicationForm({ programs, awardBodies, billingEntities, onClos
       const res = await fetch("/.netlify/functions/create-payment-intent", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ amount: appFee, currency: feeCurrency.toLowerCase(), description: `Application Fee — ${form.firstName} ${form.lastName}`, email: form.email })
+        body: JSON.stringify({ amount: appFee, currency: feeCurrency.toLowerCase(), description: `Application Fee — ${form.firstName} ${form.lastName}`, email: form.email, entity: appBillingEntity?.country === "TH" ? "th" : "hk" })
       });
       if (!res.ok) {
         const errData = await res.json().catch(() => ({}));
@@ -6616,9 +6618,11 @@ function StudentApplicationForm({ programs, awardBodies, billingEntities, onClos
 
 
 /* ─────────────────────── APPLICATIONS MODULE (ADMIN) ─────────────────────── */
-const STRIPE_PUBLISHABLE_KEY = localStorage.getItem("stripePk") || "";
+const STRIPE_HK_PK = localStorage.getItem("stripePk") || "";
+const STRIPE_TH_PK = "pk_live_51OGzYtE9jVF3WdmlpJSPdinHa6yZBM4Dj4hwiBDHRRXsou6SZXNqTsOXXivzsSVKyi9eUvc1dRPQnW0FRg4zgOlU00xKDlM2n1";
+const STRIPE_PUBLISHABLE_KEY = STRIPE_HK_PK; // legacy alias
 const NETLIFY_SITE_ID = "46e9825c-e859-401c-abaa-a4cc17fde997";
-const NETLIFY_API_TOKEN = "nfp_woR3GfcBzjQEeTVu3VMJaL4UvvXsfVd87b36";
+const NETLIFY_API_TOKEN = ""; // Set via Netlify env vars only
 
 const ApplicationsModule = ({ data, setData, onEmail, embedded }) => {
   const [search, setSearch] = useState("");
