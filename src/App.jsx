@@ -3121,6 +3121,26 @@ const FinanceModule = ({ data, setData, embedded }) => {
   const openAddTxn = () => { setForm({ date: new Date().toISOString().slice(0, 10), type: "Expense", category: "", description: "", amount: "", account: coa[0]?.name || "Main Account", billingEntityId: entityFilter !== "all" ? entityFilter : (billingEntities[0]?.id || ""), attachment: null }); setModal("addTxn"); };
   const saveTxn = () => { const { attachment, ...rest } = form; setData(d => ({ ...d, transactions: [{ ...rest, id: genId("TXN"), amount: Number(rest.amount), attachment: attachment || null }, ...(d.transactions || [])] })); setModal(null); };
   const removeTxn = (id) => { if (confirm("Delete?")) setData(d => ({ ...d, transactions: (d.transactions || []).filter(t => t.id !== id) })); };
+  const reverseTxn = (t) => {
+    if (t.category === "Reversal") { alert("Cannot reverse a reversal entry."); return; }
+    if (t.description?.startsWith("[REVERSED]")) { alert("This transaction has already been reversed."); return; }
+    if (!confirm(`Reverse "${t.description}"?
+
+This will create a counter-entry to cancel this transaction.`)) return;
+    const reversal = {
+      id: genId("TXN"),
+      date: new Date().toISOString().slice(0, 10),
+      type: t.type === "Income" ? "Expense" : "Income",
+      category: "Reversal",
+      description: `[REVERSED] ${t.description}`,
+      amount: t.amount,
+      account: t.account,
+      billingEntityId: t.billingEntityId || "",
+      reversedFrom: t.id,
+      attachment: null,
+    };
+    setData(d => ({ ...d, transactions: [reversal, ...(d.transactions || [])] }));
+  };
   const openAddCOA = () => { setCoaForm({ code: "", name: "", type: "Asset", billingEntityId: entityFilter !== "all" ? entityFilter : "" }); setModal("addCOA"); };
   const saveCOA = () => { setData(d => ({ ...d, chartOfAccounts: [...(d.chartOfAccounts || []), { ...coaForm, id: genId("COA"), status: "Active" }] })); setModal(null); };
   const removeCOA = (id) => { if (confirm("Remove this account?")) setData(d => ({ ...d, chartOfAccounts: (d.chartOfAccounts || []).filter(c => c.id !== id) })); };
@@ -3203,13 +3223,27 @@ const FinanceModule = ({ data, setData, embedded }) => {
             filteredTxn.sort((a,b)=>b.date.localeCompare(a.date)).map(t => {
               const ent = billingEntities.find(e=>e.id===t.billingEntityId);
               return (
-                <tr key={t.id}>
-                  <td>{t.date}</td><td style={{color:"var(--text-primary)"}}>{t.description}</td><td>{t.category}</td>
+                <tr key={t.id} style={{opacity:t.category==="Reversal"||t.description?.startsWith("[REVERSED]")?0.65:1,background:t.category==="Reversal"?"rgba(244,63,94,0.03)":""}}>
+                  <td>{t.date}</td>
+                  <td style={{color:"var(--text-primary)"}}>
+                    {t.category==="Reversal"&&<span style={{fontSize:10,background:"rgba(244,63,94,0.12)",color:"var(--accent-rose)",borderRadius:4,padding:"1px 5px",marginRight:5,fontWeight:600}}>REVERSAL</span>}
+                    {t.description}
+                  </td>
+                  <td>{t.category}</td>
                   <td><Badge type={t.type.toLowerCase()}>{t.type}</Badge></td>
                   <td style={{fontSize:11,color:"var(--text-muted)"}}>{ent?.name||"—"}</td>
                   <td>{t.account}</td>
                   <td className="text-right" style={{fontWeight:600,color:t.type==="Income"?"var(--accent-emerald)":"var(--accent-rose)"}}>{t.type==="Income"?"+":"-"}{formatCurrency(t.amount)}</td>
-                  <td><button className="btn-icon" onClick={()=>removeTxn(t.id)} style={{color:"var(--accent-rose)"}}><Icon name="trash" size={14}/></button></td>
+                  <td>
+                    <div style={{display:"flex",gap:4,justifyContent:"flex-end",alignItems:"center"}}>
+                      {t.category!=="Reversal"&&!t.description?.startsWith("[REVERSED]")&&(
+                        <button className="btn-icon" title="Reverse transaction" onClick={()=>reverseTxn(t)} style={{color:"var(--accent-amber)"}}>
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-3.41"/></svg>
+                        </button>
+                      )}
+                      <button className="btn-icon" onClick={()=>removeTxn(t.id)} style={{color:"var(--accent-rose)"}}><Icon name="trash" size={14}/></button>
+                    </div>
+                  </td>
                 </tr>
               );
             })}
