@@ -8004,7 +8004,6 @@ export default function App() {
     partnershipStaff: [
       { key: "agency", label: "Partners", icon: "agency" },
       { key: "agencyPortal", label: "Partner Portal", icon: "agency" },
-      { key: "approvalQueue", label: `Approval Queue${(data.approvalQueue||[]).filter(q=>q.status==="pending").length>0?" ●":""}`, icon: "check" },
       { key: "reports", label: "Reports", icon: "fees" },
     ],
     accountantStaff: [
