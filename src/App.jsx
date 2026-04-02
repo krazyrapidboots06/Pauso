@@ -5933,6 +5933,18 @@ function StudentApplicationForm({ programs, awardBodies, onClose }) {
   const feeCurrency = selectedProgram?.feeCurrency || "HKD";
   const hasFee = appFee > 0;
 
+  // Billing Entity for this program → determines payment gateway
+  const programBE = (programs||[]).find ? null : null; // placeholder
+  const appBillingEntity = (programs || []).reduce((found, p) => {
+    if (found) return found;
+    if (p.id === selectedProgram?.id && p.billingEntityId) {
+      return (data?.billingEntities || []).find(be => be.id === p.billingEntityId) || null;
+    }
+    return null;
+  }, null) || (data?.billingEntities || []).find(be => be.id === selectedProgram?.billingEntityId) || null;
+  const appGateway = appBillingEntity?.gateway || "stripe";
+  const appSurcharge = Number(appBillingEntity?.cardSurcharge || 0);
+
   // Pre-fetch THB equivalent when entering step 5
   useEffect(() => {
     if (step !== 5 || !hasFee || feeCurrency === "THB") return;
@@ -6503,10 +6515,17 @@ function StudentApplicationForm({ programs, awardBodies, onClose }) {
                 {/* Method selector */}
                 <div style={{ fontSize: 13, fontWeight: 700, color: "#1E293B", marginBottom: 12 }}>Select Payment Method</div>
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 24 }}>
-                  {[
-                    { key: "card", icon: "💳", label: "Pay by Card", sub: "Visa, Mastercard via Stripe" },
-                    { key: "slip", icon: "📎", label: "Upload Slip", sub: "Bank transfer / QR payment" }
-                  ].map(opt => (
+                  {(appGateway === "ksher"
+                    ? [
+                        { key: "promptpay", icon: "🇹🇭", label: "PromptPay / QR", sub: `Ksher${appSurcharge>0?` (+${appSurcharge}% surcharge)`:""}` },
+                        { key: "card", icon: "💳", label: "Pay by Card", sub: `Visa, Mastercard via Ksher${appSurcharge>0?` (+${appSurcharge}% surcharge)`:""}` },
+                        { key: "slip", icon: "📎", label: "Upload Slip", sub: "Bank transfer / QR payment" },
+                      ]
+                    : [
+                        { key: "card", icon: "💳", label: "Pay by Card", sub: "Visa, Mastercard via Stripe" },
+                        { key: "slip", icon: "📎", label: "Upload Slip", sub: "Bank transfer / QR payment" },
+                      ]
+                  ).map(opt => (
                     <div key={opt.key} onClick={() => { setPayMethod(opt.key); setCardError(""); setSlipPreview(null); }}
                       style={{ border: `2px solid ${payMethod === opt.key ? "#3B82F6" : "#E2E8F0"}`, borderRadius: 14, padding: "20px 16px", cursor: "pointer", background: payMethod === opt.key ? "#EFF6FF" : "#fff", transition: "all 0.15s", textAlign: "center" }}>
                       <div style={{ fontSize: 32, marginBottom: 10 }}>{opt.icon}</div>
@@ -6515,6 +6534,43 @@ function StudentApplicationForm({ programs, awardBodies, onClose }) {
                     </div>
                   ))}
                 </div>
+
+                {/* PromptPay via Ksher */}
+                {payMethod === "promptpay" && (
+                  <div style={{background:"#fff",border:"1.5px solid #E2E8F0",borderRadius:14,padding:"22px",marginBottom:16}}>
+                    <div style={{fontSize:13,fontWeight:700,color:"#1E293B",marginBottom:12}}>🇹🇭 PromptPay / QR Payment</div>
+                    {appSurcharge>0&&(
+                      <div style={{background:"#FFF7ED",border:"1px solid #FED7AA",borderRadius:8,padding:"8px 12px",marginBottom:12,fontSize:12,color:"#9A3412"}}>
+                        Card surcharge {appSurcharge}% applies · Total: {feeCurrency} {Math.round(appFee*(1+appSurcharge/100)).toLocaleString()}
+                      </div>
+                    )}
+                    <button onClick={async()=>{
+                      setPayLoading(true);
+                      try {
+                        const totalAmt = appSurcharge>0 ? Math.round(appFee*(1+appSurcharge/100)) : appFee;
+                        const res = await fetch("/.netlify/functions/create-ksher-payment",{
+                          method:"POST",headers:{"Content-Type":"application/json"},
+                          body:JSON.stringify({studentId:form.email,amount:totalAmt,currency:"THB",orderNo:"APP-"+Date.now().toString(36).toUpperCase().slice(-6),productName:`Application Fee — ${selectedProgram?.name||""}`})
+                        });
+                        const d = await res.json();
+                        if (d.pay_url) {
+                          window.open(d.pay_url,"_blank");
+                          // Mark as pending slip upload after redirect
+                          setPayMethod("slip");
+                        } else {
+                          alert("Ksher error: "+(d.error||"Unknown"));
+                        }
+                      } catch(e){ alert("Payment error: "+e.message); }
+                      setPayLoading(false);
+                    }} disabled={payLoading}
+                      style={{width:"100%",padding:"14px",background:payLoading?"#94A3B8":"linear-gradient(135deg,#0EA5E9,#0284C7)",border:"none",borderRadius:10,color:"#fff",fontSize:15,fontWeight:700,cursor:payLoading?"not-allowed":"pointer",fontFamily:"var(--font-body)",display:"flex",alignItems:"center",justifyContent:"center",gap:8}}>
+                      {payLoading?"Opening payment…":`🔗 Pay ${feeCurrency} ${appSurcharge>0?Math.round(appFee*(1+appSurcharge/100)).toLocaleString():appFee.toLocaleString()} via PromptPay`}
+                    </button>
+                    <div style={{marginTop:10,fontSize:11,color:"#94A3B8",textAlign:"center"}}>
+                      Opens Ksher secure payment page · After payment, upload your slip below to confirm
+                    </div>
+                  </div>
+                )}
 
                 {/* Stripe Card */}
                 {payMethod === "card" && (
@@ -6528,7 +6584,7 @@ function StudentApplicationForm({ programs, awardBodies, onClose }) {
                     )}
                     <button onClick={payByCard} disabled={payLoading}
                       style={{ marginTop: 18, width: "100%", padding: "14px", background: payLoading ? "#94A3B8" : "linear-gradient(135deg,#3B82F6,#2563EB)", border: "none", borderRadius: 10, color: "#fff", fontSize: 15, fontWeight: 700, cursor: payLoading ? "not-allowed" : "pointer", fontFamily: "var(--font-body)", display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
-                      {payLoading ? "Processing…" : `🔒 Pay ${feeCurrency} ${(appFee * 1.05).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                      {payLoading ? "Processing…" : `🔒 Pay ${feeCurrency} ${appSurcharge>0?(appFee*(1+appSurcharge/100)).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}):(appFee*1.05).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}`}
                     </button>
                     <div style={{ marginTop: 10, fontSize: 11, color: "#94A3B8", textAlign: "center" }}>
                       Includes 5% processing fee · 🔒 Secured by Stripe — card details never stored
