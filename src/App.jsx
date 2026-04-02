@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
+import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import * as Auth from "./services/auth.js";
 import * as Netlify from "./services/netlify.js";
 
@@ -3057,6 +3057,7 @@ const COA_TYPES = ["Asset", "Liability", "Equity", "Revenue", "Expense"];
 
 const FinanceModule = ({ data, setData }) => {
   const [tab, setTab] = useState("transactions");
+  const [entityFilter, setEntityFilter] = useState("all"); // "all" or billingEntityId
   const [stripePk, setStripePk] = useState(localStorage.getItem("stripePk")||"");
   const [stripeSaved, setStripeSaved] = useState(!!localStorage.getItem("stripePk"));
   const [txnFilter, setTxnFilter] = useState("all");
@@ -3068,23 +3069,34 @@ const FinanceModule = ({ data, setData }) => {
   const fees = data.fees || [];
   const coa = data.chartOfAccounts || [];
   const students = data.students || [];
+  const programs = data.programs || [];
+  const billingEntities = data.billingEntities || [];
 
-  const totalIncome = transactions.filter(t => t.type === "Income").reduce((s, t) => s + t.amount, 0);
-  const totalExpense = transactions.filter(t => t.type === "Expense").reduce((s, t) => s + t.amount, 0);
+  // ── Entity-scoped helpers ──
+  const scopedTxns = entityFilter === "all" ? transactions : transactions.filter(t => t.billingEntityId === entityFilter);
+  const scopedFees = entityFilter === "all" ? fees : fees.filter(f => {
+    const prog = programs.find(p => p.id === f.programId);
+    return prog?.billingEntityId === entityFilter;
+  });
 
-  // AR = unpaid student fees
-  const arItems = fees.filter(f => f.paid < f.amount).map(f => {
+  const totalIncome = scopedTxns.filter(t => t.type === "Income").reduce((s, t) => s + t.amount, 0);
+  const totalExpense = scopedTxns.filter(t => t.type === "Expense").reduce((s, t) => s + t.amount, 0);
+
+  // Revenue from fees collected (scoped)
+  const feeRevenue = scopedFees.reduce((s, f) => s + (f.paid || 0), 0);
+
+  // AR = unpaid student fees (scoped)
+  const arItems = scopedFees.filter(f => (f.paid || 0) < f.amount).map(f => {
     const stu = students.find(s => s.id === f.studentId);
-    return { ...f, studentName: stu ? `${stu.firstName} ${stu.lastName}` : f.studentId, outstanding: f.amount - f.paid };
+    return { ...f, studentName: stu ? `${stu.firstName} ${stu.lastName}` : f.studentId, outstanding: f.amount - (f.paid || 0) };
   });
   const totalAR = arItems.reduce((s, f) => s + f.outstanding, 0);
 
-  // AP = partner commissions owed — supports % and fixed, with per-program overrides
+  // AP = partner commissions owed
   const apItems = (data.agencies || []).map(a => {
     const agencyStudents = students.filter(s => s.agencyId === a.id);
-    // Group paid fees by program for per-program commission calc
     const paidByProg = {};
-    agencyStudents.forEach(stu => { fees.filter(f=>f.studentId===stu.id).forEach(f=>{ const k=f.programId||"__none__"; paidByProg[k]=(paidByProg[k]||0)+f.paid; }); });
+    agencyStudents.forEach(stu => { scopedFees.filter(f=>f.studentId===stu.id).forEach(f=>{ const k=f.programId||"__none__"; paidByProg[k]=(paidByProg[k]||0)+(f.paid||0); }); });
     const paidFees = Object.values(paidByProg).reduce((s,v)=>s+v,0);
     let commissionDue = 0;
     if ((a.programCommissions||[]).length > 0) {
@@ -3096,49 +3108,84 @@ const FinanceModule = ({ data, setData }) => {
     } else {
       commissionDue = a.commissionType==="fixed" ? Number(a.commission||0) * agencyStudents.length : Math.round(paidFees * Number(a.commission||0) / 100);
     }
-    const commissionPaid = transactions.filter(t => t.type === "Expense" && t.category === "Commission" && t.description?.includes(a.id)).reduce((s, t) => s + t.amount, 0);
-    const commLabel = a.commissionType==="fixed" ? `฿${Number(a.commission||0).toLocaleString()} fixed` : `${a.commission||0}%`;
-    return { agencyId: a.id, agencyName: a.name, commission: a.commission, commissionType: a.commissionType||"percent", commLabel, paidFees, commissionDue, commissionPaid, outstanding: commissionDue - commissionPaid };
+    const commissionPaid = scopedTxns.filter(t => t.type === "Expense" && t.category === "Commission" && t.description?.includes(a.id)).reduce((s, t) => s + t.amount, 0);
+    return { agencyId: a.id, agencyName: a.name, commission: a.commission, commissionType: a.commissionType||"percent", paidFees, commissionDue, commissionPaid, outstanding: commissionDue - commissionPaid };
   }).filter(a => a.paidFees > 0 || a.commissionDue > 0);
   const totalAP = apItems.reduce((s, a) => s + Math.max(0, a.outstanding), 0);
 
-  // Transactions filtered
-  const filteredTxn = txnFilter === "all" ? transactions : transactions.filter(t => t.type.toLowerCase() === txnFilter);
+  // Transactions filtered by type
+  const filteredTxn = txnFilter === "all" ? scopedTxns : scopedTxns.filter(t => t.type.toLowerCase() === txnFilter);
 
-  // Transaction CRUD
-  const openAddTxn = () => { setForm({ date: new Date().toISOString().slice(0, 10), type: "Expense", category: "", description: "", amount: "", account: coa[0]?.name || "Main Account", attachment: null }); setModal("addTxn"); };
+  // CRUD
+  const openAddTxn = () => { setForm({ date: new Date().toISOString().slice(0, 10), type: "Expense", category: "", description: "", amount: "", account: coa[0]?.name || "Main Account", billingEntityId: entityFilter !== "all" ? entityFilter : (billingEntities[0]?.id || ""), attachment: null }); setModal("addTxn"); };
   const saveTxn = () => { const { attachment, ...rest } = form; setData(d => ({ ...d, transactions: [{ ...rest, id: genId("TXN"), amount: Number(rest.amount), attachment: attachment || null }, ...(d.transactions || [])] })); setModal(null); };
   const removeTxn = (id) => { if (confirm("Delete?")) setData(d => ({ ...d, transactions: (d.transactions || []).filter(t => t.id !== id) })); };
-
-  // COA CRUD
-  const openAddCOA = () => { setCoaForm({ code: "", name: "", type: "Asset" }); setModal("addCOA"); };
+  const openAddCOA = () => { setCoaForm({ code: "", name: "", type: "Asset", billingEntityId: entityFilter !== "all" ? entityFilter : "" }); setModal("addCOA"); };
   const saveCOA = () => { setData(d => ({ ...d, chartOfAccounts: [...(d.chartOfAccounts || []), { ...coaForm, id: genId("COA"), status: "Active" }] })); setModal(null); };
   const removeCOA = (id) => { if (confirm("Remove this account?")) setData(d => ({ ...d, chartOfAccounts: (d.chartOfAccounts || []).filter(c => c.id !== id) })); };
 
-  // Report: income vs expense by category
+  // Scoped COA
+  const scopedCOA = entityFilter === "all" ? coa : coa.filter(c => !c.billingEntityId || c.billingEntityId === entityFilter);
+
+  // P&L per entity builder
+  const buildPL = (eid) => {
+    const etxns = eid === "all" ? transactions : transactions.filter(t => t.billingEntityId === eid);
+    const efees = eid === "all" ? fees : fees.filter(f => { const p = programs.find(pr=>pr.id===f.programId); return p?.billingEntityId === eid; });
+    const revenue = efees.reduce((s,f)=>s+(f.paid||0),0);
+    const otherIncome = etxns.filter(t=>t.type==="Income").reduce((s,t)=>s+t.amount,0);
+    const expenses = etxns.filter(t=>t.type==="Expense").reduce((s,t)=>s+t.amount,0);
+    const byExpCat = {};
+    etxns.filter(t=>t.type==="Expense").forEach(t=>{ byExpCat[t.category||"Other"]=(byExpCat[t.category||"Other"]||0)+t.amount; });
+    const grossProfit = revenue - expenses;
+    const netProfit = revenue + otherIncome - expenses;
+    return { revenue, otherIncome, expenses, byExpCat, grossProfit, netProfit };
+  };
+
+  // Category breakdowns for reports
   const incomeByCategory = {};
   const expenseByCategory = {};
-  transactions.forEach(t => {
+  scopedTxns.forEach(t => {
     const cat = t.category || "Other";
     if (t.type === "Income") incomeByCategory[cat] = (incomeByCategory[cat] || 0) + t.amount;
     else expenseByCategory[cat] = (expenseByCategory[cat] || 0) + t.amount;
   });
 
+  const entityName = entityFilter === "all" ? "All Entities" : (billingEntities.find(e=>e.id===entityFilter)?.name || entityFilter);
+
+  // ── Entity Selector Bar ──
+  const EntityBar = () => (
+    <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:20,padding:"10px 14px",background:"var(--bg-surface)",borderRadius:8,border:"1px solid var(--border)"}}>
+      <span style={{fontSize:12,fontWeight:600,color:"var(--text-muted)",whiteSpace:"nowrap"}}>🏦 Entity:</span>
+      <div style={{display:"flex",gap:4,flexWrap:"wrap"}}>
+        <button className={`btn btn-sm ${entityFilter==="all"?"btn-primary":"btn-ghost"}`} onClick={()=>setEntityFilter("all")}>All Entities</button>
+        {billingEntities.filter(e=>e.active!==false).map(e=>(
+          <button key={e.id} className={`btn btn-sm ${entityFilter===e.id?"btn-primary":"btn-ghost"}`} onClick={()=>setEntityFilter(e.id)}>{e.name}</button>
+        ))}
+      </div>
+      {entityFilter !== "all" && (
+        <span style={{marginLeft:"auto",fontSize:11,color:"var(--accent-blue)",fontWeight:600,background:"rgba(59,130,246,0.1)",padding:"2px 8px",borderRadius:4}}>{entityName}</span>
+      )}
+    </div>
+  );
+
   return (
     <div>
       {!modal && (<>
-      <div className="page-header"><h1>Finance & Accounting</h1><p>Track income, expenses, AR/AP, and chart of accounts</p></div>
+      <div className="page-header"><h1>Finance & Accounting</h1><p>Track income, expenses, AR/AP, and chart of accounts by entity</p></div>
+
+      <EntityBar />
+
       <div className="stat-grid">
-        <div className="stat-card stat-emerald"><div className="label">Total Income</div><div className="value">{formatCurrency(totalIncome)}</div></div>
+        <div className="stat-card stat-emerald"><div className="label">Fee Revenue</div><div className="value">{formatCurrency(feeRevenue)}</div></div>
+        <div className="stat-card stat-blue"><div className="label">Other Income</div><div className="value">{formatCurrency(totalIncome)}</div></div>
         <div className="stat-card stat-rose"><div className="label">Total Expenses</div><div className="value">{formatCurrency(totalExpense)}</div></div>
-        <div className="stat-card stat-blue"><div className="label">Net Balance</div><div className="value">{formatCurrency(totalIncome - totalExpense)}</div></div>
         <div className="stat-card stat-amber"><div className="label">AR Outstanding</div><div className="value">{formatCurrency(totalAR)}</div></div>
       </div>
 
       <div className="toolbar" style={{ marginBottom: 20 }}>
         <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
-          {[["transactions", "Transactions"], ["ar", "Receivables (AR)"], ["ap", "Payables (AP)"], ["coa", "Chart of Accounts"], ["reports", "Reports"], ["settings", "⚙ Settings"]].map(([k, label]) => (
-            <button key={k} className={`btn btn-sm ${tab === k ? "btn-primary" : "btn-ghost"}`} onClick={() => setTab(k)}>{label}</button>
+          {[["transactions","Transactions"],["ar","Receivables (AR)"],["ap","Payables (AP)"],["coa","Chart of Accounts"],["pl","P&L Statement"],["reports","Reports"],["settings","⚙ Settings"]].map(([k,label]) => (
+            <button key={k} className={`btn btn-sm ${tab===k?"btn-primary":"btn-ghost"}`} onClick={()=>setTab(k)}>{label}</button>
           ))}
         </div>
       </div>
@@ -3147,15 +3194,24 @@ const FinanceModule = ({ data, setData }) => {
       {tab === "transactions" && (
         <div>
           <div className="toolbar">
-            <div style={{ display: "flex", gap: 4 }}>{["all", "income", "expense"].map(t => (<button key={t} className={`btn btn-sm ${txnFilter === t ? "btn-primary" : "btn-ghost"}`} onClick={() => setTxnFilter(t)} style={{ textTransform: "capitalize" }}>{t}</button>))}</div>
-            <div style={{ flex: 1 }} /><button className="btn btn-primary" onClick={openAddTxn}><Icon name="plus" size={16} />Add Transaction</button>
+            <div style={{display:"flex",gap:4}}>{["all","income","expense"].map(t=>(<button key={t} className={`btn btn-sm ${txnFilter===t?"btn-primary":"btn-ghost"}`} onClick={()=>setTxnFilter(t)} style={{textTransform:"capitalize"}}>{t}</button>))}</div>
+            <div style={{flex:1}}/><button className="btn btn-primary" onClick={openAddTxn}><Icon name="plus" size={16}/>Add Transaction</button>
           </div>
-          <div className="card"><div className="table-wrap"><table><thead><tr><th>Date</th><th>Description</th><th>Category</th><th>Type</th><th>Account</th><th className="text-right">Amount</th><th>Actions</th></tr></thead><tbody>
-            {filteredTxn.sort((a, b) => b.date.localeCompare(a.date)).map(t => (
-              <tr key={t.id}><td>{t.date}</td><td style={{ color: "var(--text-primary)" }}>{t.description}</td><td>{t.category}</td><td><Badge type={t.type.toLowerCase()}>{t.type}</Badge></td><td>{t.account}</td>
-                <td className="text-right" style={{ fontWeight: 600, color: t.type === "Income" ? "var(--accent-emerald)" : "var(--accent-rose)" }}>{t.type === "Income" ? "+" : "-"}{formatCurrency(t.amount)}</td>
-                <td><button className="btn-icon" onClick={() => removeTxn(t.id)} style={{ color: "var(--accent-rose)" }}><Icon name="trash" size={14} /></button></td></tr>
-            ))}
+          <div className="card"><div className="table-wrap"><table><thead><tr><th>Date</th><th>Description</th><th>Category</th><th>Type</th><th>Entity</th><th>Account</th><th className="text-right">Amount</th><th></th></tr></thead><tbody>
+            {filteredTxn.length===0 ? <tr><td colSpan={8} className="empty-state">No transactions</td></tr> :
+            filteredTxn.sort((a,b)=>b.date.localeCompare(a.date)).map(t => {
+              const ent = billingEntities.find(e=>e.id===t.billingEntityId);
+              return (
+                <tr key={t.id}>
+                  <td>{t.date}</td><td style={{color:"var(--text-primary)"}}>{t.description}</td><td>{t.category}</td>
+                  <td><Badge type={t.type.toLowerCase()}>{t.type}</Badge></td>
+                  <td style={{fontSize:11,color:"var(--text-muted)"}}>{ent?.name||"—"}</td>
+                  <td>{t.account}</td>
+                  <td className="text-right" style={{fontWeight:600,color:t.type==="Income"?"var(--accent-emerald)":"var(--accent-rose)"}}>{t.type==="Income"?"+":"-"}{formatCurrency(t.amount)}</td>
+                  <td><button className="btn-icon" onClick={()=>removeTxn(t.id)} style={{color:"var(--accent-rose)"}}><Icon name="trash" size={14}/></button></td>
+                </tr>
+              );
+            })}
           </tbody></table></div></div>
         </div>
       )}
@@ -3165,23 +3221,20 @@ const FinanceModule = ({ data, setData }) => {
         <div>
           <div className="stat-grid">
             <div className="stat-card stat-amber"><div className="label">Total Receivable</div><div className="value">{formatCurrency(totalAR)}</div></div>
-            <div className="stat-card stat-rose"><div className="label">Overdue Items</div><div className="value">{arItems.filter(f => f.status === "Overdue").length}</div></div>
-            <div className="stat-card stat-blue"><div className="label">Pending Items</div><div className="value">{arItems.filter(f => f.status === "Pending").length}</div></div>
+            <div className="stat-card stat-rose"><div className="label">Overdue</div><div className="value">{arItems.filter(f=>f.status==="Overdue").length}</div></div>
+            <div className="stat-card stat-blue"><div className="label">Pending</div><div className="value">{arItems.filter(f=>f.status==="Pending").length}</div></div>
           </div>
-          <div className="card"><div className="card-header"><h3>Accounts Receivable — Unpaid Student Fees</h3></div><div className="table-wrap"><table><thead><tr><th>Student</th><th>Description</th><th className="text-right">Total</th><th className="text-right">Paid</th><th className="text-right">Outstanding</th><th>Due Date</th><th>Status</th></tr></thead><tbody>
-            {arItems.length === 0 ? <tr><td colSpan={7} className="empty-state">All fees collected</td></tr> :
-            arItems.map(f => (
+          <div className="card"><div className="card-header"><h3>Accounts Receivable — Unpaid Student Fees {entityFilter!=="all"&&`(${entityName})`}</h3></div><div className="table-wrap"><table><thead><tr><th>Student</th><th>Description</th><th className="text-right">Total</th><th className="text-right">Paid</th><th className="text-right">Outstanding</th><th>Due Date</th><th>Status</th></tr></thead><tbody>
+            {arItems.length===0 ? <tr><td colSpan={7} className="empty-state">All fees collected</td></tr> :
+            arItems.map(f=>(
               <tr key={f.id}>
-                <td style={{ color: "var(--text-primary)" }}>{f.studentName}</td>
-                <td>{f.description}</td>
-                <td className="text-right">{formatCurrency(f.amount)}</td>
-                <td className="text-right">{formatCurrency(f.paid)}</td>
-                <td className="text-right" style={{ fontWeight: 600, color: "var(--accent-amber)" }}>{formatCurrency(f.outstanding)}</td>
-                <td>{f.dueDate}</td>
-                <td><Badge type={f.status.toLowerCase()}>{f.status}</Badge></td>
+                <td style={{color:"var(--text-primary)"}}>{f.studentName}</td><td>{f.description}</td>
+                <td className="text-right">{formatCurrency(f.amount)}</td><td className="text-right">{formatCurrency(f.paid||0)}</td>
+                <td className="text-right" style={{fontWeight:600,color:"var(--accent-amber)"}}>{formatCurrency(f.outstanding)}</td>
+                <td>{f.dueDate}</td><td><Badge type={f.status?.toLowerCase()||"pending"}>{f.status||"Pending"}</Badge></td>
               </tr>
             ))}
-            {arItems.length > 0 && <tr><td colSpan={4} style={{ fontWeight: 600, textAlign: "right" }}>Total Outstanding</td><td className="text-right" style={{ fontWeight: 700, color: "var(--accent-amber)", fontSize: 15 }}>{formatCurrency(totalAR)}</td><td colSpan={2}></td></tr>}
+            {arItems.length>0&&<tr><td colSpan={4} style={{fontWeight:600,textAlign:"right"}}>Total Outstanding</td><td className="text-right" style={{fontWeight:700,color:"var(--accent-amber)",fontSize:15}}>{formatCurrency(totalAR)}</td><td colSpan={2}/></tr>}
           </tbody></table></div></div>
         </div>
       )}
@@ -3193,19 +3246,19 @@ const FinanceModule = ({ data, setData }) => {
             <div className="stat-card stat-rose"><div className="label">Total Payable</div><div className="value">{formatCurrency(totalAP)}</div></div>
             <div className="stat-card stat-violet"><div className="label">Partners</div><div className="value">{apItems.length}</div></div>
           </div>
-          <div className="card"><div className="card-header"><h3>Accounts Payable — Partner Commissions</h3></div><div className="table-wrap"><table><thead><tr><th>Partner</th><th>Default Commission</th><th className="text-right">Fees Collected</th><th className="text-right">Commission Due</th><th className="text-right">Commission Paid</th><th className="text-right">Outstanding</th></tr></thead><tbody>
-            {apItems.length === 0 ? <tr><td colSpan={6} className="empty-state">No payables</td></tr> :
-            apItems.map(a => (
+          <div className="card"><div className="card-header"><h3>Accounts Payable — Partner Commissions</h3></div><div className="table-wrap"><table><thead><tr><th>Partner</th><th>Commission</th><th className="text-right">Fees Collected</th><th className="text-right">Due</th><th className="text-right">Paid</th><th className="text-right">Outstanding</th></tr></thead><tbody>
+            {apItems.length===0?<tr><td colSpan={6} className="empty-state">No payables</td></tr>:
+            apItems.map(a=>(
               <tr key={a.agencyId}>
-                <td style={{ color: "var(--text-primary)", fontWeight: 500 }}>{a.agencyName}</td>
-                {(() => { const pc = (a.programCommissions||[]); const base = a.commissionType==="fixed" ? `฿${Number(a.commission||0).toLocaleString()}` : `${a.commission||0}%`; return <td style={{fontSize:12}}>{base}{pc.length>0&&<span style={{marginLeft:4,fontSize:10,color:"var(--accent-violet)"}}>+{pc.length} prog.</span>}</td>; })()}
+                <td style={{color:"var(--text-primary)",fontWeight:500}}>{a.agencyName}</td>
+                <td style={{fontSize:12}}>{a.commissionType==="fixed"?`฿${Number(a.commission||0).toLocaleString()}`:`${a.commission||0}%`}</td>
                 <td className="text-right">{formatCurrency(a.paidFees)}</td>
                 <td className="text-right">{formatCurrency(a.commissionDue)}</td>
                 <td className="text-right">{formatCurrency(a.commissionPaid)}</td>
-                <td className="text-right" style={{ fontWeight: 600, color: a.outstanding > 0 ? "var(--accent-rose)" : "var(--accent-emerald)" }}>{formatCurrency(Math.max(0, a.outstanding))}</td>
+                <td className="text-right" style={{fontWeight:600,color:a.outstanding>0?"var(--accent-rose)":"var(--accent-emerald)"}}>{formatCurrency(Math.max(0,a.outstanding))}</td>
               </tr>
             ))}
-            {apItems.length > 0 && <tr><td colSpan={5} style={{ fontWeight: 600, textAlign: "right" }}>Total Payable</td><td className="text-right" style={{ fontWeight: 700, color: "var(--accent-rose)", fontSize: 15 }}>{formatCurrency(totalAP)}</td></tr>}
+            {apItems.length>0&&<tr><td colSpan={5} style={{fontWeight:600,textAlign:"right"}}>Total Payable</td><td className="text-right" style={{fontWeight:700,color:"var(--accent-rose)",fontSize:15}}>{formatCurrency(totalAP)}</td></tr>}
           </tbody></table></div></div>
         </div>
       )}
@@ -3213,146 +3266,212 @@ const FinanceModule = ({ data, setData }) => {
       {/* ── Chart of Accounts ── */}
       {tab === "coa" && (
         <div>
-          <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 16 }}>
-            <button className="btn btn-primary" onClick={openAddCOA}><Icon name="plus" size={16} />Add Account</button>
+          <div style={{display:"flex",justifyContent:"flex-end",marginBottom:16}}>
+            <button className="btn btn-primary" onClick={openAddCOA}><Icon name="plus" size={16}/>Add Account</button>
           </div>
           {COA_TYPES.map(type => {
-            const accounts = coa.filter(c => c.type === type);
-            if (accounts.length === 0) return null;
+            const accounts = scopedCOA.filter(c=>c.type===type);
+            if (accounts.length===0) return null;
             return (
-              <div key={type} className="card" style={{ marginBottom: 16 }}>
-                <div className="card-header"><h3>{type}</h3><span style={{ fontSize: 12, color: "var(--text-muted)" }}>{accounts.length} account(s)</span></div>
-                <div className="table-wrap"><table><thead><tr><th>Code</th><th>Account Name</th><th>Status</th><th>Actions</th></tr></thead><tbody>
-                  {accounts.sort((a, b) => a.code.localeCompare(b.code)).map(c => (
-                    <tr key={c.id}>
-                      <td style={{ fontWeight: 600, color: "var(--accent-blue)" }}>{c.code}</td>
-                      <td style={{ color: "var(--text-primary)" }}>{c.name}</td>
-                      <td><Badge type={c.status?.toLowerCase() || "active"}>{c.status || "Active"}</Badge></td>
-                      <td><button className="btn-icon" onClick={() => removeCOA(c.id)} style={{ color: "var(--accent-rose)" }}><Icon name="trash" size={14} /></button></td>
-                    </tr>
-                  ))}
+              <div key={type} className="card" style={{marginBottom:16}}>
+                <div className="card-header"><h3>{type}</h3><span style={{fontSize:12,color:"var(--text-muted)"}}>{accounts.length} account(s)</span></div>
+                <div className="table-wrap"><table><thead><tr><th>Code</th><th>Account Name</th><th>Entity</th><th>Status</th><th></th></tr></thead><tbody>
+                  {accounts.sort((a,b)=>a.code.localeCompare(b.code)).map(c=>{
+                    const ent = billingEntities.find(e=>e.id===c.billingEntityId);
+                    return (
+                      <tr key={c.id}>
+                        <td style={{fontWeight:600,color:"var(--accent-blue)"}}>{c.code}</td>
+                        <td style={{color:"var(--text-primary)"}}>{c.name}</td>
+                        <td style={{fontSize:11,color:"var(--text-muted)"}}>{ent?.name||"Shared"}</td>
+                        <td><Badge type={c.status?.toLowerCase()||"active"}>{c.status||"Active"}</Badge></td>
+                        <td><button className="btn-icon" onClick={()=>removeCOA(c.id)} style={{color:"var(--accent-rose)"}}><Icon name="trash" size={14}/></button></td>
+                      </tr>
+                    );
+                  })}
                 </tbody></table></div>
               </div>
             );
           })}
+          {scopedCOA.length===0&&<div className="card"><div className="card-body"><div className="empty-state">No accounts yet — add your first account</div></div></div>}
+        </div>
+      )}
+
+      {/* ── P&L Statement ── */}
+      {tab === "pl" && (
+        <div>
+          {/* Consolidated P&L if "All" selected */}
+          {entityFilter === "all" ? (
+            <div>
+              {/* Summary across all entities */}
+              {(() => {
+                const pl = buildPL("all");
+                return (
+                  <div className="card" style={{marginBottom:24}}>
+                    <div className="card-header"><h3>📊 Consolidated P&L — All Entities</h3></div>
+                    <div className="card-body">
+                      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr 1fr",gap:16,marginBottom:20}}>
+                        <div style={{textAlign:"center",padding:16,background:"var(--bg-surface)",borderRadius:8}}><div style={{fontSize:11,color:"var(--text-muted)",marginBottom:4}}>Fee Revenue</div><div style={{fontSize:20,fontWeight:700,color:"var(--accent-emerald)"}}>{formatCurrency(pl.revenue)}</div></div>
+                        <div style={{textAlign:"center",padding:16,background:"var(--bg-surface)",borderRadius:8}}><div style={{fontSize:11,color:"var(--text-muted)",marginBottom:4}}>Other Income</div><div style={{fontSize:20,fontWeight:700,color:"var(--accent-blue)"}}>{formatCurrency(pl.otherIncome)}</div></div>
+                        <div style={{textAlign:"center",padding:16,background:"var(--bg-surface)",borderRadius:8}}><div style={{fontSize:11,color:"var(--text-muted)",marginBottom:4}}>Total Expenses</div><div style={{fontSize:20,fontWeight:700,color:"var(--accent-rose)"}}>{formatCurrency(pl.expenses)}</div></div>
+                        <div style={{textAlign:"center",padding:16,background:pl.netProfit>=0?"rgba(34,197,94,0.08)":"rgba(239,68,68,0.08)",borderRadius:8,border:`1px solid ${pl.netProfit>=0?"rgba(34,197,94,0.3)":"rgba(239,68,68,0.3)"}`}}><div style={{fontSize:11,color:"var(--text-muted)",marginBottom:4}}>Net Profit</div><div style={{fontSize:20,fontWeight:700,color:pl.netProfit>=0?"var(--accent-emerald)":"var(--accent-rose)"}}>{formatCurrency(pl.netProfit)}</div></div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
+              {/* Per-entity breakdown */}
+              <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:16}}>
+                {billingEntities.filter(e=>e.active!==false).map(e=>{
+                  const pl = buildPL(e.id);
+                  return (
+                    <div key={e.id} className="card">
+                      <div className="card-header">
+                        <h3>{e.name}</h3>
+                        <span style={{fontSize:11,padding:"2px 8px",borderRadius:4,fontWeight:600,background:pl.netProfit>=0?"rgba(34,197,94,0.1)":"rgba(239,68,68,0.1)",color:pl.netProfit>=0?"var(--accent-emerald)":"var(--accent-rose)"}}>{pl.netProfit>=0?"Profit":"Loss"}: {formatCurrency(Math.abs(pl.netProfit))}</span>
+                      </div>
+                      <div className="card-body" style={{padding:"12px 16px"}}>
+                        <div style={{fontSize:13,display:"flex",flexDirection:"column",gap:6}}>
+                          <div style={{display:"flex",justifyContent:"space-between"}}><span style={{color:"var(--text-secondary)"}}>Fee Revenue</span><span style={{fontWeight:600,color:"var(--accent-emerald)"}}>{formatCurrency(pl.revenue)}</span></div>
+                          {pl.otherIncome>0&&<div style={{display:"flex",justifyContent:"space-between"}}><span style={{color:"var(--text-secondary)"}}>Other Income</span><span style={{fontWeight:600,color:"var(--accent-blue)"}}>{formatCurrency(pl.otherIncome)}</span></div>}
+                          <div style={{borderTop:"1px solid var(--border)",margin:"4px 0"}}/>
+                          <div style={{display:"flex",justifyContent:"space-between"}}><span style={{color:"var(--text-secondary)"}}>Expenses</span><span style={{fontWeight:600,color:"var(--accent-rose)"}}>({formatCurrency(pl.expenses)})</span></div>
+                          {Object.entries(pl.byExpCat).sort((a,b)=>b[1]-a[1]).map(([cat,amt])=>(
+                            <div key={cat} style={{display:"flex",justifyContent:"space-between",paddingLeft:12,fontSize:12}}><span style={{color:"var(--text-muted)"}}>{cat}</span><span style={{color:"var(--text-secondary)"}}>({formatCurrency(amt)})</span></div>
+                          ))}
+                          <div style={{borderTop:"1px solid var(--border)",margin:"4px 0"}}/>
+                          <div style={{display:"flex",justifyContent:"space-between",fontWeight:700}}><span>Net Profit / Loss</span><span style={{color:pl.netProfit>=0?"var(--accent-emerald)":"var(--accent-rose)"}}>{formatCurrency(pl.netProfit)}</span></div>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+                {billingEntities.length===0&&<div className="card"><div className="card-body"><div className="empty-state">No billing entities — create one in Billing Entities</div></div></div>}
+              </div>
+            </div>
+          ) : (
+            /* Single entity P&L */
+            (() => {
+              const pl = buildPL(entityFilter);
+              return (
+                <div className="card">
+                  <div className="card-header"><h3>📊 P&L Statement — {entityName}</h3></div>
+                  <div className="card-body">
+                    <table style={{width:"100%",borderCollapse:"collapse",fontSize:14}}>
+                      <tbody>
+                        <tr style={{background:"var(--bg-surface)"}}><td colSpan={2} style={{padding:"8px 12px",fontWeight:700,color:"var(--text-primary)",fontSize:13,letterSpacing:".04em",textTransform:"uppercase"}}>Revenue</td></tr>
+                        <tr><td style={{padding:"8px 12px 4px 24px",color:"var(--text-secondary)"}}>Fee Revenue (collected)</td><td style={{padding:"8px 12px",textAlign:"right",fontWeight:600,color:"var(--accent-emerald)"}}>{formatCurrency(pl.revenue)}</td></tr>
+                        {pl.otherIncome>0&&<tr><td style={{padding:"4px 12px 8px 24px",color:"var(--text-secondary)"}}>Other Income</td><td style={{padding:"4px 12px",textAlign:"right",fontWeight:600,color:"var(--accent-blue)"}}>{formatCurrency(pl.otherIncome)}</td></tr>}
+                        <tr style={{borderTop:"1px solid var(--border)"}}><td style={{padding:"8px 12px",fontWeight:700}}>Total Revenue</td><td style={{padding:"8px 12px",textAlign:"right",fontWeight:700,color:"var(--accent-emerald)"}}>{formatCurrency(pl.revenue+pl.otherIncome)}</td></tr>
+                        <tr style={{background:"var(--bg-surface)"}}><td colSpan={2} style={{padding:"8px 12px",fontWeight:700,color:"var(--text-primary)",fontSize:13,letterSpacing:".04em",textTransform:"uppercase",marginTop:8}}>Expenses</td></tr>
+                        {Object.entries(pl.byExpCat).length===0
+                          ? <tr><td colSpan={2} style={{padding:"8px 12px 8px 24px",color:"var(--text-muted)",fontSize:12}}>No expenses recorded</td></tr>
+                          : Object.entries(pl.byExpCat).sort((a,b)=>b[1]-a[1]).map(([cat,amt])=>(
+                            <tr key={cat}><td style={{padding:"6px 12px 6px 24px",color:"var(--text-secondary)"}}>{cat}</td><td style={{padding:"6px 12px",textAlign:"right",color:"var(--accent-rose)"}}>({formatCurrency(amt)})</td></tr>
+                          ))
+                        }
+                        <tr style={{borderTop:"1px solid var(--border)"}}><td style={{padding:"8px 12px",fontWeight:700}}>Total Expenses</td><td style={{padding:"8px 12px",textAlign:"right",fontWeight:700,color:"var(--accent-rose)"}}>({formatCurrency(pl.expenses)})</td></tr>
+                        <tr style={{borderTop:"2px solid var(--border)",background:pl.netProfit>=0?"rgba(34,197,94,0.05)":"rgba(239,68,68,0.05)"}}><td style={{padding:"14px 12px",fontWeight:800,fontSize:16}}>Net Profit / Loss</td><td style={{padding:"14px 12px",textAlign:"right",fontWeight:800,fontSize:16,color:pl.netProfit>=0?"var(--accent-emerald)":"var(--accent-rose)"}}>{formatCurrency(pl.netProfit)}</td></tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              );
+            })()
+          )}
         </div>
       )}
 
       {/* ── Reports ── */}
       {tab === "reports" && (
         <div>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
+          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:16}}>
             <div className="card">
               <div className="card-header"><h3>Income by Category</h3></div>
               <div className="card-body">
-                {Object.keys(incomeByCategory).length === 0 ? <div className="empty-state">No income recorded</div> :
-                Object.entries(incomeByCategory).sort((a, b) => b[1] - a[1]).map(([cat, amt]) => (
-                  <div key={cat} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 0", borderBottom: "1px solid var(--border)" }}>
-                    <span style={{ color: "var(--text-primary)", fontWeight: 500 }}>{cat}</span>
-                    <span style={{ fontWeight: 600, color: "var(--accent-emerald)" }}>{formatCurrency(amt)}</span>
+                {Object.keys(incomeByCategory).length===0?<div className="empty-state">No income recorded</div>:
+                Object.entries(incomeByCategory).sort((a,b)=>b[1]-a[1]).map(([cat,amt])=>(
+                  <div key={cat} style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"10px 0",borderBottom:"1px solid var(--border)"}}>
+                    <span style={{color:"var(--text-primary)",fontWeight:500}}>{cat}</span>
+                    <span style={{fontWeight:600,color:"var(--accent-emerald)"}}>{formatCurrency(amt)}</span>
                   </div>
                 ))}
-                <div style={{ display: "flex", justifyContent: "space-between", padding: "12px 0 0", fontWeight: 700 }}>
-                  <span>Total Income</span><span style={{ color: "var(--accent-emerald)" }}>{formatCurrency(totalIncome)}</span>
-                </div>
+                <div style={{display:"flex",justifyContent:"space-between",padding:"12px 0 0",fontWeight:700}}><span>Total Income</span><span style={{color:"var(--accent-emerald)"}}>{formatCurrency(totalIncome)}</span></div>
               </div>
             </div>
             <div className="card">
               <div className="card-header"><h3>Expense by Category</h3></div>
               <div className="card-body">
-                {Object.keys(expenseByCategory).length === 0 ? <div className="empty-state">No expenses recorded</div> :
-                Object.entries(expenseByCategory).sort((a, b) => b[1] - a[1]).map(([cat, amt]) => (
-                  <div key={cat} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 0", borderBottom: "1px solid var(--border)" }}>
-                    <span style={{ color: "var(--text-primary)", fontWeight: 500 }}>{cat}</span>
-                    <span style={{ fontWeight: 600, color: "var(--accent-rose)" }}>{formatCurrency(amt)}</span>
+                {Object.keys(expenseByCategory).length===0?<div className="empty-state">No expenses recorded</div>:
+                Object.entries(expenseByCategory).sort((a,b)=>b[1]-a[1]).map(([cat,amt])=>(
+                  <div key={cat} style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"10px 0",borderBottom:"1px solid var(--border)"}}>
+                    <span style={{color:"var(--text-primary)",fontWeight:500}}>{cat}</span>
+                    <span style={{fontWeight:600,color:"var(--accent-rose)"}}>{formatCurrency(amt)}</span>
                   </div>
                 ))}
-                <div style={{ display: "flex", justifyContent: "space-between", padding: "12px 0 0", fontWeight: 700 }}>
-                  <span>Total Expenses</span><span style={{ color: "var(--accent-rose)" }}>{formatCurrency(totalExpense)}</span>
-                </div>
+                <div style={{display:"flex",justifyContent:"space-between",padding:"12px 0 0",fontWeight:700}}><span>Total Expenses</span><span style={{color:"var(--accent-rose)"}}>{formatCurrency(totalExpense)}</span></div>
               </div>
             </div>
           </div>
-          <div className="card" style={{ marginTop: 16 }}>
-            <div className="card-header"><h3>Summary</h3></div>
+          <div className="card" style={{marginTop:16}}>
+            <div className="card-header"><h3>Summary {entityFilter!=="all"&&`— ${entityName}`}</h3></div>
             <div className="card-body">
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr 1fr", gap: 16 }}>
-                <div style={{ textAlign: "center", padding: 16, background: "var(--bg-surface)", borderRadius: 8 }}><div style={{ fontSize: 11, color: "var(--text-muted)", marginBottom: 4 }}>Income</div><div style={{ fontSize: 20, fontWeight: 700, color: "var(--accent-emerald)" }}>{formatCurrency(totalIncome)}</div></div>
-                <div style={{ textAlign: "center", padding: 16, background: "var(--bg-surface)", borderRadius: 8 }}><div style={{ fontSize: 11, color: "var(--text-muted)", marginBottom: 4 }}>Expenses</div><div style={{ fontSize: 20, fontWeight: 700, color: "var(--accent-rose)" }}>{formatCurrency(totalExpense)}</div></div>
-                <div style={{ textAlign: "center", padding: 16, background: "var(--bg-surface)", borderRadius: 8 }}><div style={{ fontSize: 11, color: "var(--text-muted)", marginBottom: 4 }}>Receivables</div><div style={{ fontSize: 20, fontWeight: 700, color: "var(--accent-amber)" }}>{formatCurrency(totalAR)}</div></div>
-                <div style={{ textAlign: "center", padding: 16, background: "var(--bg-surface)", borderRadius: 8 }}><div style={{ fontSize: 11, color: "var(--text-muted)", marginBottom: 4 }}>Payables</div><div style={{ fontSize: 20, fontWeight: 700, color: "var(--accent-violet)" }}>{formatCurrency(totalAP)}</div></div>
+              <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr 1fr",gap:16}}>
+                <div style={{textAlign:"center",padding:16,background:"var(--bg-surface)",borderRadius:8}}><div style={{fontSize:11,color:"var(--text-muted)",marginBottom:4}}>Fee Revenue</div><div style={{fontSize:20,fontWeight:700,color:"var(--accent-emerald)"}}>{formatCurrency(feeRevenue)}</div></div>
+                <div style={{textAlign:"center",padding:16,background:"var(--bg-surface)",borderRadius:8}}><div style={{fontSize:11,color:"var(--text-muted)",marginBottom:4}}>Expenses</div><div style={{fontSize:20,fontWeight:700,color:"var(--accent-rose)"}}>{formatCurrency(totalExpense)}</div></div>
+                <div style={{textAlign:"center",padding:16,background:"var(--bg-surface)",borderRadius:8}}><div style={{fontSize:11,color:"var(--text-muted)",marginBottom:4}}>Receivables</div><div style={{fontSize:20,fontWeight:700,color:"var(--accent-amber)"}}>{formatCurrency(totalAR)}</div></div>
+                <div style={{textAlign:"center",padding:16,background:"var(--bg-surface)",borderRadius:8}}><div style={{fontSize:11,color:"var(--text-muted)",marginBottom:4}}>Payables</div><div style={{fontSize:20,fontWeight:700,color:"var(--accent-violet)"}}>{formatCurrency(totalAP)}</div></div>
               </div>
             </div>
           </div>
         </div>
       )}
 
-      {/* ── Modals ── */}
-      {/* ── Settings tab ── */}
+      {/* ── Settings ── */}
       {tab === "settings" && (
         <div>
-          <div style={{ background: "var(--bg-card)", border: "1px solid var(--border)", borderRadius: 12, padding: "24px", maxWidth: 600 }}>
-            <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 4, display: "flex", alignItems: "center", gap: 8 }}>
+          <div style={{background:"var(--bg-card)",border:"1px solid var(--border)",borderRadius:12,padding:"24px",maxWidth:600}}>
+            <div style={{fontWeight:700,fontSize:15,marginBottom:4,display:"flex",alignItems:"center",gap:8}}>
               💳 Stripe Payment Integration
-              {stripeSaved && <span style={{ fontSize: 11, background: "rgba(34,197,94,0.12)", color: "var(--accent-emerald)", borderRadius: 4, padding: "2px 8px", fontWeight: 600 }}>✓ Configured</span>}
+              {stripeSaved&&<span style={{fontSize:11,background:"rgba(34,197,94,0.12)",color:"var(--accent-emerald)",borderRadius:4,padding:"2px 8px",fontWeight:600}}>✓ Configured</span>}
             </div>
-            <p style={{ fontSize: 13, color: "var(--text-muted)", marginBottom: 20 }}>Set your Stripe Publishable Key to enable card payments on the student application form.</p>
-            <div style={{ display: "flex", gap: 10, alignItems: "flex-end", marginBottom: 12 }}>
-              <div style={{ flex: 1 }}>
-                <label style={{ fontSize: 12, fontWeight: 600, color: "var(--text-secondary)", display: "block", marginBottom: 4 }}>
-                  Publishable Key <span style={{ fontWeight: 400, color: "var(--text-muted)" }}>(pk_live_... or pk_test_...)</span>
-                </label>
-                <input
-                  value={stripePk} onChange={e => setStripePk(e.target.value)}
-                  placeholder="pk_live_..."
-                  style={{ width: "100%", padding: "9px 12px", background: "var(--bg-input)", border: "1px solid var(--border)", borderRadius: "var(--radius-sm)", fontSize: 13, color: "var(--text-primary)", fontFamily: "monospace", boxSizing: "border-box" }}
-                />
+            <p style={{fontSize:13,color:"var(--text-muted)",marginBottom:20}}>Set your Stripe Publishable Key to enable card payments on the student application form.</p>
+            <div style={{display:"flex",gap:10,alignItems:"flex-end",marginBottom:12}}>
+              <div style={{flex:1}}>
+                <label style={{fontSize:12,fontWeight:600,color:"var(--text-secondary)",display:"block",marginBottom:4}}>Publishable Key <span style={{fontWeight:400,color:"var(--text-muted)"}}>(pk_live_... or pk_test_...)</span></label>
+                <input value={stripePk} onChange={e=>setStripePk(e.target.value)} placeholder="pk_live_..." style={{width:"100%",padding:"9px 12px",background:"var(--bg-input)",border:"1px solid var(--border)",borderRadius:"var(--radius-sm)",fontSize:13,color:"var(--text-primary)",fontFamily:"monospace",boxSizing:"border-box"}}/>
               </div>
-              <button className="btn btn-primary" style={{ flexShrink: 0 }} onClick={() => {
-                if (!stripePk.trim()) { alert("Please paste your Stripe Publishable Key"); return; }
-                if (!stripePk.startsWith("pk_")) { alert("Must start with pk_live_ or pk_test_"); return; }
-                localStorage.setItem("stripePk", stripePk.trim());
-                setStripeSaved(true);
-              }}>Save</button>
-              {stripeSaved && <button className="btn btn-ghost" style={{ flexShrink: 0, color: "var(--accent-rose)" }} onClick={() => { localStorage.removeItem("stripePk"); setStripePk(""); setStripeSaved(false); }}>Clear</button>}
+              <button className="btn btn-primary" style={{flexShrink:0}} onClick={()=>{ if(!stripePk.trim()){alert("Please paste your Stripe Publishable Key");return;} if(!stripePk.startsWith("pk_")){alert("Must start with pk_live_ or pk_test_");return;} localStorage.setItem("stripePk",stripePk.trim()); setStripeSaved(true); }}>Save</button>
+              {stripeSaved&&<button className="btn btn-ghost" style={{flexShrink:0,color:"var(--accent-rose)"}} onClick={()=>{localStorage.removeItem("stripePk");setStripePk("");setStripeSaved(false);}}>Clear</button>}
             </div>
-            <div style={{ fontSize: 11, color: "var(--text-muted)", lineHeight: 1.6 }}>
-              ✅ Publishable key is safe to store here — visible only in your browser.<br/>
-              🔒 Secret key (<code>sk_live_...</code>) must be in <strong>Netlify → Environment Variables → STRIPE_SECRET_KEY</strong>
-            </div>
+            <div style={{fontSize:11,color:"var(--text-muted)",lineHeight:1.6}}>✅ Publishable key is safe to store here — visible only in your browser.<br/>🔒 Secret key must be in <strong>Netlify → Environment Variables → STRIPE_SECRET_KEY</strong></div>
           </div>
         </div>
       )}
 
       </>)}
       {modal === "addTxn" && (
-        <PagePanel title="Add Transaction" onClose={() => setModal(null)} footer={<><button className="btn btn-ghost" onClick={() => setModal(null)}>Cancel</button><button className="btn btn-primary" onClick={saveTxn}>Save</button></>}>
+        <PagePanel title="Add Transaction" onClose={()=>setModal(null)} footer={<><button className="btn btn-ghost" onClick={()=>setModal(null)}>Cancel</button><button className="btn btn-primary" onClick={saveTxn}>Save</button></>}>
           <div className="form-grid">
-            <div className="form-group"><label>Date</label><input type="date" value={form.date} onChange={e => setForm(f => ({ ...f, date: e.target.value }))} /></div>
-            <div className="form-group"><label>Type</label><select value={form.type} onChange={e => setForm(f => ({ ...f, type: e.target.value }))}><option>Income</option><option>Expense</option></select></div>
-            <div className="form-group full"><label>Description</label><input value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} /></div>
-            <div className="form-group"><label>Category</label><select value={form.category} onChange={e => setForm(f => ({ ...f, category: e.target.value }))}><option value="">Select...</option><option>Tuition</option><option>Registration</option><option>Commission</option><option>Salary</option><option>Rent</option><option>Utilities</option><option>Marketing</option><option>Supplies</option><option>Other</option></select></div>
-            <div className="form-group"><label>Account</label><select value={form.account} onChange={e => setForm(f => ({ ...f, account: e.target.value }))}>{coa.length > 0 ? coa.map(c => <option key={c.id} value={c.name}>{c.code} - {c.name}</option>) : <option>Main Account</option>}</select></div>
-            <div className="form-group"><label>Amount</label><input type="number" value={form.amount} onChange={e => setForm(f => ({ ...f, amount: e.target.value }))} /></div>
+            <div className="form-group"><label>Date</label><input type="date" value={form.date} onChange={e=>setForm(f=>({...f,date:e.target.value}))}/></div>
+            <div className="form-group"><label>Type</label><select value={form.type} onChange={e=>setForm(f=>({...f,type:e.target.value}))}><option>Income</option><option>Expense</option></select></div>
+            <div className="form-group full"><label>Description</label><input value={form.description} onChange={e=>setForm(f=>({...f,description:e.target.value}))}/></div>
+            <div className="form-group"><label>Category</label><select value={form.category} onChange={e=>setForm(f=>({...f,category:e.target.value}))}><option value="">Select...</option><option>Tuition</option><option>Registration</option><option>Commission</option><option>Salary</option><option>Rent</option><option>Utilities</option><option>Marketing</option><option>Supplies</option><option>Other</option></select></div>
+            <div className="form-group"><label>Billing Entity</label><select value={form.billingEntityId||""} onChange={e=>setForm(f=>({...f,billingEntityId:e.target.value}))}><option value="">— Unassigned —</option>{billingEntities.map(e=><option key={e.id} value={e.id}>{e.name}</option>)}</select></div>
+            <div className="form-group"><label>Account</label><select value={form.account} onChange={e=>setForm(f=>({...f,account:e.target.value}))}>{coa.length>0?coa.map(c=><option key={c.id} value={c.name}>{c.code} - {c.name}</option>):<option>Main Account</option>}</select></div>
+            <div className="form-group"><label>Amount</label><input type="number" value={form.amount} onChange={e=>setForm(f=>({...f,amount:e.target.value}))}/></div>
             <div className="form-group full">
-              <FileUpload
-                files={form.attachment ? [form.attachment] : []}
-                onChange={files => setForm(f => ({ ...f, attachment: files[0] || null }))}
-                accept=".pdf,.jpg,.jpeg,.png,.xlsx,.csv"
-                multiple={false}
-                label="Attachment / Receipt (optional)"
-                hint="Invoice, receipt, or supporting document — max 5MB"
-              />
+              <FileUpload files={form.attachment?[form.attachment]:[]} onChange={files=>setForm(f=>({...f,attachment:files[0]||null}))} accept=".pdf,.jpg,.jpeg,.png,.xlsx,.csv" multiple={false} label="Attachment / Receipt (optional)" hint="Invoice, receipt, or supporting document — max 5MB"/>
             </div>
           </div>
         </PagePanel>
       )}
       {modal === "addCOA" && (
-        <PagePanel title="Add Account" onClose={() => setModal(null)} footer={<><button className="btn btn-ghost" onClick={() => setModal(null)}>Cancel</button><button className="btn btn-primary" onClick={saveCOA} disabled={!coaForm.code || !coaForm.name}>Save</button></>}>
+        <PagePanel title="Add Account" onClose={()=>setModal(null)} footer={<><button className="btn btn-ghost" onClick={()=>setModal(null)}>Cancel</button><button className="btn btn-primary" onClick={saveCOA} disabled={!coaForm.code||!coaForm.name}>Save</button></>}>
           <div className="form-grid">
-            <div className="form-group"><label>Account Code</label><input value={coaForm.code} onChange={e => setCoaForm(f => ({ ...f, code: e.target.value }))} placeholder="e.g. 6000" /></div>
-            <div className="form-group"><label>Account Type</label><select value={coaForm.type} onChange={e => setCoaForm(f => ({ ...f, type: e.target.value }))}>{COA_TYPES.map(t => <option key={t}>{t}</option>)}</select></div>
-            <div className="form-group full"><label>Account Name</label><input value={coaForm.name} onChange={e => setCoaForm(f => ({ ...f, name: e.target.value }))} placeholder="e.g. Insurance Expense" /></div>
+            <div className="form-group"><label>Account Code</label><input value={coaForm.code} onChange={e=>setCoaForm(f=>({...f,code:e.target.value}))} placeholder="e.g. 6000"/></div>
+            <div className="form-group"><label>Account Type</label><select value={coaForm.type} onChange={e=>setCoaForm(f=>({...f,type:e.target.value}))}>{COA_TYPES.map(t=><option key={t}>{t}</option>)}</select></div>
+            <div className="form-group full"><label>Account Name</label><input value={coaForm.name} onChange={e=>setCoaForm(f=>({...f,name:e.target.value}))} placeholder="e.g. Insurance Expense"/></div>
+            <div className="form-group full"><label>Billing Entity <span style={{fontWeight:400,color:"var(--text-muted)"}}>optional — leave blank for shared accounts</span></label><select value={coaForm.billingEntityId||""} onChange={e=>setCoaForm(f=>({...f,billingEntityId:e.target.value}))}><option value="">Shared (all entities)</option>{billingEntities.map(e=><option key={e.id} value={e.id}>{e.name}</option>)}</select></div>
           </div>
         </PagePanel>
       )}
