@@ -14,6 +14,11 @@ function fixPem(raw) {
   return `-----BEGIN RSA PRIVATE KEY-----\n${body}\n-----END RSA PRIVATE KEY-----`;
 }
 
+// Strip non-ASCII characters to avoid encoding issues in signature
+function toAscii(str) {
+  return str.replace(/[^\x00-\x7F]/g, "").replace(/\s+/g, " ").trim().slice(0, 64);
+}
+
 function buildSign(paramsToSign, rawPem) {
   const pem = fixPem(rawPem);
   const sortedStr = Object.keys(paramsToSign)
@@ -43,11 +48,11 @@ export const handler = async (event) => {
       return { statusCode: 400, body: JSON.stringify({ error: "Missing amount or orderNo" }) };
     }
 
-    const nonce_str = crypto.randomBytes(8).toString("hex");
-    const orderCode = String(orderNo).replace(/[^a-zA-Z0-9]/g, "").slice(0, 32) || `ORD${Date.now()}`;
-    const siteBase  = "https://sms.advex.ac.th";
+    const nonce_str    = crypto.randomBytes(8).toString("hex");
+    const orderCode    = String(orderNo).replace(/[^a-zA-Z0-9]/g, "").slice(0, 32) || `ORD${Date.now()}`;
+    const siteBase     = "https://sms.advex.ac.th";
+    const safeProduct  = toAscii(productName) || "Application Fee"; // ASCII only for signature
 
-    // Params included in SIGNATURE (required core params only)
     const paramsForSign = {
       appid:                 APP_ID,
       channel_list:          "promptpay,card,linepay,truemoney,airpay",
@@ -57,19 +62,19 @@ export const handler = async (event) => {
       mch_redirect_url:      siteBase,
       mch_redirect_url_fail: siteBase,
       nonce_str,
-      product_name:          String(productName).slice(0, 64),
+      product_name:          safeProduct,
       total_fee:             String(Math.round(Number(amount) * 100)),
-      // ⚠️ refer_url excluded from sign — Ksher does NOT include it in signature verification
+      // refer_url excluded from sign — Ksher does NOT verify it in signature
     };
 
     const sign = buildSign(paramsForSign, PRIV_KEY);
 
-    // All params sent to Ksher (including optional refer_url + sign)
+    // Send all params + refer_url (required by Ksher but not in signature)
     const formBody = Object.entries({ ...paramsForSign, refer_url: siteBase, sign })
       .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`)
       .join("&");
 
-    console.log("[Ksher] Calling API, orderCode:", orderCode, "total_fee:", paramsForSign.total_fee);
+    console.log("[Ksher] product_name (ascii):", safeProduct, "| total_fee:", paramsForSign.total_fee);
 
     const ksherRes = await fetch(KSHER_URL, {
       method:  "POST",
