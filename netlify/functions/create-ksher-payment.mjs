@@ -16,15 +16,13 @@ function fixPem(raw) {
 
 function buildSign(params, rawPem) {
   const pem = fixPem(rawPem);
-
-  // Sort alphabetically, exclude "sign", include ALL other params
   const sortedStr = Object.keys(params)
     .filter(k => k !== "sign" && params[k] !== "" && params[k] !== undefined && params[k] !== null)
     .sort()
     .map(k => `${k}=${params[k]}`)
     .join("&");
 
-  console.log("Sign string:", sortedStr);
+  console.log("[Ksher] Sign string:", sortedStr);
 
   const signer = crypto.createSign("SHA256");
   signer.update(sortedStr, "utf8");
@@ -51,15 +49,18 @@ export const handler = async (event) => {
     const orderCode = String(orderNo).replace(/[^a-zA-Z0-9]/g, "").slice(0, 32) || `ORD${Date.now()}`;
     const siteBase  = "https://sms.advex.ac.th";
 
-    // Only send required params — minimise signature issues
+    // ⚠️ Keep redirect URLs simple — no ? or & — these break signature verification
+    const mch_redirect_url      = siteBase;
+    const mch_redirect_url_fail = siteBase;
+
     const params = {
       appid:                 APP_ID,
       channel_list:          "promptpay,card,linepay,truemoney,airpay",
       fee_type:              String(currency).toUpperCase(),
       mch_code:              orderCode,
       mch_order_no:          orderCode,
-      mch_redirect_url:      `${siteBase}/?payment=success&ref=${orderCode}`,
-      mch_redirect_url_fail: `${siteBase}/?payment=failed&ref=${orderCode}`,
+      mch_redirect_url,
+      mch_redirect_url_fail,
       nonce_str,
       product_name:          String(productName).slice(0, 64),
       total_fee:             String(Math.round(Number(amount) * 100)),
@@ -71,7 +72,7 @@ export const handler = async (event) => {
       .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`)
       .join("&");
 
-    console.log("→ Sending to Ksher, appid:", APP_ID, "total_fee:", params.total_fee);
+    console.log("[Ksher] Calling API, orderCode:", orderCode, "total_fee:", params.total_fee);
 
     const ksherRes = await fetch(KSHER_URL, {
       method:  "POST",
@@ -80,7 +81,7 @@ export const handler = async (event) => {
     });
 
     const raw = await ksherRes.text();
-    console.log("← Ksher response:", raw);
+    console.log("[Ksher] Response:", raw);
 
     let result;
     try { result = JSON.parse(raw); }
@@ -90,7 +91,7 @@ export const handler = async (event) => {
       return { statusCode: 400, body: JSON.stringify({ error: `Ksher error ${result.code}: ${result.msg}` }) };
     }
 
-    // Docs: response key is "pay_content"
+    // Docs say response key is "pay_content"
     const pay_url = result.data?.pay_content || result.data?.pay_url || result.data?.redirect_url;
     if (!pay_url) {
       return { statusCode: 502, body: JSON.stringify({ error: "No pay_content in response", raw: result }) };
@@ -103,7 +104,7 @@ export const handler = async (event) => {
     };
 
   } catch (err) {
-    console.error("create-ksher-payment:", err.message);
+    console.error("[Ksher] Error:", err.message);
     return { statusCode: 500, body: JSON.stringify({ error: err.message }) };
   }
 };
