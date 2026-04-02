@@ -138,7 +138,7 @@ const defaultData = () => ({
   approvalQueue: [],
   activityLog: [],
   billingEntities: [
-    { id: "BE-001", name: "ADVEX Management School (Thailand)", country: "TH", currency: "THB", gateway: "ksher", taxId: "", address: "Bangkok, Thailand", active: true },
+    { id: "BE-001", name: "ADVEX Management School (Thailand)", country: "TH", currency: "THB", gateway: "stripe", taxId: "", address: "Bangkok, Thailand", active: true },
     { id: "BE-002", name: "ADVEX Management School (Hong Kong)", country: "HK", currency: "HKD", gateway: "stripe", taxId: "", address: "Hong Kong", active: false },
   ],
   users: [
@@ -2889,21 +2889,7 @@ const FeesModule = ({ data, setData, onLog, embedded }) => {
               <div style={{display:"flex",gap:4,alignItems:"center"}}>
 {f.status !== "Paid" && (() => {
                   const be = getBillingEntity(f);
-                  if (be?.gateway === "ksher") return (
-                    <button className="btn btn-sm btn-primary" style={{background:"var(--accent-emerald)",gap:4}} onClick={async()=>{
-                      try {
-                        const surcharge = Number(be?.cardSurcharge||0);
-                        const totalAmt = surcharge > 0 ? Math.round(f.amount * (1 + surcharge/100)) : f.amount;
-                        const confirmed = surcharge > 0 ? confirm(`Card surcharge ${surcharge}% applies.\nTotal charged: ${f.currency||"THB"} ${totalAmt.toLocaleString()} (fee: ${f.amount.toLocaleString()} + surcharge: ${(totalAmt-f.amount).toLocaleString()})`) : true;
-                        if (!confirmed) return;
-                        const res = await fetch("/.netlify/functions/create-ksher-payment", { method:"POST", headers:{"Content-Type":"application/json"},
-                          body: JSON.stringify({ studentId:f.studentId, amount:totalAmt, currency:f.currency||"THB", orderNo:f.id, productName:f.description }) });
-                        const d = await res.json();
-                        if (d.pay_url) window.open(d.pay_url, "_blank");
-                        else alert("Ksher error: " + (d.error||"Unknown"));
-                      } catch(e) { alert("Payment error: "+e.message); }
-                    }} title={`Pay via PromptPay / Ksher${be?.cardSurcharge&&Number(be.cardSurcharge)>0?` (+${be.cardSurcharge}% surcharge)`:""}`}><Icon name="credit-card" size={12}/>PromptPay{be?.cardSurcharge&&Number(be.cardSurcharge)>0&&<span style={{fontSize:9,opacity:0.8}}>+{be.cardSurcharge}%</span>}</button>
-                  );
+                  
                   return <button className="btn btn-sm btn-primary" onClick={()=>markPaid(f)} title="Mark as Paid"><Icon name="check" size={12}/>Mark Paid</button>;
                 })()}
                 <button className="btn-icon" title="Edit" onClick={()=>openEdit(f)}><Icon name="edit" size={14}/></button>
@@ -2948,7 +2934,7 @@ const FeesModule = ({ data, setData, onLog, embedded }) => {
                 <div style={{display:"flex",alignItems:"center",gap:6,flex:1}}>
                   <span style={{fontSize:12,color:"var(--text-muted)"}}>Currency:</span>
                   <span style={{fontWeight:700,fontSize:14,color:"var(--text-primary)"}}>{form.currency||"THB"}</span>
-                  {form.billingEntityId && (()=>{ const be=(data.billingEntities||[]).find(b=>b.id===form.billingEntityId); return be ? <span style={{fontSize:11,padding:"2px 8px",background:"rgba(16,185,129,0.1)",color:"var(--accent-emerald)",borderRadius:10,fontWeight:600,marginLeft:4}}>{be.gateway==="ksher"?"🔗 Ksher/PromptPay":be.gateway==="stripe"?"💳 Stripe":be.gateway==="airwallex"?"🌐 Airwallex":"🏦 Manual"}</span> : null; })()}
+                  {form.billingEntityId && (()=>{ const be=(data.billingEntities||[]).find(b=>b.id===form.billingEntityId); return be ? <span style={{fontSize:11,padding:"2px 8px",background:"rgba(16,185,129,0.1)",color:"var(--accent-emerald)",borderRadius:10,fontWeight:600,marginLeft:4}}>{be.gateway==="ksher"?"🔗 PromptPay":be.gateway==="stripe"?"💳 Stripe":be.gateway==="airwallex"?"🌐 Airwallex":"🏦 Manual"}</span> : null; })()}
                 </div>
               </div>
             </div>
@@ -3023,7 +3009,7 @@ const FeesModule = ({ data, setData, onLog, embedded }) => {
                 <div style={{display:"flex",alignItems:"center",gap:6,flex:1}}>
                   <span style={{fontSize:12,color:"var(--text-muted)"}}>Currency:</span>
                   <span style={{fontWeight:700,fontSize:14,color:"var(--text-primary)"}}>{form.currency||"THB"}</span>
-                  {form.billingEntityId && (()=>{ const be=(data.billingEntities||[]).find(b=>b.id===form.billingEntityId); return be ? <span style={{fontSize:11,padding:"2px 8px",background:"rgba(16,185,129,0.1)",color:"var(--accent-emerald)",borderRadius:10,fontWeight:600,marginLeft:4}}>{be.gateway==="ksher"?"🔗 Ksher/PromptPay":be.gateway==="stripe"?"💳 Stripe":be.gateway==="airwallex"?"🌐 Airwallex":"🏦 Manual"}</span> : null; })()}
+                  {form.billingEntityId && (()=>{ const be=(data.billingEntities||[]).find(b=>b.id===form.billingEntityId); return be ? <span style={{fontSize:11,padding:"2px 8px",background:"rgba(16,185,129,0.1)",color:"var(--accent-emerald)",borderRadius:10,fontWeight:600,marginLeft:4}}>{be.gateway==="ksher"?"🔗 PromptPay":be.gateway==="stripe"?"💳 Stripe":be.gateway==="airwallex"?"🌐 Airwallex":"🏦 Manual"}</span> : null; })()}
                 </div>
               </div>
             </div>
@@ -5935,15 +5921,14 @@ function StudentApplicationForm({ programs, awardBodies, billingEntities, onClos
   const hasFee = appFee > 0;
 
   // Billing Entity for this program → determines payment gateway
-  const appBillingEntity = (programs || []).reduce((found, p) => {
-    if (found) return found;
-    if (p.id === selectedProgram?.id && p.billingEntityId) {
-      return (billingEntities || []).find(be => be.id === p.billingEntityId) || null;
-    }
-    return null;
-  }, null) || (billingEntities || []).find(be => be.id === selectedProgram?.billingEntityId) || null;
+  const appBillingEntity = (billingEntities || []).find(be => be.id === selectedProgram?.billingEntityId) || null;
   const appGateway = appBillingEntity?.gateway || "stripe";
   const appSurcharge = Number(appBillingEntity?.cardSurcharge || 0);
+
+  // Debug: log what we found (remove after testing)
+  if (selectedProgram) {
+    console.log("[ApplyForm] program:", selectedProgram?.name, "billingEntityId:", selectedProgram?.billingEntityId, "→ entity:", appBillingEntity?.name, "gateway:", appGateway);
+  }
 
   // Pre-fetch THB equivalent when entering step 5
   useEffect(() => {
@@ -6515,17 +6500,10 @@ function StudentApplicationForm({ programs, awardBodies, billingEntities, onClos
                 {/* Method selector */}
                 <div style={{ fontSize: 13, fontWeight: 700, color: "#1E293B", marginBottom: 12 }}>Select Payment Method</div>
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 24 }}>
-                  {(appGateway === "ksher"
-                    ? [
-                        { key: "promptpay", icon: "🇹🇭", label: "PromptPay / QR", sub: `Ksher${appSurcharge>0?` (+${appSurcharge}% surcharge)`:""}` },
-                        { key: "card", icon: "💳", label: "Pay by Card", sub: `Visa, Mastercard via Ksher${appSurcharge>0?` (+${appSurcharge}% surcharge)`:""}` },
-                        { key: "slip", icon: "📎", label: "Upload Slip", sub: "Bank transfer / QR payment" },
-                      ]
-                    : [
+                  {[
                         { key: "card", icon: "💳", label: "Pay by Card", sub: "Visa, Mastercard via Stripe" },
                         { key: "slip", icon: "📎", label: "Upload Slip", sub: "Bank transfer / QR payment" },
-                      ]
-                  ).map(opt => (
+                  ].map(opt => (
                     <div key={opt.key} onClick={() => { setPayMethod(opt.key); setCardError(""); setSlipPreview(null); }}
                       style={{ border: `2px solid ${payMethod === opt.key ? "#3B82F6" : "#E2E8F0"}`, borderRadius: 14, padding: "20px 16px", cursor: "pointer", background: payMethod === opt.key ? "#EFF6FF" : "#fff", transition: "all 0.15s", textAlign: "center" }}>
                       <div style={{ fontSize: 32, marginBottom: 10 }}>{opt.icon}</div>
@@ -6534,43 +6512,6 @@ function StudentApplicationForm({ programs, awardBodies, billingEntities, onClos
                     </div>
                   ))}
                 </div>
-
-                {/* PromptPay via Ksher */}
-                {payMethod === "promptpay" && (
-                  <div style={{background:"#fff",border:"1.5px solid #E2E8F0",borderRadius:14,padding:"22px",marginBottom:16}}>
-                    <div style={{fontSize:13,fontWeight:700,color:"#1E293B",marginBottom:12}}>🇹🇭 PromptPay / QR Payment</div>
-                    {appSurcharge>0&&(
-                      <div style={{background:"#FFF7ED",border:"1px solid #FED7AA",borderRadius:8,padding:"8px 12px",marginBottom:12,fontSize:12,color:"#9A3412"}}>
-                        Card surcharge {appSurcharge}% applies · Total: {feeCurrency} {Math.round(appFee*(1+appSurcharge/100)).toLocaleString()}
-                      </div>
-                    )}
-                    <button onClick={async()=>{
-                      setPayLoading(true);
-                      try {
-                        const totalAmt = appSurcharge>0 ? Math.round(appFee*(1+appSurcharge/100)) : appFee;
-                        const res = await fetch("/.netlify/functions/create-ksher-payment",{
-                          method:"POST",headers:{"Content-Type":"application/json"},
-                          body:JSON.stringify({studentId:form.email,amount:totalAmt,currency:"THB",orderNo:"APP-"+Date.now().toString(36).toUpperCase().slice(-6),productName:`Application Fee — ${selectedProgram?.name||""}`})
-                        });
-                        const d = await res.json();
-                        if (d.pay_url) {
-                          window.open(d.pay_url,"_blank");
-                          // Mark as pending slip upload after redirect
-                          setPayMethod("slip");
-                        } else {
-                          alert("Ksher error: "+(d.error||"Unknown"));
-                        }
-                      } catch(e){ alert("Payment error: "+e.message); }
-                      setPayLoading(false);
-                    }} disabled={payLoading}
-                      style={{width:"100%",padding:"14px",background:payLoading?"#94A3B8":"linear-gradient(135deg,#0EA5E9,#0284C7)",border:"none",borderRadius:10,color:"#fff",fontSize:15,fontWeight:700,cursor:payLoading?"not-allowed":"pointer",fontFamily:"var(--font-body)",display:"flex",alignItems:"center",justifyContent:"center",gap:8}}>
-                      {payLoading?"Opening payment…":`🔗 Pay ${feeCurrency} ${appSurcharge>0?Math.round(appFee*(1+appSurcharge/100)).toLocaleString():appFee.toLocaleString()} via PromptPay`}
-                    </button>
-                    <div style={{marginTop:10,fontSize:11,color:"#94A3B8",textAlign:"center"}}>
-                      Opens Ksher secure payment page · After payment, upload your slip below to confirm
-                    </div>
-                  </div>
-                )}
 
                 {/* Stripe Card */}
                 {payMethod === "card" && (
@@ -7528,7 +7469,6 @@ const sendEmail = async (type, application, data, extra = {}) => {
 
 /* ─────────────────────── BILLING ENTITIES MODULE ─────────────────────── */
 const GATEWAY_OPTIONS = [
-  { value: "ksher", label: "Ksher (PromptPay / Thailand)", currency: "THB", country: "TH" },
   { value: "stripe", label: "Stripe (Card / International)", currency: "HKD", country: "HK" },
   { value: "airwallex", label: "Airwallex (Intl Wire)", currency: "HKD", country: "HK" },
   { value: "manual", label: "Manual (Bank Transfer)", currency: "", country: "" },
@@ -7544,7 +7484,7 @@ const BillingEntitiesModule = ({ data, setData, onLog }) => {
   const entities = data.billingEntities || [];
 
   const emptyForm = () => ({
-    name: "", country: "TH", currency: "THB", gateway: "ksher",
+    name: "", country: "TH", currency: "THB", gateway: "stripe",
     taxId: "", address: "", active: true, cardSurcharge: "",
   });
 
@@ -7734,12 +7674,7 @@ const BillingEntitiesModule = ({ data, setData, onLog }) => {
           </div>
 
           {/* Gateway info hint */}
-          {form.gateway === "ksher" && (
-            <div style={{marginTop:12,padding:"10px 14px",background:"#EFF6FF",border:"1px solid #BFDBFE",borderRadius:6,fontSize:12,color:"#1E40AF"}}>
-              🔑 <strong>Ksher credentials</strong> must be set in Netlify environment variables:
-              <code style={{display:"block",marginTop:4}}>KSHER_APP_ID · KSHER_PRIVATE_KEY</code>
-            </div>
-          )}
+
           {form.gateway === "stripe" && (
             <div style={{marginTop:12,padding:"10px 14px",background:"#F0FDF4",border:"1px solid #BBF7D0",borderRadius:6,fontSize:12,color:"#166534"}}>
               🔑 <strong>Stripe key</strong> is set in Finance → Settings → Stripe Publishable Key.
