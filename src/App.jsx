@@ -137,6 +137,10 @@ const defaultData = () => ({
   ],
   approvalQueue: [],
   activityLog: [],
+  billingEntities: [
+    { id: "BE-001", name: "ADVEX Management School (Thailand)", country: "TH", currency: "THB", gateway: "ksher", taxId: "", address: "Bangkok, Thailand", active: true },
+    { id: "BE-002", name: "ADVEX Management School (Hong Kong)", country: "HK", currency: "HKD", gateway: "stripe", taxId: "", address: "Hong Kong", active: false },
+  ],
   users: [
     { id: "USR-001", email: "alex@advex.ac.th", role: "admin", name: "Alex", domain: "advex.ac.th", passwordHash: null, passwordIsDefault: true },
     { id: "USR-002", email: "tommy@advex.ac.th", role: "admin", name: "Tommy", domain: "advex.ac.th", passwordHash: null, passwordIsDefault: true },
@@ -7098,6 +7102,225 @@ const sendEmail = async (type, application, data, extra = {}) => {
   }
 };
 
+/* ─────────────────────── BILLING ENTITIES MODULE ─────────────────────── */
+const GATEWAY_OPTIONS = [
+  { value: "ksher", label: "Ksher (PromptPay / Thailand)", currency: "THB", country: "TH" },
+  { value: "stripe", label: "Stripe (Card / International)", currency: "HKD", country: "HK" },
+  { value: "airwallex", label: "Airwallex (Intl Wire)", currency: "HKD", country: "HK" },
+  { value: "manual", label: "Manual (Bank Transfer)", currency: "", country: "" },
+];
+
+const CURRENCY_FLAGS = { THB: "🇹🇭", HKD: "🇭🇰", USD: "🇺🇸", EUR: "🇪🇺", MYR: "🇲🇾", AED: "🇦🇪" };
+
+const BillingEntitiesModule = ({ data, setData, onLog }) => {
+  const [modal, setModal] = useState(null); // null | "add" | "edit"
+  const [form, setForm] = useState({});
+  const [deleteConfirm, setDeleteConfirm] = useState(null);
+
+  const entities = data.billingEntities || [];
+
+  const emptyForm = () => ({
+    name: "", country: "TH", currency: "THB", gateway: "ksher",
+    taxId: "", address: "", active: true,
+  });
+
+  const openAdd = () => { setForm(emptyForm()); setModal("add"); };
+  const openEdit = (e) => { setForm({ ...e }); setModal("edit"); };
+  const closeModal = () => { setModal(null); setForm({}); };
+
+  const handleGatewayChange = (gw) => {
+    const opt = GATEWAY_OPTIONS.find(o => o.value === gw);
+    setForm(f => ({
+      ...f, gateway: gw,
+      currency: opt?.currency || f.currency,
+      country: opt?.country || f.country,
+    }));
+  };
+
+  const save = () => {
+    if (!form.name.trim()) return alert("Entity name is required.");
+    if (!form.currency.trim()) return alert("Currency is required.");
+    if (modal === "add") {
+      const newE = { ...form, id: genId("BE") };
+      const updated = { ...data, billingEntities: [...entities, newE] };
+      setData(updated);
+      if (onLog) onLog("Added billing entity", newE.name);
+    } else {
+      const updated = { ...data, billingEntities: entities.map(e => e.id === form.id ? { ...form } : e) };
+      setData(updated);
+      if (onLog) onLog("Updated billing entity", form.name);
+    }
+    closeModal();
+  };
+
+  const deleteEntity = (id) => {
+    const e = entities.find(x => x.id === id);
+    // Check if any program uses this entity
+    const inUse = (data.programs || []).some(p => p.billingEntityId === id);
+    if (inUse) return alert("Cannot delete — this entity is assigned to one or more programs.");
+    const updated = { ...data, billingEntities: entities.filter(x => x.id !== id) };
+    setData(updated);
+    if (onLog) onLog("Deleted billing entity", e?.name || id);
+    setDeleteConfirm(null);
+  };
+
+  const toggleActive = (id) => {
+    const updated = { ...data, billingEntities: entities.map(e => e.id === id ? { ...e, active: !e.active } : e) };
+    setData(updated);
+  };
+
+  const gwLabel = (gw) => GATEWAY_OPTIONS.find(o => o.value === gw)?.label || gw;
+
+  return (
+    <div className="module-content">
+      <div className="page-header">
+        <div>
+          <h1>Billing Entities</h1>
+          <p>Manage legal entities for multi-currency fee collection (Thailand, Hong Kong, etc.)</p>
+        </div>
+        <button className="btn btn-primary" onClick={openAdd}>+ Add Entity</button>
+      </div>
+
+      {/* Info card */}
+      <div style={{background:"#EFF6FF",border:"1px solid #BFDBFE",borderRadius:8,padding:"12px 16px",marginBottom:20,fontSize:13,color:"#1E40AF"}}>
+        <strong>ℹ️ How it works:</strong> Each Billing Entity maps to a legal company, currency, and payment gateway.
+        Assign an entity to each Program so the system knows which gateway to use when collecting fees.
+      </div>
+
+      {/* Entities table */}
+      {entities.length === 0 ? (
+        <div style={{textAlign:"center",padding:40,color:"var(--text-muted)"}}>
+          <div style={{fontSize:32,marginBottom:8}}>🏢</div>
+          <div>No billing entities yet. Add your first entity to get started.</div>
+        </div>
+      ) : (
+        <div className="table-wrap">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>Entity Name</th>
+                <th>Country</th>
+                <th>Currency</th>
+                <th>Gateway</th>
+                <th>Tax ID</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {entities.map(e => (
+                <tr key={e.id} style={{opacity: e.active ? 1 : 0.55}}>
+                  <td>
+                    <div style={{fontWeight:600,color:"var(--text-primary)"}}>{e.name}</div>
+                    {e.address && <div style={{fontSize:11,color:"var(--text-muted)"}}>{e.address}</div>}
+                  </td>
+                  <td style={{fontSize:13}}>{CURRENCY_FLAGS[e.currency] || "🏳"} {e.country}</td>
+                  <td style={{fontFamily:"monospace",fontWeight:600}}>{e.currency}</td>
+                  <td style={{fontSize:12}}>
+                    <span style={{background:"#F1F5F9",padding:"2px 8px",borderRadius:20,color:"#475569"}}>
+                      {gwLabel(e.gateway)}
+                    </span>
+                  </td>
+                  <td style={{fontSize:12,color:"var(--text-secondary)"}}>{e.taxId || "—"}</td>
+                  <td>
+                    <label style={{display:"flex",alignItems:"center",gap:6,cursor:"pointer"}}>
+                      <input type="checkbox" checked={!!e.active} onChange={() => toggleActive(e.id)} style={{accentColor:"#3B82F6"}} />
+                      <span style={{fontSize:12,color:e.active?"#16A34A":"#94A3B8"}}>{e.active ? "Active" : "Inactive"}</span>
+                    </label>
+                  </td>
+                  <td>
+                    <div style={{display:"flex",gap:6}}>
+                      <button className="btn-icon" onClick={() => openEdit(e)} title="Edit"><Icon name="edit" size={15}/></button>
+                      <button className="btn-icon" onClick={() => setDeleteConfirm(e.id)} title="Delete" style={{color:"var(--accent-rose)"}}><Icon name="delete" size={15}/></button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* Add/Edit Modal */}
+      {modal && (
+        <Modal title={modal === "add" ? "Add Billing Entity" : "Edit Billing Entity"} onClose={closeModal}
+          footer={<><button className="btn btn-primary" onClick={save}>Save</button><button className="btn btn-ghost" onClick={closeModal}>Cancel</button></>}>
+          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:"14px 20px"}}>
+            <div className="form-group full">
+              <label>Entity Name *</label>
+              <input type="text" value={form.name||""} onChange={e=>setForm(f=>({...f,name:e.target.value}))}
+                placeholder="e.g. ADVEX Management School (Thailand)" />
+            </div>
+
+            <div className="form-group">
+              <label>Payment Gateway *</label>
+              <select value={form.gateway||"manual"} onChange={e=>handleGatewayChange(e.target.value)}>
+                {GATEWAY_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+              </select>
+            </div>
+
+            <div className="form-group">
+              <label>Currency *</label>
+              <select value={form.currency||"THB"} onChange={e=>setForm(f=>({...f,currency:e.target.value}))}>
+                {["THB","HKD","USD","EUR","MYR","AED","SGD"].map(c => (
+                  <option key={c} value={c}>{CURRENCY_FLAGS[c]||""} {c}</option>
+                ))}
+              </select>
+            </div>
+
+            <div className="form-group">
+              <label>Country Code</label>
+              <input type="text" value={form.country||""} onChange={e=>setForm(f=>({...f,country:e.target.value.toUpperCase()}))}
+                placeholder="TH / HK / MY" maxLength={4} />
+            </div>
+
+            <div className="form-group">
+              <label>Tax ID / VAT No.</label>
+              <input type="text" value={form.taxId||""} onChange={e=>setForm(f=>({...f,taxId:e.target.value}))}
+                placeholder="e.g. 0105565012345" />
+            </div>
+
+            <div className="form-group full">
+              <label>Address</label>
+              <input type="text" value={form.address||""} onChange={e=>setForm(f=>({...f,address:e.target.value}))}
+                placeholder="Full registered address" />
+            </div>
+
+            <div className="form-group">
+              <label style={{display:"flex",alignItems:"center",gap:8}}>
+                <input type="checkbox" checked={!!form.active} onChange={e=>setForm(f=>({...f,active:e.target.checked}))} style={{accentColor:"#3B82F6"}} />
+                Active (available for programs)
+              </label>
+            </div>
+          </div>
+
+          {/* Gateway info hint */}
+          {form.gateway === "ksher" && (
+            <div style={{marginTop:12,padding:"10px 14px",background:"#FFF7ED",border:"1px solid #FED7AA",borderRadius:6,fontSize:12,color:"#9A3412"}}>
+              🔑 <strong>Ksher credentials</strong> must be set in Netlify environment variables:
+              <code style={{display:"block",marginTop:4}}>KSHER_APP_ID · KSHER_PRIVATE_KEY</code>
+            </div>
+          )}
+          {form.gateway === "stripe" && (
+            <div style={{marginTop:12,padding:"10px 14px",background:"#F0FDF4",border:"1px solid #BBF7D0",borderRadius:6,fontSize:12,color:"#166534"}}>
+              🔑 <strong>Stripe key</strong> is set in Finance → Settings → Stripe Publishable Key.
+            </div>
+          )}
+        </Modal>
+      )}
+
+      {/* Delete confirm */}
+      {deleteConfirm && (
+        <Modal title="Delete Billing Entity?" onClose={() => setDeleteConfirm(null)}
+          footer={<><button className="btn" style={{background:"#EF4444",color:"#fff"}} onClick={() => deleteEntity(deleteConfirm)}>Delete</button><button className="btn btn-ghost" onClick={() => setDeleteConfirm(null)}>Cancel</button></>}>
+          <p>Are you sure you want to delete this billing entity?</p>
+          <p style={{fontSize:13,color:"var(--text-muted)"}}>This cannot be undone. If any programs are assigned to this entity, deletion will be blocked.</p>
+        </Modal>
+      )}
+    </div>
+  );
+};
+
 /* ─────────────────────── MAIN APP ─────────────────────── */
 export default function App() {
   const [data, setData] = useState(defaultData);
@@ -7415,6 +7638,7 @@ export default function App() {
       { key: "users", label: "User Management", icon: "students" },
       { key: "activityLog", label: "Activity Log", icon: "check" },
       { key: "moodleSync", label: "Moodle Sync", icon: "award" },
+      { key: "billingEntities", label: "Billing Entities", icon: "finance" },
     ],
     adminStaff: [
       { key: "dashboard", label: "Dashboard", icon: "dashboard" },
@@ -7502,6 +7726,7 @@ export default function App() {
       case "programs": return <ProgramsModule data={data} setData={updateData} user={effectiveUser} />;
       case "users": return <UsersModule data={data} setData={updateData} onLog={(a,d)=>addLog(user?.email,user?.role,"data_change",a,d)} />;
       case "activityLog": return (effectiveUser.role === "admin" || SUPERADMIN_EMAILS.includes(user?.email)) ? <ActivityLog data={data} setData={setData} saveToDrive={saveToDrive} /> : <Dashboard data={data} userRole={effectiveUser.role} />;
+      case "billingEntities": return <BillingEntitiesModule data={data} setData={updateData} onLog={(a,d)=>addLog(user?.email,user?.role,"data_change",a,d)} />;
       default: return <Dashboard data={data} />;
     }
   };
