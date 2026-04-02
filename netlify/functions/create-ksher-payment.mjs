@@ -36,7 +36,7 @@ export const handler = async (event) => {
     if (!PRIV_KEY) throw new Error("KSHER_PRIVATE_KEY not set");
 
     const body = JSON.parse(event.body || "{}");
-    const { amount, orderNo, productName = "Application Fee" } = body;
+    const { amount, currency = "THB", orderNo, productName = "Application Fee" } = body;
 
     if (!amount || !orderNo) {
       return { statusCode: 400, body: JSON.stringify({ error: "Missing amount or orderNo" }) };
@@ -46,8 +46,9 @@ export const handler = async (event) => {
     const mch_order_no = String(orderNo).replace(/[^a-zA-Z0-9]/g, "").slice(0, 32) || `ORD${Date.now()}`;
     const siteBase     = "https://sms.advex.ac.th";
 
-    // Ksher total_fee = satang (THB × 100)
+    // Ksher: total_fee in satang, fee_type = currency code
     const total_fee = String(Math.round(Number(amount) * 100));
+    const fee_type  = String(currency).toUpperCase(); // "THB"
 
     const params = {
       appid:                  APP_ID,
@@ -56,7 +57,8 @@ export const handler = async (event) => {
       mch_order_no,
       mch_redirect_url:       `${siteBase}/?payment=success&ref=${mch_order_no}`,
       mch_redirect_url_fail:  `${siteBase}/?payment=failed&ref=${mch_order_no}`,
-      total_fee,              // ← correct param name
+      total_fee,
+      fee_type,               // ← currency type required by Ksher
       note:                   String(productName).slice(0, 64),
     };
 
@@ -66,7 +68,7 @@ export const handler = async (event) => {
       .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`)
       .join("&");
 
-    console.log("→ Ksher appid:", APP_ID, "mch_order_no:", mch_order_no, "total_fee:", total_fee);
+    console.log("→ Ksher mch_order_no:", mch_order_no, "total_fee:", total_fee, "fee_type:", fee_type);
 
     const ksherRes = await fetch(KSHER_URL, {
       method:  "POST",
