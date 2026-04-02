@@ -42,24 +42,22 @@ export const handler = async (event) => {
       return { statusCode: 400, body: JSON.stringify({ error: "Missing amount or orderNo" }) };
     }
 
-    const nonce_str    = crypto.randomBytes(8).toString("hex");
-    const mch_order_no = String(orderNo).replace(/[^a-zA-Z0-9]/g, "").slice(0, 32) || `ORD${Date.now()}`;
-    const siteBase     = "https://sms.advex.ac.th";
-
-    // Ksher: total_fee in satang, fee_type = currency code
-    const total_fee = String(Math.round(Number(amount) * 100));
-    const fee_type  = String(currency).toUpperCase(); // "THB"
+    const nonce_str = crypto.randomBytes(8).toString("hex");
+    const orderCode = String(orderNo).replace(/[^a-zA-Z0-9]/g, "").slice(0, 32) || `ORD${Date.now()}`;
+    const siteBase  = "https://sms.advex.ac.th";
 
     const params = {
-      appid:                  APP_ID,
+      appid:                 APP_ID,
       nonce_str,
-      channel_list:           "promptpay,card,linepay,truemoney,airpay",
-      mch_order_no,
-      mch_redirect_url:       `${siteBase}/?payment=success&ref=${mch_order_no}`,
-      mch_redirect_url_fail:  `${siteBase}/?payment=failed&ref=${mch_order_no}`,
-      total_fee,
-      fee_type,               // ← currency type required by Ksher
-      note:                   String(productName).slice(0, 64),
+      channel_list:          "promptpay,card,linepay,truemoney,airpay",
+      mch_order_no:          orderCode,
+      mch_code:              orderCode,
+      refer_url:             siteBase,                                        // ← homepage
+      mch_redirect_url:      `${siteBase}/?payment=success&ref=${orderCode}`,
+      mch_redirect_url_fail: `${siteBase}/?payment=failed&ref=${orderCode}`,
+      total_fee:             String(Math.round(Number(amount) * 100)),        // satang
+      fee_type:              String(currency).toUpperCase(),                  // "THB"
+      product_name:          String(productName).slice(0, 64),               // ← correct field name
     };
 
     params.sign = buildSign(params, PRIV_KEY);
@@ -68,7 +66,7 @@ export const handler = async (event) => {
       .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`)
       .join("&");
 
-    console.log("→ Ksher mch_order_no:", mch_order_no, "total_fee:", total_fee, "fee_type:", fee_type);
+    console.log("→ Ksher params:", JSON.stringify({...params, sign: "***"}));
 
     const ksherRes = await fetch(KSHER_URL, {
       method:  "POST",
@@ -87,15 +85,16 @@ export const handler = async (event) => {
       return { statusCode: 400, body: JSON.stringify({ error: `Ksher error ${result.code}: ${result.msg}` }) };
     }
 
-    const pay_url = result.data?.pay_url || result.data?.redirect_url;
+    // Docs say response key is "pay_content" (not pay_url)
+    const pay_url = result.data?.pay_content || result.data?.pay_url || result.data?.redirect_url;
     if (!pay_url) {
-      return { statusCode: 502, body: JSON.stringify({ error: "No pay_url", raw: result }) };
+      return { statusCode: 502, body: JSON.stringify({ error: "No pay_content in Ksher response", raw: result }) };
     }
 
     return {
       statusCode: 200,
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ pay_url, mch_order_no, ksher_order_no: result.data?.ksher_order_no }),
+      body: JSON.stringify({ pay_url, mch_order_no: orderCode, ksher_order_no: result.data?.ksher_order_no }),
     };
 
   } catch (err) {
