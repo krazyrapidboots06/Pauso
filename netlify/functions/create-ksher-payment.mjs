@@ -4,7 +4,6 @@ const KSHER_URL = "https://gateway.ksher.com/api/gateway_pay";
 const APP_ID    = process.env.KSHER_APP_ID;
 const PRIV_KEY  = process.env.KSHER_PRIVATE_KEY;
 
-/* ── Fix PEM: spaces → proper newlines ── */
 function fixPem(raw) {
   const body = raw
     .replace(/-----BEGIN RSA PRIVATE KEY-----/g, "")
@@ -15,7 +14,6 @@ function fixPem(raw) {
   return `-----BEGIN RSA PRIVATE KEY-----\n${body}\n-----END RSA PRIVATE KEY-----`;
 }
 
-/* ── RSA-SHA256 signature ── */
 function buildSign(params, rawPem) {
   const pem = fixPem(rawPem);
   const sortedStr = Object.keys(params)
@@ -23,7 +21,6 @@ function buildSign(params, rawPem) {
     .sort()
     .map(k => `${k}=${params[k]}`)
     .join("&");
-
   const sign = crypto.createSign("SHA256");
   sign.update(sortedStr);
   sign.end();
@@ -39,31 +36,27 @@ export const handler = async (event) => {
     if (!PRIV_KEY) throw new Error("KSHER_PRIVATE_KEY not set");
 
     const body = JSON.parse(event.body || "{}");
-    const { amount, currency = "THB", orderNo, productName = "Application Fee" } = body;
+    const { amount, orderNo, productName = "Application Fee" } = body;
 
     if (!amount || !orderNo) {
       return { statusCode: 400, body: JSON.stringify({ error: "Missing amount or orderNo" }) };
     }
 
     const nonce_str    = crypto.randomBytes(8).toString("hex");
-    // mch_order_no must be alphanumeric, max 32 chars
     const mch_order_no = String(orderNo).replace(/[^a-zA-Z0-9]/g, "").slice(0, 32) || `ORD${Date.now()}`;
+    const siteBase     = "https://sms.advex.ac.th";
 
-    const siteBase           = "https://sms.advex.ac.th";
-    const mch_redirect_url      = `${siteBase}/?payment=success&ref=${mch_order_no}`;
-    const mch_redirect_url_fail = `${siteBase}/?payment=failed&ref=${mch_order_no}`;
-
-    // Ksher fee = satang (THB × 100)
-    const fee = String(Math.round(Number(amount) * 100));
+    // Ksher total_fee = satang (THB × 100)
+    const total_fee = String(Math.round(Number(amount) * 100));
 
     const params = {
       appid:                  APP_ID,
       nonce_str,
       channel_list:           "promptpay,card,linepay,truemoney,airpay",
-      mch_order_no,           // ← correct param name
-      mch_redirect_url,
-      mch_redirect_url_fail,
-      fee,
+      mch_order_no,
+      mch_redirect_url:       `${siteBase}/?payment=success&ref=${mch_order_no}`,
+      mch_redirect_url_fail:  `${siteBase}/?payment=failed&ref=${mch_order_no}`,
+      total_fee,              // ← correct param name
       note:                   String(productName).slice(0, 64),
     };
 
@@ -73,7 +66,7 @@ export const handler = async (event) => {
       .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`)
       .join("&");
 
-    console.log("→ Ksher params (excl sign):", Object.fromEntries(Object.entries(params).filter(([k]) => k !== "sign")));
+    console.log("→ Ksher appid:", APP_ID, "mch_order_no:", mch_order_no, "total_fee:", total_fee);
 
     const ksherRes = await fetch(KSHER_URL, {
       method:  "POST",
@@ -82,19 +75,19 @@ export const handler = async (event) => {
     });
 
     const raw = await ksherRes.text();
-    console.log("← Ksher response:", raw);
+    console.log("← Ksher:", raw);
 
     let result;
     try { result = JSON.parse(raw); }
-    catch { return { statusCode: 502, body: JSON.stringify({ error: `Non-JSON from Ksher: ${raw}` }) }; }
+    catch { return { statusCode: 502, body: JSON.stringify({ error: `Non-JSON: ${raw}` }) }; }
 
     if (result.code !== 0) {
-      return { statusCode: 400, body: JSON.stringify({ error: `Ksher error ${result.code}: ${result.msg}`, raw: result }) };
+      return { statusCode: 400, body: JSON.stringify({ error: `Ksher error ${result.code}: ${result.msg}` }) };
     }
 
     const pay_url = result.data?.pay_url || result.data?.redirect_url;
     if (!pay_url) {
-      return { statusCode: 502, body: JSON.stringify({ error: "No pay_url in Ksher response", raw: result }) };
+      return { statusCode: 502, body: JSON.stringify({ error: "No pay_url", raw: result }) };
     }
 
     return {
@@ -104,7 +97,7 @@ export const handler = async (event) => {
     };
 
   } catch (err) {
-    console.error("create-ksher-payment error:", err.message);
+    console.error("create-ksher-payment:", err.message);
     return { statusCode: 500, body: JSON.stringify({ error: err.message }) };
   }
 };
