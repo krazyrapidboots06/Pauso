@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback, useRef } from "react";
+import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import * as Auth from "./services/auth.js";
 import * as Netlify from "./services/netlify.js";
 
