@@ -3696,7 +3696,7 @@ const AgencyPortalUser = ({ data, setData, user }) => {
 };
 
 /* ─────────────────────── APPROVAL QUEUE (admin only) ─────────────────────── */
-const ApprovalQueue = ({ data, setData, onLog }) => {
+const ApprovalQueue = ({ data, setData, onLog, embedded }) => {
   const queue = data.approvalQueue || [];
   const pending = queue.filter(q => q.status === "pending");
   const reviewed = queue.filter(q => q.status !== "pending");
@@ -3743,7 +3743,7 @@ const ApprovalQueue = ({ data, setData, onLog }) => {
   return (
     <div>
       {!modal && (<>
-      <div className="page-header"><h1>Approval Queue</h1><p>Review and approve partner submissions</p></div>
+      {!embedded&&<div className="page-header"><h1>Approval Queue</h1><p>Review and approve partner submissions</p></div>}
       <div className="stat-grid">
         <div className="stat-card stat-amber"><div className="label">Pending Review</div><div className="value">{pending.length}</div></div>
         <div className="stat-card stat-blue"><div className="label">New Students</div><div className="value">{pending.filter(q=>q.type==="student").length}</div></div>
@@ -7585,20 +7585,27 @@ const BillingEntitiesModule = ({ data, setData, onLog }) => {
 /* ─────────────────────── STUDENT RECORDS (Students + Applications) ─────────────────────── */
 const StudentRecordsModule = ({ data, setData, onLog, onEmail, initialTab }) => {
   const newAppsCount = (data.applications||[]).filter(a=>a.status==="new").length;
+  const pendingCount = (data.approvalQueue||[]).filter(q=>q.status==="pending").length;
   const [tab, setTab] = useState(initialTab || "students");
   return (
     <div>
-      <div className="page-header"><h1>Student Records</h1><p>Manage students and applications</p></div>
+      <div className="page-header"><h1>Students Management</h1><p>Manage students, applications, approvals and grade sync</p></div>
       <div className="toolbar" style={{marginBottom:20}}>
-        <div style={{display:"flex",gap:4}}>
+        <div style={{display:"flex",gap:4,flexWrap:"wrap"}}>
           <button className={`btn btn-sm ${tab==="students"?"btn-primary":"btn-ghost"}`} onClick={()=>setTab("students")}>👤 Students</button>
           <button className={`btn btn-sm ${tab==="applications"?"btn-primary":"btn-ghost"}`} onClick={()=>setTab("applications")}>
             📝 Applications{newAppsCount>0&&<span style={{marginLeft:4,background:"var(--accent-rose)",color:"#fff",borderRadius:10,fontSize:10,padding:"1px 6px",fontWeight:700}}>{newAppsCount}</span>}
           </button>
+          <button className={`btn btn-sm ${tab==="approvalQueue"?"btn-primary":"btn-ghost"}`} onClick={()=>setTab("approvalQueue")}>
+            ✅ Approval Queue{pendingCount>0&&<span style={{marginLeft:4,background:"var(--accent-amber)",color:"#fff",borderRadius:10,fontSize:10,padding:"1px 6px",fontWeight:700}}>{pendingCount}</span>}
+          </button>
+          <button className={`btn btn-sm ${tab==="moodleSync"?"btn-primary":"btn-ghost"}`} onClick={()=>setTab("moodleSync")}>🔄 Moodle Sync</button>
         </div>
       </div>
       {tab==="students"&&<StudentsModule data={data} setData={setData} onLog={onLog} embedded />}
       {tab==="applications"&&<ApplicationsModule data={data} setData={setData} onEmail={onEmail} embedded />}
+      {tab==="approvalQueue"&&<ApprovalQueue data={data} setData={setData} onLog={onLog} embedded />}
+      {tab==="moodleSync"&&<MoodleSyncModule data={data} setData={setData} embedded />}
     </div>
   );
 };
@@ -7623,18 +7630,9 @@ const FinanceAccountingModule = ({ data, setData, onLog, initialTab }) => {
 
 /* ─────────────────────── PROGRAM MANAGEMENT (Programs + Moodle Sync) ─────────────────────── */
 const ProgramManagementModule = ({ data, setData, user, initialTab }) => {
-  const [tab, setTab] = useState(initialTab || "programs");
   return (
     <div>
-      <div className="page-header"><h1>Program Management</h1><p>Manage programs and Moodle grade sync</p></div>
-      <div className="toolbar" style={{marginBottom:20}}>
-        <div style={{display:"flex",gap:4}}>
-          <button className={`btn btn-sm ${tab==="programs"?"btn-primary":"btn-ghost"}`} onClick={()=>setTab("programs")}>🎓 Programs</button>
-          <button className={`btn btn-sm ${tab==="moodleSync"?"btn-primary":"btn-ghost"}`} onClick={()=>setTab("moodleSync")}>🔄 Moodle Sync</button>
-        </div>
-      </div>
-      {tab==="programs"&&<ProgramsModule data={data} setData={setData} user={user} embedded />}
-      {tab==="moodleSync"&&<MoodleSyncModule data={data} setData={setData} embedded />}
+      <ProgramsModule data={data} setData={setData} user={user} />
     </div>
   );
 };
@@ -7977,32 +7975,30 @@ export default function App() {
   const navItemsByRole = {
     admin: [
       { key: "dashboard", label: "Dashboard", icon: "dashboard" },
-      { key: "students", label: "Student Records", icon: "students" },
+      { key: "students", label: "Students Management", icon: "students" },
       { key: "fees", label: "Finance & Accounting", icon: "finance" },
       { key: "reports", label: "Reports", icon: "fees" },
       { key: "agency", label: "Partners", icon: "agency" },
-      { key: "approvalQueue", label: `Approval Queue${(data.approvalQueue||[]).filter(q=>q.status==="pending").length>0?" ●":""}`, icon: "check" },
       { key: "programs", label: "Program Management", icon: "award" },
       { key: "systemManagement", label: "System Management", icon: "students" },
     ],
     adminStaff: [
       { key: "dashboard", label: "Dashboard", icon: "dashboard" },
-      { key: "students", label: "Student Records", icon: "students" },
+      { key: "students", label: "Students Management", icon: "students" },
       { key: "fees", label: "Finance & Accounting", icon: "finance" },
       { key: "reports", label: "Reports", icon: "fees" },
       { key: "agency", label: "Partners", icon: "agency" },
-      { key: "approvalQueue", label: `Approval Queue${(data.approvalQueue||[]).filter(q=>q.status==="pending").length>0?" ●":""}`, icon: "check" },
       { key: "programs", label: "Program Management", icon: "award" },
     ],
     academicStaff: [
       { key: "dashboard", label: "Dashboard", icon: "dashboard" },
-      { key: "students", label: "Student Records", icon: "students" },
+      { key: "students", label: "Students Management", icon: "students" },
       { key: "reports", label: "Reports", icon: "fees" },
       { key: "programs", label: "Program Management", icon: "award" },
     ],
     admissionStaff: [
       { key: "dashboard", label: "Dashboard", icon: "dashboard" },
-      { key: "students", label: "Student Records", icon: "students" },
+      { key: "students", label: "Students Management", icon: "students" },
       { key: "agency", label: "Partners", icon: "agency" },
     ],
     partnershipStaff: [
@@ -8050,7 +8046,9 @@ export default function App() {
     switch (page) {
       case "dashboard": return <Dashboard data={data} userRole={effectiveUser.role} userRoles={effectiveUser.roles || [effectiveUser.role]} />;
       case "students":
-      case "applications": return <StudentRecordsModule data={data} setData={updateData} onLog={(a,d)=>addLog(user?.email,user?.role,"data_change",a,d)} onEmail={(type,app,extra)=>sendEmail(type,app,data,extra)} initialTab={page==="applications"?"applications":"students"} />;
+      case "applications":
+      case "moodleSync":
+      case "approvalQueue": return <StudentRecordsModule data={data} setData={updateData} onLog={(a,d)=>addLog(user?.email,user?.role,"data_change",a,d)} onEmail={(type,app,extra)=>sendEmail(type,app,data,extra)} initialTab={page==="applications"?"applications":page==="moodleSync"?"moodleSync":page==="approvalQueue"?"approvalQueue":"students"} />;
       case "fees":
       case "finance": return <FinanceAccountingModule data={data} setData={updateData} onLog={(a,d)=>addLog(user?.email,user?.role,"data_change",a,d)} initialTab={page==="finance"?"finance":"fees"} />;
       case "reports": return <ReportsPage data={data} setPage={setPage} user={effectiveUser} />;
@@ -8063,9 +8061,7 @@ export default function App() {
         }
         return <AgencyPortalUser data={data} setData={updateData} user={effectiveUser} />;
       }
-      case "approvalQueue": return <ApprovalQueue data={data} setData={updateData} onLog={(a,d)=>addLog(user?.email,user?.role,"data_change",a,d)} />;
-      case "programs":
-      case "moodleSync": return <ProgramManagementModule data={data} setData={updateData} user={effectiveUser} initialTab={page==="moodleSync"?"moodleSync":"programs"} />;
+      case "programs": return <ProgramManagementModule data={data} setData={updateData} user={effectiveUser} />;
       case "users":
       case "activityLog":
       case "billingEntities":
