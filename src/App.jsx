@@ -668,7 +668,7 @@ const PhotoUpload = ({ photo, onChange, uploadPrefix = "photos" }) => {
 };
 
 /* ─────────────────────── LOGIN ─────────────────────── */
-const LoginPage = ({ onLogin, onPasswordLogin, loading, programs, awardBodies }) => {
+const LoginPage = ({ onLogin, onPasswordLogin, loading, programs, awardBodies, billingEntities }) => {
   const [error, setError] = useState("");
   const [signing, setSigning] = useState(false);
   const [showApply, setShowApply] = useState(false);
@@ -710,6 +710,7 @@ const LoginPage = ({ onLogin, onPasswordLogin, loading, programs, awardBodies })
     <StudentApplicationForm
       programs={programs || []}
       awardBodies={awardBodies || []}
+      billingEntities={billingEntities || []}
       onClose={() => setShowApply(false)}
     />
   );
@@ -5896,7 +5897,7 @@ const applyInputStyle = {
 const applyOnFocus = e => { e.target.style.borderColor = "#3B82F6"; };
 const applyOnBlur  = e => { e.target.style.borderColor = "#E2E8F0"; };
 
-function StudentApplicationForm({ programs, awardBodies, onClose }) {
+function StudentApplicationForm({ programs, awardBodies, billingEntities, onClose }) {
   const [step, setStep] = useState(1);
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
@@ -5934,14 +5935,13 @@ function StudentApplicationForm({ programs, awardBodies, onClose }) {
   const hasFee = appFee > 0;
 
   // Billing Entity for this program → determines payment gateway
-  const programBE = (programs||[]).find ? null : null; // placeholder
   const appBillingEntity = (programs || []).reduce((found, p) => {
     if (found) return found;
     if (p.id === selectedProgram?.id && p.billingEntityId) {
-      return (data?.billingEntities || []).find(be => be.id === p.billingEntityId) || null;
+      return (billingEntities || []).find(be => be.id === p.billingEntityId) || null;
     }
     return null;
-  }, null) || (data?.billingEntities || []).find(be => be.id === selectedProgram?.billingEntityId) || null;
+  }, null) || (billingEntities || []).find(be => be.id === selectedProgram?.billingEntityId) || null;
   const appGateway = appBillingEntity?.gateway || "stripe";
   const appSurcharge = Number(appBillingEntity?.cardSurcharge || 0);
 
@@ -8251,7 +8251,7 @@ export default function App() {
   if (!user) return (
     <>
       <style>{CSS}</style>
-      <LoginPage onLogin={handleLogin} onPasswordLogin={handlePasswordLogin} loading={loading || !authReady} programs={data.programs || []} awardBodies={data.awardBodies || []} />
+      <LoginPage onLogin={handleLogin} onPasswordLogin={handlePasswordLogin} loading={loading || !authReady} programs={data.programs || []} awardBodies={data.awardBodies || []} billingEntities={data.billingEntities || []} />
     </>
   );
 
