@@ -28,7 +28,7 @@ function buildSign(paramsToSign, rawPem) {
   console.log("[Ksher] Sign string:", sortedStr);
 
   // Try SHA1 — Ksher SDK may use RSA-SHA1 not SHA256
-  const signer = crypto.createSign("SHA1");
+  const signer = crypto.createSign("SHA256");
   signer.update(sortedStr, "utf8");
   signer.end();
   return signer.sign(pem, "hex");
