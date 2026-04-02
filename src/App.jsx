@@ -1304,7 +1304,7 @@ const generateTranscript = (student, enrollment, data) => {
 
 
 /* ─────────────────────── STUDENTS ─────────────────────── */
-const StudentsModule = ({ data, setData, onLog }) => {
+const StudentsModule = ({ data, setData, onLog, embedded }) => {
   const [search, setSearch] = useState(""); const [statusFilter, setStatusFilter] = useState("All");
   const [modal, setModal] = useState(null); const [selected, setSelected] = useState(null); const [form, setForm] = useState({});
   const [transcriptEnrollment, setTranscriptEnrollment] = useState(null); // for program picker
@@ -1376,7 +1376,7 @@ const StudentsModule = ({ data, setData, onLog }) => {
   const programName = (id) => program(id)?.name || "—";
   return (
     <div>
-      <div className="page-header"><h1>Students</h1><p>Manage student information and enrollment</p></div>
+      {!embedded&&(<div className="page-header"><h1>Students</h1><p>Manage student information and enrollment</p></div>)}
       {!modal && (<>
       <div className="toolbar">
         <div className="search-box"><Icon name="search" size={16} /><input placeholder="Search students..." value={search} onChange={e=>setSearch(e.target.value)} /></div>
@@ -1926,7 +1926,7 @@ const ReportsHub = ({ onNavigate }) => {
 };
 
 // ─── Moodle Sync Module ────────────────────────────────────────────────────
-const MoodleSyncModule = ({ data, setData }) => {
+const MoodleSyncModule = ({ data, setData, embedded }) => {
   const [moodleUrl, setMoodleUrl] = useState(localStorage.getItem("moodleUrl")||"");
   const [moodleToken, setMoodleToken] = useState(localStorage.getItem("moodleToken")||"");
   const [configSaved, setConfigSaved] = useState(!!(localStorage.getItem("moodleUrl")&&localStorage.getItem("moodleToken")));
@@ -2077,10 +2077,11 @@ const MoodleSyncModule = ({ data, setData }) => {
 
   return (
     <div>
-      <div className="page-header">
+{!embedded&&(<div className="page-header">
         <h1>Moodle Sync</h1>
         <p>Pull exam results from Moodle into IMS — review before saving</p>
-      </div>
+      </div>)}
+      
 
       {/* Config card */}
       <div style={cardStyle}>
@@ -2747,7 +2748,7 @@ const FeeReport = ({ data, onBack }) => {
   );
 };
 
-const FeesModule = ({ data, setData, onLog }) => {
+const FeesModule = ({ data, setData, onLog, embedded }) => {
   const [search, setSearch] = useState(""); const [statusFilter, setStatusFilter] = useState("All");
   const [modal, setModal] = useState(null); const [form, setForm] = useState({});
   const [studentSearch, setStudentSearch] = useState("");
@@ -2852,7 +2853,7 @@ const FeesModule = ({ data, setData, onLog }) => {
 
   return (
     <div>
-      <div className="page-header"><h1>Fee Management</h1><p>Track student fees and payments</p></div>
+      {!embedded&&(<div className="page-header"><h1>Fee Management</h1><p>Track student fees and payments</p></div>)}
       {!modal && (<>
       <div className="stat-grid">
         <div className="stat-card stat-emerald"><div className="label">Total Collected</div><div className="value">{formatCurrency(totalPaid)}</div></div>
@@ -3055,7 +3056,7 @@ const FeesModule = ({ data, setData, onLog }) => {
 /* ─────────────────────── FINANCE ─────────────────────── */
 const COA_TYPES = ["Asset", "Liability", "Equity", "Revenue", "Expense"];
 
-const FinanceModule = ({ data, setData }) => {
+const FinanceModule = ({ data, setData, embedded }) => {
   const [tab, setTab] = useState("transactions");
   const [entityFilter, setEntityFilter] = useState("all"); // "all" or billingEntityId
   const [stripePk, setStripePk] = useState(localStorage.getItem("stripePk")||"");
@@ -3171,7 +3172,7 @@ const FinanceModule = ({ data, setData }) => {
   return (
     <div>
       {!modal && (<>
-      <div className="page-header"><h1>Finance & Accounting</h1><p>Track income, expenses, AR/AP, and chart of accounts by entity</p></div>
+      {!embedded&&<div className="page-header"><h1>Finance & Accounting</h1><p>Track income, expenses, AR/AP, and chart of accounts by entity</p></div>}
 
       <EntityBar />
 
@@ -4606,7 +4607,7 @@ const ManageUnitsModal = ({ selected, unitForm, setUnitForm, data, results, getP
 };
 
 
-const ProgramsModule = ({ data, setData, user }) => {
+const ProgramsModule = ({ data, setData, user, embedded }) => {
   const isAdmin = user.role === "admin" || user.role === "awardBody";
   const [modal, setModal] = useState(null);
   const [form, setForm] = useState({});
@@ -4863,7 +4864,7 @@ const ProgramsModule = ({ data, setData, user }) => {
   return (
     <div>
       {!modal && (<>
-      <div className="page-header"><h1>Programs</h1><p>Manage programs, award bodies, units, and student results</p></div>
+      {!embedded&&(<div className="page-header"><h1>Programs</h1><p>Manage programs, award bodies, units, and student results</p></div>)}
 
       <div className="toolbar" style={{ marginBottom: 20 }}>
         <div style={{ display: "flex", gap: 4 }}>
@@ -6515,7 +6516,7 @@ const STRIPE_PUBLISHABLE_KEY = localStorage.getItem("stripePk") || "";
 const NETLIFY_SITE_ID = "46e9825c-e859-401c-abaa-a4cc17fde997";
 const NETLIFY_API_TOKEN = "nfp_woR3GfcBzjQEeTVu3VMJaL4UvvXsfVd87b36";
 
-const ApplicationsModule = ({ data, setData, onEmail }) => {
+const ApplicationsModule = ({ data, setData, onEmail, embedded }) => {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("all");
   const [modal, setModal] = useState(null);
@@ -7581,6 +7582,63 @@ const BillingEntitiesModule = ({ data, setData, onLog }) => {
   );
 };
 
+/* ─────────────────────── STUDENT RECORDS (Students + Applications) ─────────────────────── */
+const StudentRecordsModule = ({ data, setData, onLog, onEmail, initialTab }) => {
+  const newAppsCount = (data.applications||[]).filter(a=>a.status==="new").length;
+  const [tab, setTab] = useState(initialTab || "students");
+  return (
+    <div>
+      <div className="page-header"><h1>Student Records</h1><p>Manage students and applications</p></div>
+      <div className="toolbar" style={{marginBottom:20}}>
+        <div style={{display:"flex",gap:4}}>
+          <button className={`btn btn-sm ${tab==="students"?"btn-primary":"btn-ghost"}`} onClick={()=>setTab("students")}>👤 Students</button>
+          <button className={`btn btn-sm ${tab==="applications"?"btn-primary":"btn-ghost"}`} onClick={()=>setTab("applications")}>
+            📝 Applications{newAppsCount>0&&<span style={{marginLeft:4,background:"var(--accent-rose)",color:"#fff",borderRadius:10,fontSize:10,padding:"1px 6px",fontWeight:700}}>{newAppsCount}</span>}
+          </button>
+        </div>
+      </div>
+      {tab==="students"&&<StudentsModule data={data} setData={setData} onLog={onLog} embedded />}
+      {tab==="applications"&&<ApplicationsModule data={data} setData={setData} onEmail={onEmail} embedded />}
+    </div>
+  );
+};
+
+/* ─────────────────────── FINANCE & ACCOUNTING (Finance + Fee Management) ─────────────────────── */
+const FinanceAccountingModule = ({ data, setData, onLog, initialTab }) => {
+  const [tab, setTab] = useState(initialTab || "fees");
+  return (
+    <div>
+      <div className="page-header"><h1>Finance & Accounting</h1><p>Fee management, transactions, AR/AP, and P&L</p></div>
+      <div className="toolbar" style={{marginBottom:20}}>
+        <div style={{display:"flex",gap:4}}>
+          <button className={`btn btn-sm ${tab==="fees"?"btn-primary":"btn-ghost"}`} onClick={()=>setTab("fees")}>💵 Fee Management</button>
+          <button className={`btn btn-sm ${tab==="finance"?"btn-primary":"btn-ghost"}`} onClick={()=>setTab("finance")}>📊 Finance & Ledger</button>
+        </div>
+      </div>
+      {tab==="fees"&&<FeesModule data={data} setData={setData} onLog={onLog} embedded />}
+      {tab==="finance"&&<FinanceModule data={data} setData={setData} embedded />}
+    </div>
+  );
+};
+
+/* ─────────────────────── PROGRAM MANAGEMENT (Programs + Moodle Sync) ─────────────────────── */
+const ProgramManagementModule = ({ data, setData, user, initialTab }) => {
+  const [tab, setTab] = useState(initialTab || "programs");
+  return (
+    <div>
+      <div className="page-header"><h1>Program Management</h1><p>Manage programs and Moodle grade sync</p></div>
+      <div className="toolbar" style={{marginBottom:20}}>
+        <div style={{display:"flex",gap:4}}>
+          <button className={`btn btn-sm ${tab==="programs"?"btn-primary":"btn-ghost"}`} onClick={()=>setTab("programs")}>🎓 Programs</button>
+          <button className={`btn btn-sm ${tab==="moodleSync"?"btn-primary":"btn-ghost"}`} onClick={()=>setTab("moodleSync")}>🔄 Moodle Sync</button>
+        </div>
+      </div>
+      {tab==="programs"&&<ProgramsModule data={data} setData={setData} user={user} embedded />}
+      {tab==="moodleSync"&&<MoodleSyncModule data={data} setData={setData} embedded />}
+    </div>
+  );
+};
+
 /* ─────────────────────── SYSTEM MANAGEMENT ─────────────────────── */
 const SystemManagementModule = ({ data, setData, saveToDrive, user, effectiveUser, onLog, initialTab }) => {
   const [tab, setTab] = useState(initialTab || "users");
@@ -7919,38 +7977,32 @@ export default function App() {
   const navItemsByRole = {
     admin: [
       { key: "dashboard", label: "Dashboard", icon: "dashboard" },
-      { key: "students", label: "Students", icon: "students" },
-      { key: "applications", label: `Applications${(data.applications||[]).filter(a=>a.status==="new").length>0?" ●":""}`, icon: "file" },
-      { key: "fees", label: "Fee Management", icon: "fees" },
+      { key: "students", label: "Student Records", icon: "students" },
+      { key: "fees", label: "Finance & Accounting", icon: "finance" },
       { key: "reports", label: "Reports", icon: "fees" },
-      { key: "finance", label: "Finance", icon: "finance" },
       { key: "agency", label: "Partners", icon: "agency" },
       { key: "approvalQueue", label: `Approval Queue${(data.approvalQueue||[]).filter(q=>q.status==="pending").length>0?" ●":""}`, icon: "check" },
-      { key: "programs", label: "Programs", icon: "award" },
+      { key: "programs", label: "Program Management", icon: "award" },
       { key: "systemManagement", label: "System Management", icon: "students" },
-      { key: "moodleSync", label: "Moodle Sync", icon: "award" },
     ],
     adminStaff: [
       { key: "dashboard", label: "Dashboard", icon: "dashboard" },
-      { key: "students", label: "Students", icon: "students" },
-      { key: "applications", label: `Applications${(data.applications||[]).filter(a=>a.status==="new").length>0?" ●":""}`, icon: "file" },
-      { key: "fees", label: "Fee Management", icon: "fees" },
+      { key: "students", label: "Student Records", icon: "students" },
+      { key: "fees", label: "Finance & Accounting", icon: "finance" },
       { key: "reports", label: "Reports", icon: "fees" },
       { key: "agency", label: "Partners", icon: "agency" },
       { key: "approvalQueue", label: `Approval Queue${(data.approvalQueue||[]).filter(q=>q.status==="pending").length>0?" ●":""}`, icon: "check" },
-      { key: "programs", label: "Programs", icon: "award" },
+      { key: "programs", label: "Program Management", icon: "award" },
     ],
     academicStaff: [
       { key: "dashboard", label: "Dashboard", icon: "dashboard" },
-      { key: "students", label: "Students", icon: "students" },
+      { key: "students", label: "Student Records", icon: "students" },
       { key: "reports", label: "Reports", icon: "fees" },
-      { key: "programs", label: "Programs", icon: "award" },
-      { key: "moodleSync", label: "Moodle Sync", icon: "award" },
+      { key: "programs", label: "Program Management", icon: "award" },
     ],
     admissionStaff: [
       { key: "dashboard", label: "Dashboard", icon: "dashboard" },
-      { key: "students", label: "Students", icon: "students" },
-      { key: "applications", label: `Applications${(data.applications||[]).filter(a=>a.status==="new").length>0?" ●":""}`, icon: "file" },
+      { key: "students", label: "Student Records", icon: "students" },
       { key: "agency", label: "Partners", icon: "agency" },
     ],
     partnershipStaff: [
@@ -7961,15 +8013,14 @@ export default function App() {
     ],
     accountantStaff: [
       { key: "dashboard", label: "Dashboard", icon: "dashboard" },
-      { key: "fees", label: "Fee Management", icon: "fees" },
+      { key: "fees", label: "Finance & Accounting", icon: "finance" },
       { key: "feeReport", label: "Fee Report", icon: "fees" },
-      { key: "finance", label: "Finance", icon: "finance" },
     ],
     agency: [
       { key: "agencyPortal", label: "Partner Portal", icon: "agency" },
     ],
     awardBody: [
-      { key: "programs", label: "Programs", icon: "award" },
+      { key: "programs", label: "Program Management", icon: "award" },
     ],
   };
 
@@ -7998,12 +8049,12 @@ export default function App() {
   const renderPage = () => {
     switch (page) {
       case "dashboard": return <Dashboard data={data} userRole={effectiveUser.role} userRoles={effectiveUser.roles || [effectiveUser.role]} />;
-      case "students": return <StudentsModule data={data} setData={updateData} onLog={(a,d)=>addLog(user?.email,user?.role,"data_change",a,d)} />;
-      case "applications": return <ApplicationsModule data={data} setData={updateData} onEmail={(type,app,extra)=>sendEmail(type,app,data,extra)} />;
-      case "fees": return <FeesModule data={data} setData={updateData} onLog={(a,d)=>addLog(user?.email,user?.role,"data_change",a,d)} />;
+      case "students":
+      case "applications": return <StudentRecordsModule data={data} setData={updateData} onLog={(a,d)=>addLog(user?.email,user?.role,"data_change",a,d)} onEmail={(type,app,extra)=>sendEmail(type,app,data,extra)} initialTab={page==="applications"?"applications":"students"} />;
+      case "fees":
+      case "finance": return <FinanceAccountingModule data={data} setData={updateData} onLog={(a,d)=>addLog(user?.email,user?.role,"data_change",a,d)} initialTab={page==="finance"?"finance":"fees"} />;
       case "reports": return <ReportsPage data={data} setPage={setPage} user={effectiveUser} />;
-      case "moodleSync": return <MoodleSyncModule data={data} setData={updateData} />;
-      case "finance": return <FinanceModule data={data} setData={updateData} />;
+      case "moodleSync": return <ProgramManagementModule data={data} setData={updateData} user={effectiveUser} initialTab="moodleSync" />;
       case "agency": return <AgencyPortal data={data} setData={updateData} user={effectiveUser} />;
       case "agencyPortal": {
         const isPS = effectiveUser.role === "partnershipStaff";
@@ -8013,7 +8064,8 @@ export default function App() {
         return <AgencyPortalUser data={data} setData={updateData} user={effectiveUser} />;
       }
       case "approvalQueue": return <ApprovalQueue data={data} setData={updateData} onLog={(a,d)=>addLog(user?.email,user?.role,"data_change",a,d)} />;
-      case "programs": return <ProgramsModule data={data} setData={updateData} user={effectiveUser} />;
+      case "programs":
+      case "moodleSync": return <ProgramManagementModule data={data} setData={updateData} user={effectiveUser} initialTab={page==="moodleSync"?"moodleSync":"programs"} />;
       case "users":
       case "activityLog":
       case "billingEntities":
