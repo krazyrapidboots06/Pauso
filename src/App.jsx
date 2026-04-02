@@ -2752,6 +2752,28 @@ const FeesModule = ({ data, setData, onLog }) => {
   const [modal, setModal] = useState(null); const [form, setForm] = useState({});
   const [studentSearch, setStudentSearch] = useState("");
   const [editFee, setEditFee] = useState(null);
+  const [fxRates, setFxRates] = useState({}); // { "THB_USD": 0.0278, ... }
+  const [fxLoading, setFxLoading] = useState(false);
+
+  const fetchFxRate = async (from, to) => {
+    const key = `${from}_${to}`;
+    if (fxRates[key] || from === to) return;
+    setFxLoading(true);
+    try {
+      const res = await fetch(`/.netlify/functions/get-fx-rate?from=${from}&to=${to}`);
+      if (res.ok) { const d = await res.json(); setFxRates(r => ({ ...r, [key]: d.rate })); }
+    } catch(e) {}
+    setFxLoading(false);
+  };
+
+  const getBillingEntity = (fee) => (data.billingEntities||[]).find(be => be.id === fee.billingEntityId);
+  const getStudentBillingEntity = (studentId) => {
+    const stu = data.students?.find(s => s.id === studentId);
+    if (!stu) return null;
+    const primEnr = (stu.enrollments||[])[0];
+    const prog = primEnr ? data.programs?.find(p => p.id === primEnr.programId) : data.programs?.find(p => p.id === stu.programId);
+    return prog ? (data.billingEntities||[]).find(be => be.id === prog.billingEntityId) : null;
+  };
 
   const filtered = useMemo(() => {
     let list = data.fees.map(f => ({ ...f, student: data.students.find(s => s.id === f.studentId) }));
@@ -2767,16 +2789,24 @@ const FeesModule = ({ data, setData, onLog }) => {
     return data.students.filter(s => `${s.id} ${s.firstName} ${s.lastName}`.toLowerCase().includes(q));
   }, [data.students, studentSearch]);
 
-  const openAdd = () => { setForm({ studentId:"",description:"",amount:"",paid:"0",dueDate:"",paidDate:"",status:"Pending",method:"",receipt:null }); setStudentSearch(""); setModal("add"); };
+  const openAdd = () => { setForm({ studentId:"",description:"",amount:"",currency:"THB",billingEntityId:"",localAmount:"",fxRate:"",paid:"0",dueDate:"",paidDate:"",status:"Pending",method:"",receipt:null }); setStudentSearch(""); setModal("add"); };
 
   const openEdit = (fee) => {
     setEditFee(fee);
-    setForm({ studentId: fee.studentId, description: fee.description, amount: String(fee.amount), paid: String(fee.paid), dueDate: fee.dueDate||"", paidDate: fee.paidDate||"", status: fee.status, method: fee.method||"", receipt: fee.receipt||null });
+    const be = getBillingEntity(fee) || getStudentBillingEntity(fee.studentId);
+    setForm({ studentId: fee.studentId, description: fee.description, amount: String(fee.amount), paid: String(fee.paid),
+      dueDate: fee.dueDate||"", paidDate: fee.paidDate||"", status: fee.status, method: fee.method||"", receipt: fee.receipt||null,
+      currency: fee.currency || be?.currency || "THB", billingEntityId: fee.billingEntityId || be?.id || "",
+      localAmount: fee.localAmount ? String(fee.localAmount) : "", fxRate: fee.fxRate ? String(fee.fxRate) : "" });
+    if (be) fetchFxRate(be.currency, "USD");
     setModal("edit");
   };
 
   const save = () => {
-    const fee = { ...form, id: genId("FEE"), amount: Number(form.amount), paid: Number(form.paid) };
+    const fee = { ...form, id: genId("FEE"), amount: Number(form.amount), paid: Number(form.paid),
+      currency: form.currency || "THB", billingEntityId: form.billingEntityId || "",
+      localAmount: form.localAmount ? Number(form.localAmount) : undefined,
+      fxRate: form.fxRate ? Number(form.fxRate) : undefined };
     setData(d => ({ ...d, fees: [...d.fees, fee] }));
     if (Number(form.paid) > 0) {
       const txn = { id: genId("TXN"), date: form.paidDate || new Date().toISOString().slice(0,10), type: "Income", category: "Tuition", description: `${form.studentId} - ${form.description}`, amount: Number(form.paid), account: "Main Account" };
@@ -2788,7 +2818,10 @@ const FeesModule = ({ data, setData, onLog }) => {
   const saveEdit = () => {
     setData(d => ({
       ...d,
-      fees: d.fees.map(f => f.id === editFee.id ? { ...f, description: form.description, amount: Number(form.amount), paid: Number(form.paid), dueDate: form.dueDate, paidDate: form.paidDate, status: form.status, method: form.method, receipt: form.receipt } : f),
+      fees: d.fees.map(f => f.id === editFee.id ? { ...f, description: form.description, amount: Number(form.amount), paid: Number(form.paid),
+        dueDate: form.dueDate, paidDate: form.paidDate, status: form.status, method: form.method, receipt: form.receipt,
+        currency: form.currency||"THB", billingEntityId: form.billingEntityId||"",
+        localAmount: form.localAmount ? Number(form.localAmount) : undefined, fxRate: form.fxRate ? Number(form.fxRate) : undefined } : f),
     }));
     setModal(null); setEditFee(null);
   };
@@ -2840,14 +2873,33 @@ const FeesModule = ({ data, setData, onLog }) => {
             <td>{f.student ? `${f.student.firstName} ${f.student.lastName}` : f.studentId}</td>
             <td style={{fontSize:12,color:"var(--text-secondary)"}}>{data.programs?.find(p=>p.id===f.programId)?.name||"—"}</td>
             <td>{f.description}</td>
-            <td className="text-right" style={{fontWeight:600}}>{formatCurrency(f.amount)}</td>
-            <td className="text-right">{formatCurrency(f.paid)}</td>
+            <td className="text-right" style={{fontWeight:600}}>
+              {f.currency && f.currency !== "THB" ? <><span style={{fontSize:11,color:"var(--text-muted)",marginRight:3}}>{f.currency}</span>{Number(f.amount).toLocaleString()}</> : formatCurrency(f.amount)}
+              {f.localAmount && f.currency !== "USD" ? <div style={{fontSize:10,color:"var(--text-muted)"}}>≈ USD {Number(f.localAmount).toLocaleString()}</div> : null}
+            </td>
+            <td className="text-right">
+              {f.currency && f.currency !== "THB" ? <><span style={{fontSize:11,color:"var(--text-muted)",marginRight:3}}>{f.currency}</span>{Number(f.paid).toLocaleString()}</> : formatCurrency(f.paid)}
+            </td>
             <td>{f.dueDate}</td>
             <td><Badge type={f.status.toLowerCase()}>{f.status}</Badge></td>
             <td>{f.receipt ? <a href={f.receipt.key?Netlify.getFileUrl(f.receipt.key):f.receipt.url} target="_blank" rel="noopener noreferrer" className="btn-icon" title="View receipt" style={{color:"var(--accent-emerald)"}}><Icon name="file" size={14}/></a> : <span style={{color:"var(--text-muted)",fontSize:12}}>&mdash;</span>}</td>
             <td>
               <div style={{display:"flex",gap:4,alignItems:"center"}}>
-                {f.status !== "Paid" && <button className="btn btn-sm btn-primary" onClick={()=>markPaid(f)} title="Mark as Paid"><Icon name="check" size={12}/>Pay</button>}
+{f.status !== "Paid" && (() => {
+                  const be = getBillingEntity(f);
+                  if (be?.gateway === "ksher") return (
+                    <button className="btn btn-sm btn-primary" style={{background:"var(--accent-emerald)",gap:4}} onClick={async()=>{
+                      try {
+                        const res = await fetch("/.netlify/functions/create-ksher-payment", { method:"POST", headers:{"Content-Type":"application/json"},
+                          body: JSON.stringify({ studentId:f.studentId, amount:f.amount, currency:f.currency||"THB", orderNo:f.id, productName:f.description }) });
+                        const d = await res.json();
+                        if (d.pay_url) window.open(d.pay_url, "_blank");
+                        else alert("Ksher error: " + (d.error||"Unknown"));
+                      } catch(e) { alert("Payment error: "+e.message); }
+                    }} title="Pay via PromptPay / Ksher"><Icon name="credit-card" size={12}/>PromptPay</button>
+                  );
+                  return <button className="btn btn-sm btn-primary" onClick={()=>markPaid(f)} title="Mark as Paid"><Icon name="check" size={12}/>Mark Paid</button>;
+                })()}
                 <button className="btn-icon" title="Edit" onClick={()=>openEdit(f)}><Icon name="edit" size={14}/></button>
                 {f.status === "Paid" && <button className="btn-icon" title="Reverse payment" onClick={()=>reverseFee(f)} style={{color:"var(--accent-rose)"}}><Icon name="sync" size={14}/></button>}
               </div>
@@ -2859,28 +2911,66 @@ const FeesModule = ({ data, setData, onLog }) => {
       {modal === "add" && (
         <PagePanel title="Add Fee Record" onClose={()=>setModal(null)} footer={<><button className="btn btn-ghost" onClick={()=>setModal(null)}>Cancel</button><button className="btn btn-primary" onClick={save}>Save</button></>}>
           <div className="form-grid">
-      <div className="form-group full">
-        <label>Student Search</label>
-        <input placeholder="Type name or ID to filter..." value={studentSearch} onChange={e=>setStudentSearch(e.target.value)} />
-      </div>
-      <div className="form-group">
-        <label>Student</label>
-        <select value={form.studentId} onChange={e=>setForm(f=>({...f,studentId:e.target.value}))}>
-          <option value="">Select student...</option>
-          {filteredStudents.map(s=><option key={s.id} value={s.id}>{s.id} — {s.firstName} {s.lastName}</option>)}
-        </select>
-      </div>
-      <div className="form-group"><label>Status</label><select value={form.status} onChange={e=>setForm(f=>({...f,status:e.target.value}))}><option>Pending</option><option>Paid</option><option>Partial</option><option>Overdue</option></select></div>
-      <div className="form-group full"><label>Description</label><input value={form.description} onChange={e=>setForm(f=>({...f,description:e.target.value}))} placeholder="e.g. Tuition Fee - Term 1" /></div>
-      <div className="form-group"><label>Amount</label><input type="number" value={form.amount} onChange={e=>setForm(f=>({...f,amount:e.target.value}))} /></div>
-      <div className="form-group"><label>Paid Amount</label><input type="number" value={form.paid} onChange={e=>setForm(f=>({...f,paid:e.target.value}))} /></div>
-      <div className="form-group"><label>Due Date</label><input type="date" value={form.dueDate} onChange={e=>setForm(f=>({...f,dueDate:e.target.value}))} /></div>
-      <div className="form-group"><label>Paid Date</label><input type="date" value={form.paidDate} onChange={e=>setForm(f=>({...f,paidDate:e.target.value}))} /></div>
-      <div className="form-group"><label>Payment Method</label><select value={form.method||""} onChange={e=>setForm(f=>({...f,method:e.target.value}))}><option value="">N/A</option><option>Bank Transfer</option><option>Credit Card</option><option>Cash</option><option>Wire Transfer</option></select></div>
-      <div className="form-group full">
-        <FileUpload files={form.receipt ? [form.receipt] : []} onChange={files=>setForm(f=>({...f,receipt:files[0]||null}))} accept=".pdf,.jpg,.jpeg,.png" multiple={false} label="Payment Receipt / Slip (optional)" hint="Upload receipt — PDF or Image, max 5MB" />
-      </div>
-    </div>
+            <div className="form-group full">
+              <label>Student Search</label>
+              <input placeholder="Type name or ID to filter..." value={studentSearch} onChange={e=>setStudentSearch(e.target.value)} />
+            </div>
+            <div className="form-group">
+              <label>Student</label>
+              <select value={form.studentId} onChange={e=>{
+                const sid = e.target.value;
+                const be = getStudentBillingEntity(sid);
+                if (be) fetchFxRate(be.currency, "USD");
+                setForm(f=>({...f, studentId:sid, billingEntityId:be?.id||"", currency:be?.currency||"THB"}));
+              }}>
+                <option value="">Select student...</option>
+                {filteredStudents.map(s=><option key={s.id} value={s.id}>{s.id} — {s.firstName} {s.lastName}</option>)}
+              </select>
+            </div>
+            <div className="form-group"><label>Status</label><select value={form.status} onChange={e=>setForm(f=>({...f,status:e.target.value}))}><option>Pending</option><option>Paid</option><option>Partial</option><option>Overdue</option></select></div>
+            <div className="form-group full" style={{background:"rgba(59,130,246,0.04)",border:"1px solid rgba(59,130,246,0.15)",borderRadius:8,padding:"10px 14px"}}>
+              <label style={{fontSize:12,color:"var(--accent-blue)",fontWeight:600,marginBottom:6,display:"block"}}>🏦 Billing Entity &amp; Currency</label>
+              <div style={{display:"flex",gap:10,alignItems:"center",flexWrap:"wrap"}}>
+                <select value={form.billingEntityId||""} onChange={e=>{
+                  const be = (data.billingEntities||[]).find(b=>b.id===e.target.value);
+                  if (be) fetchFxRate(be.currency,"USD");
+                  setForm(f=>({...f,billingEntityId:e.target.value,currency:be?.currency||f.currency}));
+                }} style={{flex:2,minWidth:200,padding:"8px 10px",background:"var(--bg-input)",border:"1px solid var(--border)",borderRadius:"var(--radius-sm)",fontSize:13,color:"var(--text-primary)"}}>
+                  <option value="">— Not assigned —</option>
+                  {(data.billingEntities||[]).filter(be=>be.active).map(be=><option key={be.id} value={be.id}>{be.name} ({be.currency})</option>)}
+                </select>
+                <div style={{display:"flex",alignItems:"center",gap:6,flex:1}}>
+                  <span style={{fontSize:12,color:"var(--text-muted)"}}>Currency:</span>
+                  <span style={{fontWeight:700,fontSize:14,color:"var(--text-primary)"}}>{form.currency||"THB"}</span>
+                  {form.billingEntityId && (()=>{ const be=(data.billingEntities||[]).find(b=>b.id===form.billingEntityId); return be ? <span style={{fontSize:11,padding:"2px 8px",background:"rgba(16,185,129,0.1)",color:"var(--accent-emerald)",borderRadius:10,fontWeight:600,marginLeft:4}}>{be.gateway==="ksher"?"🔗 Ksher/PromptPay":be.gateway==="stripe"?"💳 Stripe":be.gateway==="airwallex"?"🌐 Airwallex":"🏦 Manual"}</span> : null; })()}
+                </div>
+              </div>
+            </div>
+            <div className="form-group full"><label>Description</label><input value={form.description} onChange={e=>setForm(f=>({...f,description:e.target.value}))} placeholder="e.g. Tuition Fee - Term 1" /></div>
+            <div className="form-group">
+              <label>Amount ({form.currency||"THB"})</label>
+              <input type="number" value={form.amount} onChange={e=>{
+                const amt = e.target.value; const rate = fxRates[`${form.currency||"THB"}_USD`];
+                setForm(f=>({...f, amount:amt, localAmount: rate&&amt ? (Number(amt)*rate).toFixed(2) : f.localAmount, fxRate: rate||f.fxRate}));
+              }} placeholder="e.g. 45000" />
+            </div>
+            <div className="form-group">
+              <label>≈ USD Reference {fxLoading && <span style={{fontSize:11,color:"var(--text-muted)"}}>⟳ fetching…</span>}</label>
+              <div style={{display:"flex",gap:6,alignItems:"center"}}>
+                <input type="number" value={form.localAmount||""} onChange={e=>setForm(f=>({...f,localAmount:e.target.value}))} placeholder="auto-calculated" style={{flex:1}} />
+                {form.currency&&form.currency!=="USD"&&fxRates[`${form.currency}_USD`] && (
+                  <span style={{fontSize:11,color:"var(--text-muted)",whiteSpace:"nowrap",flexShrink:0}}>@ {fxRates[`${form.currency}_USD`].toFixed(4)}</span>
+                )}
+              </div>
+            </div>
+            <div className="form-group"><label>Paid Amount ({form.currency||"THB"})</label><input type="number" value={form.paid} onChange={e=>setForm(f=>({...f,paid:e.target.value}))} /></div>
+            <div className="form-group"><label>Due Date</label><input type="date" value={form.dueDate} onChange={e=>setForm(f=>({...f,dueDate:e.target.value}))} /></div>
+            <div className="form-group"><label>Paid Date</label><input type="date" value={form.paidDate} onChange={e=>setForm(f=>({...f,paidDate:e.target.value}))} /></div>
+            <div className="form-group"><label>Payment Method</label><select value={form.method||""} onChange={e=>setForm(f=>({...f,method:e.target.value}))}><option value="">N/A</option><option>Bank Transfer</option><option>PromptPay</option><option>Credit Card</option><option>Cash</option><option>Wire Transfer</option></select></div>
+            <div className="form-group full">
+              <FileUpload files={form.receipt ? [form.receipt] : []} onChange={files=>setForm(f=>({...f,receipt:files[0]||null}))} accept=".pdf,.jpg,.jpeg,.png" multiple={false} label="Payment Receipt / Slip (optional)" hint="Upload receipt — PDF or Image, max 5MB" />
+            </div>
+          </div>
         </PagePanel>
       )}
       {modal === "edit" && editFee && (
@@ -2896,28 +2986,66 @@ const FeesModule = ({ data, setData, onLog }) => {
             <strong>Editing:</strong> {editFee.id} · Use "Reverse Payment" to reset a mistaken payment to Pending.
           </div>
           <div className="form-grid">
-      <div className="form-group full">
-        <label>Student Search</label>
-        <input placeholder="Type name or ID to filter..." value={studentSearch} onChange={e=>setStudentSearch(e.target.value)} />
-      </div>
-      <div className="form-group">
-        <label>Student</label>
-        <select value={form.studentId} onChange={e=>setForm(f=>({...f,studentId:e.target.value}))}>
-          <option value="">Select student...</option>
-          {filteredStudents.map(s=><option key={s.id} value={s.id}>{s.id} — {s.firstName} {s.lastName}</option>)}
-        </select>
-      </div>
-      <div className="form-group"><label>Status</label><select value={form.status} onChange={e=>setForm(f=>({...f,status:e.target.value}))}><option>Pending</option><option>Paid</option><option>Partial</option><option>Overdue</option></select></div>
-      <div className="form-group full"><label>Description</label><input value={form.description} onChange={e=>setForm(f=>({...f,description:e.target.value}))} placeholder="e.g. Tuition Fee - Term 1" /></div>
-      <div className="form-group"><label>Amount</label><input type="number" value={form.amount} onChange={e=>setForm(f=>({...f,amount:e.target.value}))} /></div>
-      <div className="form-group"><label>Paid Amount</label><input type="number" value={form.paid} onChange={e=>setForm(f=>({...f,paid:e.target.value}))} /></div>
-      <div className="form-group"><label>Due Date</label><input type="date" value={form.dueDate} onChange={e=>setForm(f=>({...f,dueDate:e.target.value}))} /></div>
-      <div className="form-group"><label>Paid Date</label><input type="date" value={form.paidDate} onChange={e=>setForm(f=>({...f,paidDate:e.target.value}))} /></div>
-      <div className="form-group"><label>Payment Method</label><select value={form.method||""} onChange={e=>setForm(f=>({...f,method:e.target.value}))}><option value="">N/A</option><option>Bank Transfer</option><option>Credit Card</option><option>Cash</option><option>Wire Transfer</option></select></div>
-      <div className="form-group full">
-        <FileUpload files={form.receipt ? [form.receipt] : []} onChange={files=>setForm(f=>({...f,receipt:files[0]||null}))} accept=".pdf,.jpg,.jpeg,.png" multiple={false} label="Payment Receipt / Slip (optional)" hint="Upload receipt — PDF or Image, max 5MB" />
-      </div>
-    </div>
+            <div className="form-group full">
+              <label>Student Search</label>
+              <input placeholder="Type name or ID to filter..." value={studentSearch} onChange={e=>setStudentSearch(e.target.value)} />
+            </div>
+            <div className="form-group">
+              <label>Student</label>
+              <select value={form.studentId} onChange={e=>{
+                const sid = e.target.value;
+                const be = getStudentBillingEntity(sid);
+                if (be) fetchFxRate(be.currency, "USD");
+                setForm(f=>({...f, studentId:sid, billingEntityId:be?.id||"", currency:be?.currency||"THB"}));
+              }}>
+                <option value="">Select student...</option>
+                {filteredStudents.map(s=><option key={s.id} value={s.id}>{s.id} — {s.firstName} {s.lastName}</option>)}
+              </select>
+            </div>
+            <div className="form-group"><label>Status</label><select value={form.status} onChange={e=>setForm(f=>({...f,status:e.target.value}))}><option>Pending</option><option>Paid</option><option>Partial</option><option>Overdue</option></select></div>
+            <div className="form-group full" style={{background:"rgba(59,130,246,0.04)",border:"1px solid rgba(59,130,246,0.15)",borderRadius:8,padding:"10px 14px"}}>
+              <label style={{fontSize:12,color:"var(--accent-blue)",fontWeight:600,marginBottom:6,display:"block"}}>🏦 Billing Entity &amp; Currency</label>
+              <div style={{display:"flex",gap:10,alignItems:"center",flexWrap:"wrap"}}>
+                <select value={form.billingEntityId||""} onChange={e=>{
+                  const be = (data.billingEntities||[]).find(b=>b.id===e.target.value);
+                  if (be) fetchFxRate(be.currency,"USD");
+                  setForm(f=>({...f,billingEntityId:e.target.value,currency:be?.currency||f.currency}));
+                }} style={{flex:2,minWidth:200,padding:"8px 10px",background:"var(--bg-input)",border:"1px solid var(--border)",borderRadius:"var(--radius-sm)",fontSize:13,color:"var(--text-primary)"}}>
+                  <option value="">— Not assigned —</option>
+                  {(data.billingEntities||[]).filter(be=>be.active).map(be=><option key={be.id} value={be.id}>{be.name} ({be.currency})</option>)}
+                </select>
+                <div style={{display:"flex",alignItems:"center",gap:6,flex:1}}>
+                  <span style={{fontSize:12,color:"var(--text-muted)"}}>Currency:</span>
+                  <span style={{fontWeight:700,fontSize:14,color:"var(--text-primary)"}}>{form.currency||"THB"}</span>
+                  {form.billingEntityId && (()=>{ const be=(data.billingEntities||[]).find(b=>b.id===form.billingEntityId); return be ? <span style={{fontSize:11,padding:"2px 8px",background:"rgba(16,185,129,0.1)",color:"var(--accent-emerald)",borderRadius:10,fontWeight:600,marginLeft:4}}>{be.gateway==="ksher"?"🔗 Ksher/PromptPay":be.gateway==="stripe"?"💳 Stripe":be.gateway==="airwallex"?"🌐 Airwallex":"🏦 Manual"}</span> : null; })()}
+                </div>
+              </div>
+            </div>
+            <div className="form-group full"><label>Description</label><input value={form.description} onChange={e=>setForm(f=>({...f,description:e.target.value}))} placeholder="e.g. Tuition Fee - Term 1" /></div>
+            <div className="form-group">
+              <label>Amount ({form.currency||"THB"})</label>
+              <input type="number" value={form.amount} onChange={e=>{
+                const amt = e.target.value; const rate = fxRates[`${form.currency||"THB"}_USD`];
+                setForm(f=>({...f, amount:amt, localAmount: rate&&amt ? (Number(amt)*rate).toFixed(2) : f.localAmount, fxRate: rate||f.fxRate}));
+              }} placeholder="e.g. 45000" />
+            </div>
+            <div className="form-group">
+              <label>≈ USD Reference {fxLoading && <span style={{fontSize:11,color:"var(--text-muted)"}}>⟳ fetching…</span>}</label>
+              <div style={{display:"flex",gap:6,alignItems:"center"}}>
+                <input type="number" value={form.localAmount||""} onChange={e=>setForm(f=>({...f,localAmount:e.target.value}))} placeholder="auto-calculated" style={{flex:1}} />
+                {form.currency&&form.currency!=="USD"&&fxRates[`${form.currency}_USD`] && (
+                  <span style={{fontSize:11,color:"var(--text-muted)",whiteSpace:"nowrap",flexShrink:0}}>@ {fxRates[`${form.currency}_USD`].toFixed(4)}</span>
+                )}
+              </div>
+            </div>
+            <div className="form-group"><label>Paid Amount ({form.currency||"THB"})</label><input type="number" value={form.paid} onChange={e=>setForm(f=>({...f,paid:e.target.value}))} /></div>
+            <div className="form-group"><label>Due Date</label><input type="date" value={form.dueDate} onChange={e=>setForm(f=>({...f,dueDate:e.target.value}))} /></div>
+            <div className="form-group"><label>Paid Date</label><input type="date" value={form.paidDate} onChange={e=>setForm(f=>({...f,paidDate:e.target.value}))} /></div>
+            <div className="form-group"><label>Payment Method</label><select value={form.method||""} onChange={e=>setForm(f=>({...f,method:e.target.value}))}><option value="">N/A</option><option>Bank Transfer</option><option>PromptPay</option><option>Credit Card</option><option>Cash</option><option>Wire Transfer</option></select></div>
+            <div className="form-group full">
+              <FileUpload files={form.receipt ? [form.receipt] : []} onChange={files=>setForm(f=>({...f,receipt:files[0]||null}))} accept=".pdf,.jpg,.jpeg,.png" multiple={false} label="Payment Receipt / Slip (optional)" hint="Upload receipt — PDF or Image, max 5MB" />
+            </div>
+          </div>
         </PagePanel>
       )}
     </div>
@@ -4423,19 +4551,19 @@ const ProgramsModule = ({ data, setData, user }) => {
   };
 
   // ── Program CRUD ──
-  const openAddProgram = () => { setForm({ name: "", awardBodyId: awardBodies[0]?.id || "", framework: "SCQF", applicationFee: "", feeCurrency: "HKD" }); setModal("addProgram"); };
+  const openAddProgram = () => { setForm({ name: "", awardBodyId: awardBodies[0]?.id || "", framework: "SCQF", applicationFee: "", feeCurrency: "HKD", billingEntityId: (data.billingEntities||[])[0]?.id || "" }); setModal("addProgram"); };
   const saveProgram = () => {
-    const prg = { id: genId("PRG"), name: form.name, awardBodyId: form.awardBodyId, framework: form.framework||"SCQF", applicationFee: form.applicationFee ? Number(form.applicationFee) : 0, feeCurrency: form.feeCurrency||"HKD", units: [] };
+    const prg = { id: genId("PRG"), name: form.name, awardBodyId: form.awardBodyId, framework: form.framework||"SCQF", applicationFee: form.applicationFee ? Number(form.applicationFee) : 0, feeCurrency: form.feeCurrency||"HKD", billingEntityId: form.billingEntityId||"" , units: [] };
     setData(d => ({ ...d, programs: [...(d.programs || []), prg] }));
     setModal(null);
   };
-  const openEditProgram = (prg) => { setSelected(prg); setForm({ name: prg.name, awardBodyId: prg.awardBodyId || "", framework: prg.framework || "SCQF", applicationFee: prg.applicationFee || "", feeCurrency: prg.feeCurrency || "HKD" }); setModal("editProgram"); };
+  const openEditProgram = (prg) => { setSelected(prg); setForm({ name: prg.name, awardBodyId: prg.awardBodyId || "", framework: prg.framework || "SCQF", applicationFee: prg.applicationFee || "", feeCurrency: prg.feeCurrency || "HKD", billingEntityId: prg.billingEntityId || "" }); setModal("editProgram"); };
   const saveEditProgram = () => {
     setData(d => ({
       ...d,
       programs: (d.programs || []).map(p =>
         p.id === selected.id
-          ? { ...p, name: form.name, awardBodyId: form.awardBodyId, framework: form.framework || "SCQF", applicationFee: form.applicationFee ? Number(form.applicationFee) : 0, feeCurrency: form.feeCurrency||"HKD" }
+          ? { ...p, name: form.name, awardBodyId: form.awardBodyId, framework: form.framework || "SCQF", applicationFee: form.applicationFee ? Number(form.applicationFee) : 0, feeCurrency: form.feeCurrency||"HKD", billingEntityId: form.billingEntityId||"" }
           : p
       ),
     }));
@@ -4661,6 +4789,7 @@ const ProgramsModule = ({ data, setData, user }) => {
                       &bull; <span style={{color:"var(--accent-blue)",fontWeight:600}}>{fw}</span>
                       &bull; {pUnits.length} unit(s)
                       {sharedCount > 0 && <span style={{marginLeft:6,color:"var(--accent-amber)",fontSize:11}}>({sharedCount} shared)</span>}
+                      {(() => { const be = (data.billingEntities||[]).find(b=>b.id===prg.billingEntityId); return be ? <span style={{marginLeft:8,padding:"1px 7px",background:"rgba(16,185,129,0.1)",color:"var(--accent-emerald)",borderRadius:10,fontSize:11,fontWeight:600}}>🏦 {be.currency} · {be.gateway}</span> : null; })()}
                     </div>
                   </div>
                   <div style={{ display: "flex", gap: 6 }}>
@@ -4821,6 +4950,12 @@ const ProgramsModule = ({ data, setData, user }) => {
             <div className="form-group full"><label>Program Name</label><input value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder="e.g. Business Management" /></div>
             <div className="form-group full"><label>Award Body</label><select value={form.awardBodyId} onChange={e => setForm(f => ({ ...f, awardBodyId: e.target.value }))}><option value="">Select...</option>{awardBodies.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select></div>
             <div className="form-group full"><label>Qualification Framework</label><select value={form.framework||"SCQF"} onChange={e => setForm(f => ({ ...f, framework: e.target.value }))}>{frameworks.map(fw => <option key={fw.id} value={fw.name}>{fw.name}{fw.fullName ? " — " + fw.fullName : ""}</option>)}</select></div>
+            <div className="form-group full"><label>Billing Entity <span style={{fontSize:11,color:"var(--text-muted)",fontWeight:400}}>legal entity that collects fees for this program</span></label>
+              <select value={form.billingEntityId||""} onChange={e=>setForm(f=>({...f,billingEntityId:e.target.value}))}>
+                <option value="">— Not assigned —</option>
+                {(data.billingEntities||[]).filter(be=>be.active).map(be=><option key={be.id} value={be.id}>{be.name} ({be.currency} · {be.gateway})</option>)}
+              </select>
+            </div>
             <div className="form-group"><label>Application Fee <span style={{fontSize:11,color:"var(--text-muted)",fontWeight:400}}>students pay when applying online</span></label>
               <div style={{display:"flex",gap:8}}>
                 <select value={form.feeCurrency||"HKD"} onChange={e=>setForm(f=>({...f,feeCurrency:e.target.value}))} style={{width:90,padding:"8px 10px",background:"var(--bg-input)",border:"1px solid var(--border)",borderRadius:"var(--radius-sm)",fontSize:13,color:"var(--text-primary)"}}>
@@ -4843,6 +4978,12 @@ const ProgramsModule = ({ data, setData, user }) => {
             <div className="form-group full"><label>Program Name</label><input value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder="e.g. Business Management" /></div>
             <div className="form-group full"><label>Award Body</label><select value={form.awardBodyId} onChange={e => setForm(f => ({ ...f, awardBodyId: e.target.value }))}><option value="">Select...</option>{awardBodies.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select></div>
             <div className="form-group full"><label>Qualification Framework</label><select value={form.framework||"SCQF"} onChange={e => setForm(f => ({ ...f, framework: e.target.value }))}>{frameworks.map(fw => <option key={fw.id} value={fw.name}>{fw.name}{fw.fullName ? " — " + fw.fullName : ""}</option>)}</select></div>
+            <div className="form-group full"><label>Billing Entity <span style={{fontSize:11,color:"var(--text-muted)",fontWeight:400}}>legal entity that collects fees for this program</span></label>
+              <select value={form.billingEntityId||""} onChange={e=>setForm(f=>({...f,billingEntityId:e.target.value}))}>
+                <option value="">— Not assigned —</option>
+                {(data.billingEntities||[]).filter(be=>be.active).map(be=><option key={be.id} value={be.id}>{be.name} ({be.currency} · {be.gateway})</option>)}
+              </select>
+            </div>
             <div className="form-group"><label>Application Fee <span style={{fontSize:11,color:"var(--text-muted)",fontWeight:400}}>students pay when applying online</span></label>
               <div style={{display:"flex",gap:8}}>
                 <select value={form.feeCurrency||"HKD"} onChange={e=>setForm(f=>({...f,feeCurrency:e.target.value}))} style={{width:90,padding:"8px 10px",background:"var(--bg-input)",border:"1px solid var(--border)",borderRadius:"var(--radius-sm)",fontSize:13,color:"var(--text-primary)"}}>
