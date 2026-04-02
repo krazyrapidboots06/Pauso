@@ -14,7 +14,6 @@ function fixPem(raw) {
   return `-----BEGIN RSA PRIVATE KEY-----\n${body}\n-----END RSA PRIVATE KEY-----`;
 }
 
-// Strip non-ASCII characters to avoid encoding issues in signature
 function toAscii(str) {
   return str.replace(/[^\x00-\x7F]/g, "").replace(/\s+/g, " ").trim().slice(0, 64);
 }
@@ -27,7 +26,9 @@ function buildSign(paramsToSign, rawPem) {
     .map(k => `${k}=${paramsToSign[k]}`)
     .join("&");
   console.log("[Ksher] Sign string:", sortedStr);
-  const signer = crypto.createSign("SHA256");
+
+  // Try SHA1 — Ksher SDK may use RSA-SHA1 not SHA256
+  const signer = crypto.createSign("SHA1");
   signer.update(sortedStr, "utf8");
   signer.end();
   return signer.sign(pem, "hex");
@@ -48,10 +49,10 @@ export const handler = async (event) => {
       return { statusCode: 400, body: JSON.stringify({ error: "Missing amount or orderNo" }) };
     }
 
-    const nonce_str    = crypto.randomBytes(8).toString("hex");
-    const orderCode    = String(orderNo).replace(/[^a-zA-Z0-9]/g, "").slice(0, 32) || `ORD${Date.now()}`;
-    const siteBase     = "https://sms.advex.ac.th";
-    const safeProduct  = toAscii(productName) || "Application Fee"; // ASCII only for signature
+    const nonce_str   = crypto.randomBytes(8).toString("hex");
+    const orderCode   = String(orderNo).replace(/[^a-zA-Z0-9]/g, "").slice(0, 32) || `ORD${Date.now()}`;
+    const siteBase    = "https://sms.advex.ac.th";
+    const safeProduct = toAscii(productName) || "Application Fee";
 
     const paramsForSign = {
       appid:                 APP_ID,
@@ -64,17 +65,13 @@ export const handler = async (event) => {
       nonce_str,
       product_name:          safeProduct,
       total_fee:             String(Math.round(Number(amount) * 100)),
-      // refer_url excluded from sign — Ksher does NOT verify it in signature
     };
 
     const sign = buildSign(paramsForSign, PRIV_KEY);
 
-    // Send all params + refer_url (required by Ksher but not in signature)
     const formBody = Object.entries({ ...paramsForSign, refer_url: siteBase, sign })
       .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`)
       .join("&");
-
-    console.log("[Ksher] product_name (ascii):", safeProduct, "| total_fee:", paramsForSign.total_fee);
 
     const ksherRes = await fetch(KSHER_URL, {
       method:  "POST",
