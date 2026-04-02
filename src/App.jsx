@@ -4187,7 +4187,7 @@ const AgencyPortal = ({ data, setData, user }) => {
   return (
     <div>
       <div className="page-header">
-        <h1>Recruitment Partners</h1>
+        <h1>Commercial Partners</h1>
         <p>{canManage ? "Manage partners, payment schedules and overdue tracking" : `Welcome, ${user.name}`}</p>
       </div>
       {!modal && (<>
@@ -7978,7 +7978,7 @@ export default function App() {
       { key: "students", label: "Students Management", icon: "students" },
       { key: "fees", label: "Finance & Accounting", icon: "finance" },
       { key: "reports", label: "Reports", icon: "fees" },
-      { key: "agency", label: "Partners", icon: "agency" },
+      { key: "agency", label: "Commercial Partner Management", icon: "agency" },
       { key: "programs", label: "Program Management", icon: "award" },
       { key: "systemManagement", label: "System Management", icon: "students" },
     ],
@@ -7987,7 +7987,7 @@ export default function App() {
       { key: "students", label: "Students Management", icon: "students" },
       { key: "fees", label: "Finance & Accounting", icon: "finance" },
       { key: "reports", label: "Reports", icon: "fees" },
-      { key: "agency", label: "Partners", icon: "agency" },
+      { key: "agency", label: "Commercial Partner Management", icon: "agency" },
       { key: "programs", label: "Program Management", icon: "award" },
     ],
     academicStaff: [
@@ -7999,11 +7999,10 @@ export default function App() {
     admissionStaff: [
       { key: "dashboard", label: "Dashboard", icon: "dashboard" },
       { key: "students", label: "Students Management", icon: "students" },
-      { key: "agency", label: "Partners", icon: "agency" },
+      { key: "agency", label: "Commercial Partner Management", icon: "agency" },
     ],
     partnershipStaff: [
-      { key: "agency", label: "Partners", icon: "agency" },
-      { key: "agencyPortal", label: "Partner Portal", icon: "agency" },
+      { key: "agency", label: "Commercial Partner Management", icon: "agency" },
       { key: "reports", label: "Reports", icon: "fees" },
     ],
     accountantStaff: [
