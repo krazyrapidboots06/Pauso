@@ -5261,7 +5261,7 @@ const printActivityLogPDF = (logs, dateFrom, dateTo) => {
   w.document.write(html); w.document.close();
 };
 
-const ActivityLog = ({ data, setData, saveToDrive }) => {
+const ActivityLog = ({ data, setData, saveToDrive, embedded }) => {
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState("All");
   const [userFilter, setUserFilter] = useState("All");
@@ -5384,7 +5384,7 @@ const ActivityLog = ({ data, setData, saveToDrive }) => {
 };
 
 /* ─────────────────────── USER MANAGEMENT ─────────────────────── */
-const UsersModule = ({ data, setData, onLog }) => {
+const UsersModule = ({ data, setData, onLog, embedded }) => {
   const [modal, setModal] = useState(null);
   const [selected, setSelected] = useState(null);
   const [form, setForm] = useState({});
@@ -5532,7 +5532,7 @@ const UsersModule = ({ data, setData, onLog }) => {
       {!modal && (<>
       <div className="page-header">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
-          <div><h1>User Management</h1><p>Manage staff accounts and access roles</p></div>
+          {!embedded && <div><h1>User Management</h1><p>Manage staff accounts and access roles</p></div>}
           <div style={{display:"flex",gap:8}}>
             <button className="btn btn-primary" onClick={openAdd}><Icon name="plus" size={15} /> Add User</button>
             <button className="btn" style={{background:"rgba(244,63,94,0.1)",color:"var(--accent-rose)",border:"1px solid rgba(244,63,94,0.3)"}} onClick={()=>{setResetConfirm("");setResetDone(false);setModal("reset");}}>🗑 Reset Data</button>
@@ -7581,6 +7581,38 @@ const BillingEntitiesModule = ({ data, setData, onLog }) => {
   );
 };
 
+/* ─────────────────────── SYSTEM MANAGEMENT ─────────────────────── */
+const SystemManagementModule = ({ data, setData, saveToDrive, user, effectiveUser, onLog, initialTab }) => {
+  const [tab, setTab] = useState(initialTab || "users");
+
+  const isAdmin = effectiveUser?.role === "admin" || SUPERADMIN_EMAILS.includes(user?.email);
+
+  const tabs = [
+    { key: "users", label: "👥 Users" },
+    ...(isAdmin ? [{ key: "activityLog", label: "📋 Activity Log" }] : []),
+    { key: "billingEntities", label: "🏦 Billing Entities" },
+  ];
+
+  return (
+    <div>
+      <div className="page-header">
+        <h1>System Management</h1>
+        <p>Manage users, activity logs, and billing entities</p>
+      </div>
+      <div className="toolbar" style={{ marginBottom: 20 }}>
+        <div style={{ display: "flex", gap: 4 }}>
+          {tabs.map(t => (
+            <button key={t.key} className={`btn btn-sm ${tab === t.key ? "btn-primary" : "btn-ghost"}`} onClick={() => setTab(t.key)}>{t.label}</button>
+          ))}
+        </div>
+      </div>
+      {tab === "users" && <UsersModule data={data} setData={setData} onLog={onLog} embedded />}
+      {tab === "activityLog" && isAdmin && <ActivityLog data={data} setData={setData} saveToDrive={saveToDrive} embedded />}
+      {tab === "billingEntities" && <BillingEntitiesModule data={data} setData={setData} onLog={onLog} />}
+    </div>
+  );
+};
+
 /* ─────────────────────── MAIN APP ─────────────────────── */
 export default function App() {
   const [data, setData] = useState(defaultData);
@@ -7895,10 +7927,8 @@ export default function App() {
       { key: "agency", label: "Partners", icon: "agency" },
       { key: "approvalQueue", label: `Approval Queue${(data.approvalQueue||[]).filter(q=>q.status==="pending").length>0?" ●":""}`, icon: "check" },
       { key: "programs", label: "Programs", icon: "award" },
-      { key: "users", label: "User Management", icon: "students" },
-      { key: "activityLog", label: "Activity Log", icon: "check" },
+      { key: "systemManagement", label: "System Management", icon: "students" },
       { key: "moodleSync", label: "Moodle Sync", icon: "award" },
-      { key: "billingEntities", label: "Billing Entities", icon: "finance" },
     ],
     adminStaff: [
       { key: "dashboard", label: "Dashboard", icon: "dashboard" },
@@ -7984,9 +8014,10 @@ export default function App() {
       }
       case "approvalQueue": return <ApprovalQueue data={data} setData={updateData} onLog={(a,d)=>addLog(user?.email,user?.role,"data_change",a,d)} />;
       case "programs": return <ProgramsModule data={data} setData={updateData} user={effectiveUser} />;
-      case "users": return <UsersModule data={data} setData={updateData} onLog={(a,d)=>addLog(user?.email,user?.role,"data_change",a,d)} />;
-      case "activityLog": return (effectiveUser.role === "admin" || SUPERADMIN_EMAILS.includes(user?.email)) ? <ActivityLog data={data} setData={setData} saveToDrive={saveToDrive} /> : <Dashboard data={data} userRole={effectiveUser.role} />;
-      case "billingEntities": return <BillingEntitiesModule data={data} setData={updateData} onLog={(a,d)=>addLog(user?.email,user?.role,"data_change",a,d)} />;
+      case "users":
+      case "activityLog":
+      case "billingEntities":
+      case "systemManagement": return <SystemManagementModule data={data} setData={updateData} saveToDrive={saveToDrive} user={user} effectiveUser={effectiveUser} onLog={(a,d)=>addLog(user?.email,user?.role,"data_change",a,d)} initialTab={page==="activityLog"?"activityLog":page==="billingEntities"?"billingEntities":"users"} />;
       default: return <Dashboard data={data} />;
     }
   };
