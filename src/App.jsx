@@ -3241,6 +3241,12 @@ This will create a counter-entry to cancel this transaction.`)) return;
                           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-3.41"/></svg>
                         </button>
                       )}
+                      {t.category==="Reversal"&&(
+                        <button className="btn btn-sm" title="Undo this reversal" onClick={()=>{ if(confirm("Undo this reversal? The reversal entry will be deleted.")) removeTxn(t.id); }}
+                          style={{fontSize:11,padding:"2px 8px",background:"rgba(245,158,11,0.12)",color:"var(--accent-amber)",border:"1px solid rgba(245,158,11,0.3)",borderRadius:4,fontWeight:600,cursor:"pointer"}}>
+                          ↩ Undo
+                        </button>
+                      )}
                       <button className="btn-icon" onClick={()=>removeTxn(t.id)} style={{color:"var(--accent-rose)"}}><Icon name="trash" size={14}/></button>
                     </div>
                   </td>
