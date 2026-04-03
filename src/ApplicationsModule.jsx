@@ -4,8 +4,7 @@ import { useState } from "react";
 import { genId } from "./utils.js";
 import { Icon } from "./components.jsx";
 
-const NETLIFY_SITE_ID = "46e9825c-e859-401c-abaa-a4cc17fde997";
-const NETLIFY_API_TOKEN = ""; // Set via Netlify env vars only
+// Forms sync goes through server-side Netlify Function (/api/forms)
 
 export default function ApplicationsModule({ data, setData, onEmail, embedded }) {
   const [search, setSearch] = useState("");
@@ -164,18 +163,21 @@ export default function ApplicationsModule({ data, setData, onEmail, embedded })
     }
   };
 
-  // Fetch from Netlify Forms
+  // Fetch from Netlify Forms (via server-side proxy)
   const fetchFromNetlify = async () => {
     setFetching(true);
     try {
-      const formsRes = await fetch(`https://api.netlify.com/api/v1/sites/${NETLIFY_SITE_ID}/forms`, { headers: { Authorization: `Bearer ${NETLIFY_API_TOKEN}` } });
-      if (!formsRes.ok) throw new Error("Cannot reach Netlify API");
-      const forms = await formsRes.json();
-      const appForm = forms.find(f => f.name === "student-application");
-      if (!appForm) { alert("No form submissions found yet."); setFetching(false); return; }
-      const subsRes = await fetch(`https://api.netlify.com/api/v1/forms/${appForm.id}/submissions?per_page=100`, { headers: { Authorization: `Bearer ${NETLIFY_API_TOKEN}` } });
-      if (!subsRes.ok) throw new Error("Cannot fetch submissions");
-      const submissions = await subsRes.json();
+      const res = await fetch("/api/forms");
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || `Sync failed: ${res.status}`);
+      }
+      const { submissions = [], message } = await res.json();
+      if (!submissions.length) { 
+        alert(message || "No form submissions found yet."); 
+        setFetching(false); 
+        return; 
+      }
       const existingRefs = new Set(apps.map(a => a.ref));
       const newApps = [];
       for (const sub of submissions) {
