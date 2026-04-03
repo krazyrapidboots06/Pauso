@@ -2,7 +2,7 @@
 // Phase 1 of full accounting system
 import { useState } from "react";
 import { genId } from "./utils.js";
-import { Icon, Badge, PagePanel } from "./components.jsx";
+import { Icon, Badge } from "./components.jsx";
 
 const ACCOUNT_TYPES = [
   { type: "Asset", label: "Assets (สินทรัพย์)", color: "#378ADD", bg: "#E6F1FB", prefix: "1" },
@@ -247,62 +247,69 @@ export default function ChartOfAccountsModule({ data, setData, embedded }) {
         );
       })}
 
-      {/* Add/Edit modal */}
+      {/* Add/Edit modal — fixed overlay (no PagePanel dependency) */}
       {modal && (
-        <PagePanel title={modal === "add" ? "Add Account" : `Edit Account — ${form.code}`} onClose={() => setModal(null)} footer={
-          <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
-            <button className="btn btn-ghost" onClick={() => setModal(null)}>Cancel</button>
-            <button className="btn btn-primary" onClick={save}>{modal === "add" ? "Add Account" : "Save Changes"}</button>
+        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.4)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 9999 }} onClick={() => setModal(null)}>
+          <div style={{ background: "var(--bg-primary, #fff)", borderRadius: 12, padding: "24px 28px", width: "90%", maxWidth: 520, maxHeight: "85vh", overflowY: "auto" }} onClick={e => e.stopPropagation()}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20 }}>
+              <h3 style={{ margin: 0, fontSize: 16, fontWeight: 600 }}>{modal === "add" ? "Add Account" : `Edit Account — ${form.code}`}</h3>
+              <button onClick={() => setModal(null)} style={{ background: "none", border: "none", fontSize: 20, cursor: "pointer", color: "var(--text-muted, #94A3B8)", padding: "4px 8px" }}>✕</button>
+            </div>
+
+            <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+              <div style={{ display: "flex", gap: 12 }}>
+                <div style={{ flex: "0 0 100px" }}>
+                  <label style={{ fontSize: 12, fontWeight: 600, color: "var(--text-muted, #64748B)", display: "block", marginBottom: 4 }}>Code</label>
+                  <input value={form.code || ""} onChange={e => setForm(f => ({ ...f, code: e.target.value }))} placeholder="e.g. 1050" disabled={form.system} style={{ width: "100%", padding: "8px 10px", border: "1px solid var(--color-border, #E2E8F0)", borderRadius: 6, fontSize: 14, fontFamily: "monospace", background: form.system ? "var(--bg-secondary, #f1f5f9)" : "var(--bg-primary, #fff)" }} />
+                </div>
+                <div style={{ flex: 1 }}>
+                  <label style={{ fontSize: 12, fontWeight: 600, color: "var(--text-muted, #64748B)", display: "block", marginBottom: 4 }}>Account Name</label>
+                  <input value={form.name || ""} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder="e.g. Petty Cash" style={{ width: "100%", padding: "8px 10px", border: "1px solid var(--color-border, #E2E8F0)", borderRadius: 6, fontSize: 14 }} />
+                </div>
+              </div>
+
+              <div style={{ display: "flex", gap: 12 }}>
+                <div style={{ flex: 1 }}>
+                  <label style={{ fontSize: 12, fontWeight: 600, color: "var(--text-muted, #64748B)", display: "block", marginBottom: 4 }}>Type</label>
+                  <select value={form.type || "Asset"} onChange={e => setForm(f => ({ ...f, type: e.target.value, subtype: SUBTYPES[e.target.value]?.[0] || "" }))} disabled={form.system} style={{ width: "100%", padding: "8px 10px", border: "1px solid var(--color-border, #E2E8F0)", borderRadius: 6, fontSize: 14 }}>
+                    {ACCOUNT_TYPES.map(t => <option key={t.type} value={t.type}>{t.type}</option>)}
+                  </select>
+                </div>
+                <div style={{ flex: 1 }}>
+                  <label style={{ fontSize: 12, fontWeight: 600, color: "var(--text-muted, #64748B)", display: "block", marginBottom: 4 }}>Subtype</label>
+                  <select value={form.subtype || ""} onChange={e => setForm(f => ({ ...f, subtype: e.target.value }))} style={{ width: "100%", padding: "8px 10px", border: "1px solid var(--color-border, #E2E8F0)", borderRadius: 6, fontSize: 14 }}>
+                    <option value="">— None —</option>
+                    {(SUBTYPES[form.type] || []).map(s => <option key={s} value={s}>{s}</option>)}
+                  </select>
+                </div>
+                <div style={{ flex: 1 }}>
+                  <label style={{ fontSize: 12, fontWeight: 600, color: "var(--text-muted, #64748B)", display: "block", marginBottom: 4 }}>Entity</label>
+                  <select value={form.entity || "all"} onChange={e => setForm(f => ({ ...f, entity: e.target.value }))} style={{ width: "100%", padding: "8px 10px", border: "1px solid var(--color-border, #E2E8F0)", borderRadius: 6, fontSize: 14 }}>
+                    <option value="all">All Entities</option>
+                    <option value="TH">ADVEX TH (THB)</option>
+                    <option value="HK">ADVEX HK (HKD)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label style={{ fontSize: 12, fontWeight: 600, color: "var(--text-muted, #64748B)", display: "block", marginBottom: 4 }}>Description</label>
+                <input value={form.description || ""} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} placeholder="Brief description of this account" style={{ width: "100%", padding: "8px 10px", border: "1px solid var(--color-border, #E2E8F0)", borderRadius: 6, fontSize: 14 }} />
+              </div>
+
+              {form.system && (
+                <div style={{ background: "#FEF3C7", border: "1px solid #FDE68A", borderRadius: 8, padding: "8px 12px", fontSize: 12, color: "#92400E" }}>
+                  This is a system account — code and type cannot be changed.
+                </div>
+              )}
+            </div>
+
+            <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", marginTop: 20, paddingTop: 16, borderTop: "1px solid var(--color-border, #E2E8F0)" }}>
+              <button className="btn btn-ghost" onClick={() => setModal(null)}>Cancel</button>
+              <button className="btn btn-primary" onClick={save}>{modal === "add" ? "Add Account" : "Save Changes"}</button>
+            </div>
           </div>
-        }>
-          <div style={{ display: "flex", flexDirection: "column", gap: 14, padding: "16px 0" }}>
-            <div style={{ display: "flex", gap: 12 }}>
-              <div style={{ flex: "0 0 100px" }}>
-                <label style={{ fontSize: 12, fontWeight: 600, color: "var(--text-muted, #64748B)", display: "block", marginBottom: 4 }}>Code</label>
-                <input value={form.code || ""} onChange={e => setForm(f => ({ ...f, code: e.target.value }))} placeholder="e.g. 1050" style={{ width: "100%", padding: "8px 10px", border: "1px solid var(--color-border, #E2E8F0)", borderRadius: 6, fontSize: 14, fontFamily: "monospace" }} />
-              </div>
-              <div style={{ flex: 1 }}>
-                <label style={{ fontSize: 12, fontWeight: 600, color: "var(--text-muted, #64748B)", display: "block", marginBottom: 4 }}>Account Name</label>
-                <input value={form.name || ""} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder="e.g. Petty Cash" style={{ width: "100%", padding: "8px 10px", border: "1px solid var(--color-border, #E2E8F0)", borderRadius: 6, fontSize: 14 }} />
-              </div>
-            </div>
-
-            <div style={{ display: "flex", gap: 12 }}>
-              <div style={{ flex: 1 }}>
-                <label style={{ fontSize: 12, fontWeight: 600, color: "var(--text-muted, #64748B)", display: "block", marginBottom: 4 }}>Type</label>
-                <select value={form.type || "Asset"} onChange={e => setForm(f => ({ ...f, type: e.target.value, subtype: SUBTYPES[e.target.value]?.[0] || "" }))} style={{ width: "100%", padding: "8px 10px", border: "1px solid var(--color-border, #E2E8F0)", borderRadius: 6, fontSize: 14 }}>
-                  {ACCOUNT_TYPES.map(t => <option key={t.type} value={t.type}>{t.type}</option>)}
-                </select>
-              </div>
-              <div style={{ flex: 1 }}>
-                <label style={{ fontSize: 12, fontWeight: 600, color: "var(--text-muted, #64748B)", display: "block", marginBottom: 4 }}>Subtype</label>
-                <select value={form.subtype || ""} onChange={e => setForm(f => ({ ...f, subtype: e.target.value }))} style={{ width: "100%", padding: "8px 10px", border: "1px solid var(--color-border, #E2E8F0)", borderRadius: 6, fontSize: 14 }}>
-                  <option value="">— None —</option>
-                  {(SUBTYPES[form.type] || []).map(s => <option key={s} value={s}>{s}</option>)}
-                </select>
-              </div>
-              <div style={{ flex: 1 }}>
-                <label style={{ fontSize: 12, fontWeight: 600, color: "var(--text-muted, #64748B)", display: "block", marginBottom: 4 }}>Entity</label>
-                <select value={form.entity || "all"} onChange={e => setForm(f => ({ ...f, entity: e.target.value }))} style={{ width: "100%", padding: "8px 10px", border: "1px solid var(--color-border, #E2E8F0)", borderRadius: 6, fontSize: 14 }}>
-                  <option value="all">All Entities</option>
-                  <option value="TH">ADVEX TH (THB)</option>
-                  <option value="HK">ADVEX HK (HKD)</option>
-                </select>
-              </div>
-            </div>
-
-            <div>
-              <label style={{ fontSize: 12, fontWeight: 600, color: "var(--text-muted, #64748B)", display: "block", marginBottom: 4 }}>Description</label>
-              <input value={form.description || ""} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} placeholder="Brief description of this account" style={{ width: "100%", padding: "8px 10px", border: "1px solid var(--color-border, #E2E8F0)", borderRadius: 6, fontSize: 14 }} />
-            </div>
-
-            {form.system && (
-              <div style={{ background: "#FEF3C7", border: "1px solid #FDE68A", borderRadius: 8, padding: "8px 12px", fontSize: 12, color: "#92400E" }}>
-                This is a system account — it is auto-managed by the SMS. Code and type cannot be changed.
-              </div>
-            )}
-          </div>
-        </PagePanel>
+        </div>
       )}
     </div>
   );
