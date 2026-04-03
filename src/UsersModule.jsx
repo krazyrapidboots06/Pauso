@@ -3,7 +3,7 @@ import { useState } from "react";
 import { genId } from "./utils.js";
 import { Icon, Badge, PagePanel } from "./components.jsx";
 
-const UsersModule = ({ data, setData, onLog, embedded }) => {
+export default function UsersModule({ data, setData, onLog, embedded }) {
   const [modal, setModal] = useState(null);
   const [selected, setSelected] = useState(null);
   const [form, setForm] = useState({});
