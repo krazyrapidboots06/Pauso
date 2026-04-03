@@ -146,6 +146,7 @@ const defaultData = () => ({
     { id: "COA-021", code: "5900", name: "Other Expense", type: "Expense", subtype: "Non-operating", entity: "all", system: false, description: "Miscellaneous expenses", status: "Active" },
   ],
   journalEntries: [],
+  closedPeriods: [],
   agencies: [
     { id: "AGY-001", name: "Asia Education Partners", contact: "Mr. Lee", email: "lee@asiaedu.com", phone: "+65 9123 4567", country: "Singapore", address: "", authorizedSignatory: "", bankAccount: "", commission: 15, commissionType: "percent", programCommissions: [], status: "Active", documents: [] },
     { id: "AGY-002", name: "Global Study Link", contact: "Ms. Sharma", email: "sharma@gsl.com", phone: "+91 98765 11111", country: "India", address: "", authorizedSignatory: "", bankAccount: "", commission: 12, commissionType: "percent", programCommissions: [], status: "Active", documents: [] },
@@ -1991,6 +1992,7 @@ const SystemManagementModule = ({ data, setData, saveToDrive, user, effectiveUse
           agencies: (parsed.agencies||[]).length,
           transactions: (parsed.transactions||[]).length,
           journalEntries: (parsed.journalEntries||[]).length,
+          closedPeriods: (parsed.closedPeriods||[]).length,
           users: (parsed.users||[]).length,
           raw: parsed,
         });
