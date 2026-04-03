@@ -1053,6 +1053,14 @@ const ReportsHub = ({ onNavigate }) => {
       color: "var(--accent-violet)",
       bg: "rgba(139,92,246,0.1)",
     },
+    {
+      key: "partnerNetwork",
+      title: "Partner Network Report",
+      desc: "Visual overview of partner hierarchy — Parent/Child relationships, assigned Partnership Staff, student count and commission per partner.",
+      icon: "agency",
+      color: "var(--accent-blue)",
+      bg: "var(--accent-blue-soft)",
+    },
   ];
 
   return (
@@ -1102,6 +1110,219 @@ const ReportsHub = ({ onNavigate }) => {
 
 
 
+// ── Partner Network Report with filters ──
+const PartnerNetworkReport = ({ data, onBack }) => {
+  const now = new Date();
+  const [staffFilter, setStaffFilter] = useState("all");
+  const [periodMonth, setPeriodMonth] = useState(now.toISOString().slice(0, 7)); // YYYY-MM
+
+  const agencies = data.agencies || [];
+  const students = data.students || [];
+  const users = data.users || [];
+  const fees = data.fees || [];
+  const psStaff = users.filter(u => u.role === "partnershipStaff");
+
+  // Filter agencies by staff
+  const filteredAgencies = useMemo(() => {
+    if (staffFilter === "all") return agencies;
+    const staff = users.find(u => u.id === staffFilter);
+    if (!staff) return agencies;
+    const assigned = new Set(staff.assignedAgencyIds || []);
+    return agencies.filter(a => assigned.has(a.id) || (a.parentId && assigned.has(a.parentId)));
+  }, [agencies, staffFilter, users]);
+
+  // Revenue for a partner scoped to period
+  const getRevenue = (agencyId) => {
+    const stuIds = new Set(students.filter(s => s.agencyId === agencyId).map(s => s.id));
+    return fees.filter(f => stuIds.has(f.studentId) && (f.paidDate || "").startsWith(periodMonth)).reduce((s, f) => s + (f.paid || 0), 0);
+  };
+  const getAllTimeRevenue = (agencyId) => {
+    const stuIds = new Set(students.filter(s => s.agencyId === agencyId).map(s => s.id));
+    return fees.filter(f => stuIds.has(f.studentId)).reduce((s, f) => s + (f.paid || 0), 0);
+  };
+  const getStudentCount = (agencyId) => students.filter(s => s.agencyId === agencyId).length;
+  const getStaffForAgency = (agencyId) => psStaff.filter(u => (u.assignedAgencyIds || []).includes(agencyId));
+
+  // Build hierarchy
+  const parents = filteredAgencies.filter(a => !a.parentId);
+  const orphans = filteredAgencies.filter(a => a.parentId && !filteredAgencies.find(p => p.id === a.parentId));
+  const topLevel = [...parents, ...orphans].sort((a, b) => a.name.localeCompare(b.name));
+
+  let totalStudents = 0, totalPeriodRev = 0, totalAllRev = 0;
+  const rows = [];
+  topLevel.forEach(parent => {
+    const children = filteredAgencies.filter(a => a.parentId === parent.id).sort((a, b) => a.name.localeCompare(b.name));
+    const pStu = getStudentCount(parent.id);
+    const pRev = getRevenue(parent.id);
+    const pAllRev = getAllTimeRevenue(parent.id);
+    totalStudents += pStu; totalPeriodRev += pRev; totalAllRev += pAllRev;
+    rows.push({ ...parent, isParent: true, hasChildren: children.length > 0, studentCount: pStu, periodRevenue: pRev, allTimeRevenue: pAllRev, staff: getStaffForAgency(parent.id) });
+    children.forEach(child => {
+      const cStu = getStudentCount(child.id);
+      const cRev = getRevenue(child.id);
+      const cAllRev = getAllTimeRevenue(child.id);
+      totalStudents += cStu; totalPeriodRev += cRev; totalAllRev += cAllRev;
+      rows.push({ ...child, isChild: true, studentCount: cStu, periodRevenue: cRev, allTimeRevenue: cAllRev, staff: getStaffForAgency(child.id) });
+    });
+  });
+
+  const periodLabel = new Date(periodMonth + "-01").toLocaleDateString("en-US", { month: "long", year: "numeric" });
+  const staffName = staffFilter === "all" ? "All Staff" : (users.find(u => u.id === staffFilter)?.name || "Unknown");
+
+  // Print PDF
+  const printPDF = () => {
+    const thStyle = 'padding:8px;text-align:left;border-bottom:2px solid #ccc;font-size:11px;color:#666;';
+    const tdStyle = 'padding:8px;border-bottom:1px solid #eee;';
+    let html = `<table style="width:100%;border-collapse:collapse;font-size:12px;">
+      <thead><tr style="background:#f0f4f8;">
+        <th style="${thStyle}">Partner</th><th style="${thStyle}">Type</th><th style="${thStyle}">Country</th>
+        <th style="${thStyle}">Staff</th><th style="${thStyle}text-align:right;">Students</th>
+        <th style="${thStyle}text-align:right;">Comm.</th><th style="${thStyle}text-align:right;">${periodLabel}</th>
+        <th style="${thStyle}text-align:right;">All-time</th><th style="${thStyle}text-align:center;">Status</th>
+      </tr></thead><tbody>`;
+    rows.forEach(r => {
+      const bg = r.isChild ? "" : "background:#fafbfc;font-weight:600;";
+      const indent = r.isChild ? "padding-left:32px;" : "";
+      const prefix = r.isChild ? "↳ " : r.hasChildren ? "▼ " : "● ";
+      const type = r.isChild ? "Sub-partner" : r.hasChildren ? "Parent" : "Independent";
+      const staffNames = r.staff.map(u => u.name || u.email).join(", ") || "—";
+      const comm = r.commissionType === "fixed" ? `฿${r.commission}` : `${r.commission}%`;
+      const sc = r.status === "Active" ? "#16a34a" : "#dc2626";
+      html += `<tr style="${bg}"><td style="${tdStyle}${indent}">${prefix}${r.name}</td><td style="${tdStyle}color:#999;font-size:11px;">${type}</td>
+        <td style="${tdStyle}">${r.country || "—"}</td><td style="${tdStyle}font-size:11px;">${staffNames}</td>
+        <td style="${tdStyle}text-align:right;">${r.studentCount}</td><td style="${tdStyle}text-align:right;">${comm}</td>
+        <td style="${tdStyle}text-align:right;font-family:monospace;">฿${r.periodRevenue.toLocaleString()}</td>
+        <td style="${tdStyle}text-align:right;font-family:monospace;">฿${r.allTimeRevenue.toLocaleString()}</td>
+        <td style="${tdStyle}text-align:center;"><span style="color:${sc};font-size:11px;font-weight:600;">${r.status || "Active"}</span></td></tr>`;
+    });
+    html += `<tr style="font-weight:700;background:#f0f4f8;border-top:2px solid #333;">
+      <td style="padding:8px;" colspan="4">TOTAL (${rows.length} partners)</td>
+      <td style="padding:8px;text-align:right;">${totalStudents}</td><td></td>
+      <td style="padding:8px;text-align:right;font-family:monospace;">฿${totalPeriodRev.toLocaleString()}</td>
+      <td style="padding:8px;text-align:right;font-family:monospace;">฿${totalAllRev.toLocaleString()}</td><td></td>
+    </tr></tbody></table>`;
+
+    // Staff summary
+    const shownStaff = staffFilter === "all" ? psStaff : psStaff.filter(u => u.id === staffFilter);
+    if (shownStaff.length > 0) {
+      html += `<h3 style="font-size:14px;margin:24px 0 8px;">Partnership Staff Assignment</h3>
+        <table style="width:100%;border-collapse:collapse;font-size:12px;">
+        <thead><tr style="background:#f0f4f8;"><th style="${thStyle}">Staff</th><th style="${thStyle}">Email</th><th style="${thStyle}">Assigned Partners</th><th style="${thStyle}text-align:right;">Students</th></tr></thead><tbody>`;
+      shownStaff.forEach(s => {
+        const names = (s.assignedAgencyIds || []).map(id => agencies.find(a => a.id === id)?.name || id).join(", ") || "None";
+        const sc = students.filter(st => (s.assignedAgencyIds || []).includes(st.agencyId)).length;
+        html += `<tr><td style="${tdStyle}font-weight:500;">${s.name || "—"}</td><td style="${tdStyle}">${s.email}</td><td style="${tdStyle}font-size:11px;">${names}</td><td style="${tdStyle}text-align:right;">${sc}</td></tr>`;
+      });
+      html += `</tbody></table>`;
+    }
+
+    const w = window.open("", "_blank", "width=1000,height=700");
+    w.document.write(`<!DOCTYPE html><html><head><title>Partner Network Report</title>
+      <style>body{font-family:-apple-system,'Segoe UI',sans-serif;margin:40px;color:#1a1a1a;}h1{font-size:20px;margin:0 0 4px;}h2{font-size:14px;font-weight:400;color:#666;margin:0 0 20px;}.meta{font-size:11px;color:#888;margin-bottom:16px;}@media print{body{margin:20px;}}</style>
+    </head><body>
+      <h1>Partner Network Report — ADVEX Management School</h1>
+      <h2>Staff: ${staffName} | Revenue period: ${periodLabel}</h2>
+      <div class="meta">Generated: ${new Date().toLocaleString()} | Partners shown: ${rows.length} | Total students: ${totalStudents}</div>
+      ${html}
+      <script>window.print();<\/script>
+    </body></html>`);
+    w.document.close();
+  };
+
+  return (
+    <div>
+      <div style={{display:"flex",alignItems:"center",gap:12,marginBottom:20}}>
+        <button className="btn btn-sm btn-ghost" onClick={onBack}>← Back</button>
+        <h2 style={{fontSize:16,fontWeight:600,margin:0}}>Partner Network Report</h2>
+      </div>
+
+      {/* Filters */}
+      <div style={{display:"flex",gap:16,marginBottom:20,alignItems:"end",flexWrap:"wrap",padding:"14px 18px",background:"var(--bg-surface)",borderRadius:10,border:"1px solid var(--border)"}}>
+        <div>
+          <div style={{fontSize:11,fontWeight:600,color:"var(--text-muted)",marginBottom:4}}>PARTNERSHIP STAFF</div>
+          <select value={staffFilter} onChange={e => setStaffFilter(e.target.value)} style={{padding:"7px 12px",border:"1px solid var(--border)",borderRadius:6,fontSize:13,minWidth:200}}>
+            <option value="all">All Staff (show all partners)</option>
+            {psStaff.map(s => <option key={s.id} value={s.id}>{s.name || s.email}</option>)}
+          </select>
+        </div>
+        <div>
+          <div style={{fontSize:11,fontWeight:600,color:"var(--text-muted)",marginBottom:4}}>REVENUE PERIOD</div>
+          <input type="month" value={periodMonth} onChange={e => setPeriodMonth(e.target.value)} style={{padding:"7px 12px",border:"1px solid var(--border)",borderRadius:6,fontSize:13}} />
+        </div>
+        <div style={{flex:1}} />
+        <button className="btn btn-primary" onClick={printPDF} style={{whiteSpace:"nowrap"}}>🖨 Print / PDF</button>
+      </div>
+
+      {/* Stats */}
+      <div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:12,marginBottom:20}}>
+        <div className="stat-card stat-blue"><div className="label">Partners</div><div className="value">{rows.length}</div></div>
+        <div className="stat-card stat-emerald"><div className="label">Students</div><div className="value">{totalStudents}</div></div>
+        <div className="stat-card stat-amber"><div className="label">{periodLabel}</div><div className="value">{formatCurrency(totalPeriodRev)}</div></div>
+        <div className="stat-card" style={{background:"rgba(139,92,246,0.08)"}}><div className="label" style={{color:"#7c3aed"}}>All-time Revenue</div><div className="value" style={{color:"#7c3aed"}}>{formatCurrency(totalAllRev)}</div></div>
+      </div>
+
+      {/* Table */}
+      <div className="table-wrap">
+        <table>
+          <thead><tr>
+            <th>Partner</th><th>Type</th><th>Country</th><th>Staff</th>
+            <th className="text-right">Students</th><th className="text-right">Comm.</th>
+            <th className="text-right">{periodLabel}</th><th className="text-right">All-time</th><th>Status</th>
+          </tr></thead>
+          <tbody>
+            {rows.length === 0 && <tr><td colSpan={9} style={{textAlign:"center",padding:30,color:"var(--text-muted)"}}>No partners match the current filter</td></tr>}
+            {rows.map(r => (
+              <tr key={r.id} style={{background: r.isChild ? undefined : "var(--bg-surface)", fontWeight: r.isChild ? 400 : 600}}>
+                <td style={{paddingLeft: r.isChild ? 32 : undefined}}>
+                  {r.isChild ? "↳ " : r.hasChildren ? "▼ " : "● "}{r.name}
+                </td>
+                <td style={{fontSize:11,color:"var(--text-muted)"}}>{r.isChild ? "Sub-partner" : r.hasChildren ? "Parent" : "Independent"}</td>
+                <td>{r.country || "—"}</td>
+                <td style={{fontSize:11}}>{r.staff.map(u => u.name || u.email).join(", ") || "—"}</td>
+                <td className="text-right">{r.studentCount}</td>
+                <td className="text-right">{r.commissionType === "fixed" ? `฿${r.commission}` : `${r.commission}%`}</td>
+                <td className="text-right" style={{fontFamily:"monospace",color: r.periodRevenue > 0 ? "var(--accent-emerald)" : "var(--text-muted)"}}>{formatCurrency(r.periodRevenue)}</td>
+                <td className="text-right" style={{fontFamily:"monospace"}}>{formatCurrency(r.allTimeRevenue)}</td>
+                <td><span style={{fontSize:11,fontWeight:600,color: r.status === "Active" ? "var(--accent-emerald)" : "var(--accent-rose)"}}>{r.status || "Active"}</span></td>
+              </tr>
+            ))}
+            {rows.length > 0 && (
+              <tr style={{fontWeight:700,background:"var(--bg-surface)",borderTop:"2px solid var(--border)"}}>
+                <td colSpan={4}>TOTAL</td>
+                <td className="text-right">{totalStudents}</td><td></td>
+                <td className="text-right" style={{fontFamily:"monospace"}}>{formatCurrency(totalPeriodRev)}</td>
+                <td className="text-right" style={{fontFamily:"monospace"}}>{formatCurrency(totalAllRev)}</td><td></td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Staff summary */}
+      {psStaff.length > 0 && (staffFilter === "all" || true) && (
+        <div style={{marginTop:24}}>
+          <div style={{fontSize:14,fontWeight:600,marginBottom:12}}>Partnership Staff Assignment</div>
+          <div className="table-wrap">
+            <table>
+              <thead><tr><th>Staff</th><th>Email</th><th>Assigned Partners</th><th className="text-right">Students</th></tr></thead>
+              <tbody>
+                {(staffFilter === "all" ? psStaff : psStaff.filter(s => s.id === staffFilter)).map(s => (
+                  <tr key={s.id}>
+                    <td style={{fontWeight:500}}>{s.name || "—"}</td>
+                    <td>{s.email}</td>
+                    <td style={{fontSize:11}}>{(s.assignedAgencyIds || []).map(id => agencies.find(a => a.id === id)?.name || id).join(", ") || "None"}</td>
+                    <td className="text-right">{students.filter(st => (s.assignedAgencyIds || []).includes(st.agencyId)).length}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
 const ReportsPage = ({ data, user = {} }) => {
   const [subPage, setSubPage] = useState(null);
   const goBack = () => setSubPage(null);
@@ -1129,6 +1350,7 @@ const ReportsPage = ({ data, user = {} }) => {
     return null;
   }
   if (subPage === "studentPayment") return <StudentPaymentReport data={scopedData} onBack={goBackFn} />;
+  if (subPage === "partnerNetwork") return <PartnerNetworkReport data={scopedData} onBack={goBackFn} />;
   return <ReportsHub onNavigate={setSubPage} />;
 };
 
