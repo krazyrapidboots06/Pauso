@@ -2178,7 +2178,7 @@ export default function App() {
           { code: "4000", name: "Tuition Fee Revenue", type: "Revenue", subtype: "Operating", entity: "all", system: true, description: "Revenue from tuition fees" },
           { code: "4100", name: "Registration & Application Fee Revenue", type: "Revenue", subtype: "Operating", entity: "all", system: false, description: "Registration and application fees" },
           { code: "4200", name: "Material & Resource Fee Revenue", type: "Revenue", subtype: "Operating", entity: "all", system: false, description: "Course materials revenue" },
-          { code: "4300", name: "Qualification Fee Revenue (Award Body)", type: "Revenue", subtype: "Operating", entity: "all", system: false, description: "Qualification/award body registration revenue" },
+          { code: "4300", name: "Qualification Registration Revenue", type: "Revenue", subtype: "Operating", entity: "all", system: false, description: "Revenue from student qualification/award body registrations" },
           { code: "4900", name: "Other Income", type: "Revenue", subtype: "Non-operating", entity: "all", system: false, description: "Miscellaneous income" },
           { code: "5050", name: "Course Instructor Fees", type: "Expense", subtype: "Cost of Revenue", entity: "all", system: false, description: "Payments to external/part-time instructors" },
           { code: "5300", name: "Award Body Fees", type: "Expense", subtype: "Cost of Revenue", entity: "all", system: false, description: "Fees paid to award bodies" },
