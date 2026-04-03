@@ -4702,19 +4702,19 @@ const ProgramsModule = ({ data, setData, user, embedded, showResults }) => {
   };
 
   // ── Program CRUD ──
-  const openAddProgram = () => { setForm({ name: "", awardBodyId: awardBodies[0]?.id || "", framework: "SCQF", applicationFee: "", feeCurrency: "HKD", billingEntityId: (data.billingEntities||[])[0]?.id || "" }); setModal("addProgram"); };
+  const openAddProgram = () => { setForm({ name: "", awardBodyId: awardBodies[0]?.id || "", framework: "SCQF", applicationFee: "", feeCurrency: "HKD", billingEntityId: (data.billingEntities||[])[0]?.id || "", requiredDocs: [] }); setModal("addProgram"); };
   const saveProgram = () => {
-    const prg = { id: genId("PRG"), name: form.name, awardBodyId: form.awardBodyId, framework: form.framework||"SCQF", applicationFee: form.applicationFee ? Number(form.applicationFee) : 0, feeCurrency: form.feeCurrency||"HKD", billingEntityId: form.billingEntityId||"" , units: [] };
+    const prg = { id: genId("PRG"), name: form.name, awardBodyId: form.awardBodyId, framework: form.framework||"SCQF", applicationFee: form.applicationFee ? Number(form.applicationFee) : 0, feeCurrency: form.feeCurrency||"HKD", billingEntityId: form.billingEntityId||"", requiredDocs: form.requiredDocs||[], units: [] };
     setData(d => ({ ...d, programs: [...(d.programs || []), prg] }));
     setModal(null);
   };
-  const openEditProgram = (prg) => { setSelected(prg); setForm({ name: prg.name, awardBodyId: prg.awardBodyId || "", framework: prg.framework || "SCQF", applicationFee: prg.applicationFee || "", feeCurrency: prg.feeCurrency || "HKD", billingEntityId: prg.billingEntityId || "" }); setModal("editProgram"); };
+  const openEditProgram = (prg) => { setSelected(prg); setForm({ name: prg.name, awardBodyId: prg.awardBodyId || "", framework: prg.framework || "SCQF", applicationFee: prg.applicationFee || "", feeCurrency: prg.feeCurrency || "HKD", billingEntityId: prg.billingEntityId || "", requiredDocs: prg.requiredDocs || [] }); setModal("editProgram"); };
   const saveEditProgram = () => {
     setData(d => ({
       ...d,
       programs: (d.programs || []).map(p =>
         p.id === selected.id
-          ? { ...p, name: form.name, awardBodyId: form.awardBodyId, framework: form.framework || "SCQF", applicationFee: form.applicationFee ? Number(form.applicationFee) : 0, feeCurrency: form.feeCurrency||"HKD", billingEntityId: form.billingEntityId||"" }
+          ? { ...p, name: form.name, awardBodyId: form.awardBodyId, framework: form.framework || "SCQF", applicationFee: form.applicationFee ? Number(form.applicationFee) : 0, feeCurrency: form.feeCurrency||"HKD", billingEntityId: form.billingEntityId||"", requiredDocs: form.requiredDocs||[] }
           : p
       ),
     }));
@@ -5119,6 +5119,39 @@ const ProgramsModule = ({ data, setData, user, embedded, showResults }) => {
                 <input type="number" value={form.applicationFee||""} onChange={e=>setForm(f=>({...f,applicationFee:e.target.value}))} placeholder="e.g. 800 (0 = no fee)" style={{flex:1}}/>
               </div>
             </div>
+            <div className="form-group full" style={{marginTop:8}}>
+              <label style={{fontWeight:700,marginBottom:8,display:"block"}}>Required Documents for Application</label>
+              <div style={{fontSize:12,color:"var(--text-secondary)",marginBottom:12}}>Select the documents applicants must submit. These will appear on the Application Form.</div>
+              {PREDEFINED_DOCS.map(group => (
+                <div key={group.group} style={{marginBottom:14}}>
+                  <div style={{fontWeight:600,fontSize:12,color:"var(--text-secondary)",textTransform:"uppercase",letterSpacing:"0.5px",marginBottom:6,paddingBottom:4,borderBottom:"1px solid var(--border)"}}>{group.group}</div>
+                  <div style={{display:"flex",flexDirection:"column",gap:6}}>
+                    {group.items.map(doc => {
+                      const checked = (form.requiredDocs||[]).some(d => d.id === doc.id);
+                      const toggle = () => {
+                        const cur = form.requiredDocs || [];
+                        if (checked) setForm(f=>({...f, requiredDocs: cur.filter(d=>d.id!==doc.id)}));
+                        else setForm(f=>({...f, requiredDocs: [...cur, {...doc, required:true}]}));
+                      };
+                      return (
+                        <label key={doc.id} style={{display:"flex",alignItems:"center",gap:10,padding:"8px 10px",borderRadius:8,cursor:"pointer",background:checked?"var(--bg-highlight, #EFF6FF)":"var(--bg-card)",border:`1.5px solid ${checked?"var(--accent-blue, #3B82F6)":"var(--border)"}`,transition:"all 0.15s"}}>
+                          <input type="checkbox" checked={checked} onChange={toggle} style={{accentColor:"var(--accent-blue, #3B82F6)",width:16,height:16,cursor:"pointer",flexShrink:0}} />
+                          <div>
+                            <div style={{fontSize:13,fontWeight:checked?600:400,color:"var(--text-primary)"}}>{doc.label}</div>
+                            {doc.hint && <div style={{fontSize:11,color:"var(--text-secondary)",marginTop:1}}>{doc.hint}</div>}
+                          </div>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+              {(form.requiredDocs||[]).length > 0 && (
+                <div style={{marginTop:8,padding:"8px 12px",background:"var(--bg-highlight, #F0FDF4)",border:"1px solid var(--accent-green, #A7F3D0)",borderRadius:8,fontSize:12,color:"var(--text-secondary)"}}>
+                  ✓ {(form.requiredDocs||[]).length} document(s) selected
+                </div>
+              )}
+            </div>
           </div>
         </PagePanel>
       )}
@@ -5146,6 +5179,39 @@ const ProgramsModule = ({ data, setData, user, embedded, showResults }) => {
                 </select>
                 <input type="number" value={form.applicationFee||""} onChange={e=>setForm(f=>({...f,applicationFee:e.target.value}))} placeholder="e.g. 800 (0 = no fee)" style={{flex:1}}/>
               </div>
+            </div>
+            <div className="form-group full" style={{marginTop:8}}>
+              <label style={{fontWeight:700,marginBottom:8,display:"block"}}>Required Documents for Application</label>
+              <div style={{fontSize:12,color:"var(--text-secondary)",marginBottom:12}}>Select the documents applicants must submit. These will appear on the Application Form.</div>
+              {PREDEFINED_DOCS.map(group => (
+                <div key={group.group} style={{marginBottom:14}}>
+                  <div style={{fontWeight:600,fontSize:12,color:"var(--text-secondary)",textTransform:"uppercase",letterSpacing:"0.5px",marginBottom:6,paddingBottom:4,borderBottom:"1px solid var(--border)"}}>{group.group}</div>
+                  <div style={{display:"flex",flexDirection:"column",gap:6}}>
+                    {group.items.map(doc => {
+                      const checked = (form.requiredDocs||[]).some(d => d.id === doc.id);
+                      const toggle = () => {
+                        const cur = form.requiredDocs || [];
+                        if (checked) setForm(f=>({...f, requiredDocs: cur.filter(d=>d.id!==doc.id)}));
+                        else setForm(f=>({...f, requiredDocs: [...cur, {...doc, required:true}]}));
+                      };
+                      return (
+                        <label key={doc.id} style={{display:"flex",alignItems:"center",gap:10,padding:"8px 10px",borderRadius:8,cursor:"pointer",background:checked?"var(--bg-highlight, #EFF6FF)":"var(--bg-card)",border:`1.5px solid ${checked?"var(--accent-blue, #3B82F6)":"var(--border)"}`,transition:"all 0.15s"}}>
+                          <input type="checkbox" checked={checked} onChange={toggle} style={{accentColor:"var(--accent-blue, #3B82F6)",width:16,height:16,cursor:"pointer",flexShrink:0}} />
+                          <div>
+                            <div style={{fontSize:13,fontWeight:checked?600:400,color:"var(--text-primary)"}}>{doc.label}</div>
+                            {doc.hint && <div style={{fontSize:11,color:"var(--text-secondary)",marginTop:1}}>{doc.hint}</div>}
+                          </div>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+              {(form.requiredDocs||[]).length > 0 && (
+                <div style={{marginTop:8,padding:"8px 12px",background:"var(--bg-highlight, #F0FDF4)",border:"1px solid var(--accent-green, #A7F3D0)",borderRadius:8,fontSize:12,color:"var(--text-secondary)"}}>
+                  ✓ {(form.requiredDocs||[]).length} document(s) selected
+                </div>
+              )}
             </div>
           </div>
         </PagePanel>
@@ -5883,6 +5949,32 @@ const applyInputStyle = {
 const applyOnFocus = e => { e.target.style.borderColor = "#3B82F6"; };
 const applyOnBlur  = e => { e.target.style.borderColor = "#E2E8F0"; };
 
+// ── Predefined document list for program configuration ──
+const PREDEFINED_DOCS = [
+  { group: "Personal Document", items: [
+    { id: "doc_photo_portrait",   label: "Photo portrait",                      required: false, hint: "Recent passport-style photo" },
+    { id: "doc_id_card",          label: "ID Card",                              required: false, hint: "National ID or equivalent" },
+    { id: "doc_passport",         label: "Passport Biometric Page",              required: false, hint: "Clear scan of passport photo page" },
+    { id: "doc_cv",               label: "Curriculum Vitae (CV)",               required: false, hint: "Current CV with education & work history" },
+    { id: "doc_other_personal",   label: "Other Document (Name Change Cert, etc)", required: false, hint: "Any other personal document required" },
+  ]},
+  { group: "Education Background", items: [
+    { id: "doc_bach_scroll",      label: "Bachelor Degree Scroll/Certificate",  required: false, hint: "" },
+    { id: "doc_bach_transcript",  label: "Bachelor Degree Transcript",           required: false, hint: "" },
+    { id: "doc_master_scroll",    label: "Master Degree Scroll/Certificate",    required: false, hint: "" },
+    { id: "doc_master_transcript",label: "Master Degree Transcript",             required: false, hint: "" },
+    { id: "doc_doctoral_scroll",  label: "Doctoral Degree Scroll/Certificate",  required: false, hint: "" },
+    { id: "doc_doctoral_transcript",label: "Doctoral Degree Transcript",         required: false, hint: "" },
+  ]},
+  { group: "Proof of English Competency (Choose 1)", items: [
+    { id: "doc_eng_moi",          label: "Medium of Instruction Certificate/Letter", required: false, hint: "Issued by previous institution" },
+    { id: "doc_eng_test",         label: "English Test (CEFR, IELTS, TOEFL, Duolingo, etc.)", required: false, hint: "Score report / certificate" },
+    { id: "doc_eng_course",       label: "I will take English course/test provided by institute", required: false, hint: "Select if you plan to do English test at ADVEX" },
+    { id: "doc_eng_other",        label: "Other(s)",                             required: false, hint: "Any other proof of English competency" },
+  ]},
+];
+
+
 function StudentApplicationForm({ programs, awardBodies, billingEntities, onClose }) {
   const [step, setStep] = useState(1);
   const [submitting, setSubmitting] = useState(false);
@@ -5892,15 +5984,17 @@ function StudentApplicationForm({ programs, awardBodies, billingEntities, onClos
 
   const [form, setForm] = useState({
     firstName: "", lastName: "", email: "", phone: "",
-    dob: "", gender: "", nationality: "", passport: "", address: "",
-    awardBodyId: "", programId: "", agencyName: "", howHeard: "",
+    dobDay: "", dobMonth: "", dobYear: "", gender: "", nationality: "", passport: "", address: "",
+    awardBodyId: "", programId: "",
+    referrerName: "", referrerEmail: "", referrerPhone: "",
+    scholarshipCode: "", howHeard: "",
     docs: {}, photo: null,
   });
 
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
   const selectedProgram = programs.find(p => p.id === form.programId);
   const selectedAB = awardBodies.find(a => a.id === selectedProgram?.awardBodyId);
-  const docList = selectedAB?.requiredDocs || [];
+  const docList = (selectedProgram?.requiredDocs && selectedProgram.requiredDocs.length > 0) ? selectedProgram.requiredDocs : (selectedAB?.requiredDocs || []);
 
   // Payment state
   const [payMethod, setPayMethod] = useState(""); // "card" | "slip"
@@ -6031,7 +6125,7 @@ function StudentApplicationForm({ programs, awardBodies, billingEntities, onClos
       if (!form.lastName.trim()) e.lastName = "Required";
       if (!form.email.trim() || !/\S+@\S+\.\S+/.test(form.email)) e.email = "Valid email required";
       if (!form.phone.trim()) e.phone = "Required";
-      if (!form.dob.trim()) e.dob = "Required";
+      if (!form.dobDay || !form.dobMonth || !form.dobYear) e.dob = "Date of birth is required";
       if (!form.gender) e.gender = "Required";
     }
     setErrors(e);
@@ -6062,7 +6156,7 @@ function StudentApplicationForm({ programs, awardBodies, billingEntities, onClos
         lastName: form.lastName,
         email: form.email,
         phone: form.phone,
-        dob: form.dob,
+        dob: (form.dobYear && form.dobMonth && form.dobDay) ? [form.dobYear, String(form.dobMonth).padStart(2,'0'), String(form.dobDay).padStart(2,'0')].join('-') : "",
         gender: form.gender,
         nationality: form.nationality || "",
         passport: form.passport || "",
@@ -6072,7 +6166,10 @@ function StudentApplicationForm({ programs, awardBodies, billingEntities, onClos
         awardBodyId: selectedAB?.id || "",
         awardBodyName: selectedAB?.name || "",
         intake: form.intake || "",
-        agencyName: form.agencyName || "",
+        referrerName: form.referrerName || "",
+        referrerEmail: form.referrerEmail || "",
+        referrerPhone: form.referrerPhone || "",
+        scholarshipCode: form.scholarshipCode || "",
         howHeard: form.howHeard || "",
         docCount: String(Object.keys(form.docs || {}).length),
         submittedAt: new Date().toISOString(),
@@ -6117,7 +6214,7 @@ function StudentApplicationForm({ programs, awardBodies, billingEntities, onClos
         <p style={{ fontSize: 12, color: "#94A3B8" }}>Please save your reference number.</p>
         <div style={{ marginTop: 28, display: "flex", gap: 10, justifyContent: "center", flexWrap: "wrap" }}>
           <button onClick={onClose} style={{ padding: "10px 24px", background: "#3B82F6", border: "none", borderRadius: 8, color: "#fff", fontSize: 14, fontWeight: 600, cursor: "pointer", fontFamily: "var(--font-body)" }}>Back to Login</button>
-          <button onClick={() => { setSubmitted(false); setStep(1); setForm({ firstName:"",lastName:"",email:"",phone:"",dob:"",gender:"",nationality:"",passport:"",address:"",programId:"",agencyName:"",howHeard:"",docs:{},photo:null }); setUploadedFiles({}); }} style={{ padding: "10px 24px", background: "transparent", border: "1px solid #E2E8F0", borderRadius: 8, color: "#64748B", fontSize: 14, fontWeight: 600, cursor: "pointer", fontFamily: "var(--font-body)" }}>New Application</button>
+          <button onClick={() => { setSubmitted(false); setStep(1); setForm({ firstName:"",lastName:"",email:"",phone:"",dobDay:"",dobMonth:"",dobYear:"",gender:"",nationality:"",passport:"",address:"",programId:"",awardBodyId:"",referrerName:"",referrerEmail:"",referrerPhone:"",scholarshipCode:"",howHeard:"",docs:{},photo:null }); setUploadedFiles({}); }} style={{ padding: "10px 24px", background: "transparent", border: "1px solid #E2E8F0", borderRadius: 8, color: "#64748B", fontSize: 14, fontWeight: 600, cursor: "pointer", fontFamily: "var(--font-body)" }}>New Application</button>
         </div>
       </div>
     </div>
@@ -6246,10 +6343,36 @@ function StudentApplicationForm({ programs, awardBodies, billingEntities, onClos
                 </div>
               )}
 
-              {/* Agency referral */}
+              {/* Referrer section */}
+              <div style={{ marginBottom: 24, background:"#F8FAFC", border:"1px solid #E2E8F0", borderRadius:12, padding:"16px 18px" }}>
+                <div style={{ fontWeight:700, fontSize:13, color:"#475569", marginBottom:14, display:"flex", alignItems:"center", gap:6 }}>
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                  Referred by (optional)
+                </div>
+                <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
+                  <ApplyField label="Referrer Name">
+                    <input style={applyInputStyle} value={form.referrerName} onChange={e=>set("referrerName",e.target.value)} onFocus={applyOnFocus} onBlur={applyOnBlur} placeholder="Agent / advisor name" />
+                  </ApplyField>
+                  <ApplyField label="Referrer Email">
+                    <input style={applyInputStyle} type="email" value={form.referrerEmail} onChange={e=>set("referrerEmail",e.target.value)} onFocus={applyOnFocus} onBlur={applyOnBlur} placeholder="referrer@email.com" />
+                  </ApplyField>
+                  <div style={{ gridColumn:"1 / -1" }}>
+                    <ApplyField label="Referrer Telephone">
+                      <input style={applyInputStyle} type="tel" value={form.referrerPhone} onChange={e=>set("referrerPhone",e.target.value)} onFocus={applyOnFocus} onBlur={applyOnBlur} placeholder="+66 81 234 5678" />
+                    </ApplyField>
+                  </div>
+                </div>
+              </div>
+
+              {/* Scholarship Code */}
               <div style={{ marginBottom: 24 }}>
-                <ApplyField label="Referred by Agency?">
-                  <input style={applyInputStyle} value={form.agencyName} onChange={e=>set("agencyName",e.target.value)} onFocus={applyOnFocus} onBlur={applyOnBlur} placeholder="Agency name (optional)" />
+                <ApplyField label="Scholarship Code (if any)">
+                  <div style={{ display:"flex", gap:10, alignItems:"center" }}>
+                    <input style={{...applyInputStyle, flex:1}} value={form.scholarshipCode} onChange={e=>set("scholarshipCode",e.target.value.toUpperCase())} onFocus={applyOnFocus} onBlur={applyOnBlur} placeholder="e.g. ADVEX2025" />
+                    {form.scholarshipCode && (
+                      <span style={{ fontSize:12, color:"#10B981", fontWeight:600, background:"#D1FAE5", padding:"4px 10px", borderRadius:6, whiteSpace:"nowrap" }}>✓ Code entered</span>
+                    )}
+                  </div>
                 </ApplyField>
               </div>
 
@@ -6282,7 +6405,22 @@ function StudentApplicationForm({ programs, awardBodies, billingEntities, onClos
                 <input style={applyInputStyle} type="tel" value={form.phone} onChange={e=>set("phone",e.target.value)} onFocus={applyOnFocus} onBlur={applyOnBlur} placeholder="+66 81 234 5678" />
               </ApplyField>
               <ApplyField label="Date of Birth" req error={errors.dob}>
-                <input style={applyInputStyle} value={form.dob} onChange={e=>set("dob",e.target.value)} onFocus={applyOnFocus} onBlur={applyOnBlur} placeholder="mm/dd/yyyy" maxLength={10} />
+                <div style={{ display:"flex", gap:8 }}>
+                  <select style={{...applyInputStyle, flex:"0 0 80px", cursor:"pointer"}} value={form.dobDay} onChange={e=>set("dobDay",e.target.value)}>
+                    <option value="">DD</option>
+                    {Array.from({length:31},(_,i)=>i+1).map(d=><option key={d} value={d}>{String(d).padStart(2,"0")}</option>)}
+                  </select>
+                  <select style={{...applyInputStyle, flex:"0 0 110px", cursor:"pointer"}} value={form.dobMonth} onChange={e=>set("dobMonth",e.target.value)}>
+                    <option value="">MM</option>
+                    {["January","February","March","April","May","June","July","August","September","October","November","December"].map((m,i)=>(
+                      <option key={i+1} value={i+1}>{m}</option>
+                    ))}
+                  </select>
+                  <select style={{...applyInputStyle, flex:1, cursor:"pointer"}} value={form.dobYear} onChange={e=>set("dobYear",e.target.value)}>
+                    <option value="">YYYY</option>
+                    {Array.from({length:80},(_,i)=>new Date().getFullYear()-i).map(y=><option key={y} value={y}>{y}</option>)}
+                  </select>
+                </div>
               </ApplyField>
               <ApplyField label="Gender" req error={errors.gender}>
                 <select style={{...applyInputStyle, cursor:"pointer"}} value={form.gender} onChange={e=>set("gender",e.target.value)}>
