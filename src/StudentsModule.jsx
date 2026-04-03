@@ -157,7 +157,7 @@ const generateStudentProfilePDF = (student, data) => {
   w.document.write(html); w.document.close();
 };
 
-const StudentsModule = ({ data, setData, onLog, embedded }) => {
+export default function StudentsModule({ data, setData, onLog, embedded }) {
   const [search, setSearch] = useState(""); const [statusFilter, setStatusFilter] = useState("All");
   const [modal, setModal] = useState(null); const [selected, setSelected] = useState(null); const [form, setForm] = useState({});
   const [transcriptEnrollment, setTranscriptEnrollment] = useState(null); // for program picker

@@ -2486,7 +2486,6 @@ export default function App() {
       case "fees":
       case "finance": return <FinanceAccountingModule data={data} setData={updateData} onLog={(a,d)=>addLog(user?.email,user?.role,"data_change",a,d)} initialTab={page==="finance"?"finance":"fees"} />;
       case "reports": return <ReportsPage data={data} setPage={setPage} user={effectiveUser} />;
-      case "moodleSync": return <ProgramManagementModule data={data} setData={updateData} user={effectiveUser} initialTab="moodleSync" />;
       case "agency": return <AgencyPortal data={data} setData={updateData} user={effectiveUser} />;
       case "agencyPortal": {
         const isPS = effectiveUser.role === "partnershipStaff";
