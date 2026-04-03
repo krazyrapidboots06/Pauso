@@ -2,6 +2,7 @@
 // Extracted from App.jsx — self-contained module
 import { useState } from "react";
 import { genId } from "./utils.js";
+import { Icon } from "./components.jsx";
 
 const NETLIFY_SITE_ID = "46e9825c-e859-401c-abaa-a4cc17fde997";
 const NETLIFY_API_TOKEN = ""; // Set via Netlify env vars only
