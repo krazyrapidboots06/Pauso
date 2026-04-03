@@ -1,16 +1,10 @@
-// AccountingModule.jsx — Chart of Accounts, Balance Sheet, Financial Summary
+// AccountingModule.jsx — Chart of Accounts, Balance Sheet, Financial Summary, Journal Entries
 // Extracted as separate module for ADVEX SMS
 import { useState, useMemo } from "react";
 import ChartOfAccountsModule from "./ChartOfAccountsModule.jsx";
+import JournalEntryModule from "./JournalEntryModule.jsx";
 
-// ── Default category → COA mapping ──
-const CATEGORY_MAP = {
-  "Tuition": "4000", "Registration": "4100", "Application Fee": "4100", "Material Fee": "4200",
-  "Other Income": "4900",
-  "Salary": "5000", "Rent": "5100", "Utilities": "5200", "Marketing": "5300",
-  "Supplies": "5400", "Commission": "5500", "Office": "5600", "Travel": "5700",
-  "Insurance": "5800", "Other Expense": "5900",
-};
+// (Category → COA mapping now in JournalEntryModule.jsx)
 
 // ═══════════════════════════════════════════════════
 //  ENTITY / CURRENCY HELPERS
@@ -46,38 +40,65 @@ const BalanceSheetTab = ({ data }) => {
 
   const sheet = useMemo(() => {
     const fees = data.fees || [];
-    const txns = (data.transactions || []).filter(t => t.date <= asOfDate);
+    const je = (data.journalEntries || []).filter(e => e.status === "Posted" && e.date <= asOfDate);
+    const coa = data.chartOfAccounts || [];
 
-    // Entity filter: if txn/fee has entity field, filter; otherwise include all
+    // Entity filter
     const filterByEntity = (items) => {
       if (entity === "consolidated") return items;
       return items.filter(item => !item.entity || item.entity === "all" || item.entity === entity);
     };
 
-    const filteredTxns = filterByEntity(txns);
+    const filteredJE = filterByEntity(je);
     const filteredFees = filterByEntity(fees);
 
-    // Cash = all Income txns - all Expense txns (simplified: no bank sync)
-    const totalIncome = filteredTxns.filter(t => t.type === "Income").reduce((s, t) => s + Number(t.amount || 0), 0);
-    const totalExpense = filteredTxns.filter(t => t.type === "Expense").reduce((s, t) => s + Number(t.amount || 0), 0);
-    const cash = totalIncome - totalExpense;
+    // Build account balances from journal entry lines
+    const acctBalances = {};
+    filteredJE.forEach(entry => {
+      (entry.lines || []).forEach(line => {
+        if (!acctBalances[line.accountCode]) acctBalances[line.accountCode] = { debit: 0, credit: 0 };
+        acctBalances[line.accountCode].debit += Number(line.debit || 0);
+        acctBalances[line.accountCode].credit += Number(line.credit || 0);
+      });
+    });
 
-    // Accounts Receivable = fees not fully paid
-    const ar = filteredFees.reduce((s, f) => s + Math.max(0, Number(f.amount || 0) - Number(f.paid || 0)), 0);
-    const otherAssets = 0;
-    const totalAssets = cash + ar + otherAssets;
+    // Get balance for an account code (normal balance direction)
+    const getBalance = (code) => {
+      const b = acctBalances[code];
+      if (!b) return 0;
+      const acct = coa.find(a => a.code === code);
+      const type = acct?.type || "Asset";
+      // Assets & Expenses: Debit-normal → balance = debit - credit
+      // Liabilities, Equity, Revenue: Credit-normal → balance = credit - debit
+      if (type === "Asset" || type === "Expense") return b.debit - b.credit;
+      return b.credit - b.debit;
+    };
 
-    // Liabilities
-    const ap = 0;
-    const deferredRevenue = 0;
-    const totalLiabilities = ap + deferredRevenue;
+    // Sum balances by account type
+    const sumByType = (type) => {
+      return coa.filter(a => a.type === type && a.status === "Active").reduce((s, a) => s + getBalance(a.code), 0);
+    };
 
-    // Equity
-    const retainedEarnings = totalIncome - totalExpense;
-    const ownerEquity = 0;
+    // Specific named balances
+    const cash = getBalance("1000"); // Cash & Bank
+    const ar = filteredFees.reduce((s, f) => s + Math.max(0, Number(f.amount || 0) - Number(f.paid || 0)), 0); // AR from fees (more accurate)
+    const otherAssets = sumByType("Asset") - cash - ar; // remaining assets
+    const totalAssets = cash + ar + (otherAssets > 0 ? otherAssets : 0);
+
+    const ap = getBalance("2000");
+    const deferredRevenue = getBalance("2100");
+    const commissionPayable = getBalance("2200");
+    const otherLiabilities = sumByType("Liability") - ap - deferredRevenue - commissionPayable;
+    const totalLiabilities = ap + deferredRevenue + commissionPayable + (otherLiabilities > 0 ? otherLiabilities : 0);
+
+    const ownerEquity = getBalance("3000");
+    const retainedEarnings = sumByType("Revenue") - sumByType("Expense"); // P&L → equity
     const totalEquity = ownerEquity + retainedEarnings;
 
-    return { cash, ar, otherAssets, totalAssets, ap, deferredRevenue, totalLiabilities, retainedEarnings, ownerEquity, totalEquity, totalIncome, totalExpense };
+    const totalRevenue = sumByType("Revenue");
+    const totalExpense = sumByType("Expense");
+
+    return { cash, ar, otherAssets, totalAssets, ap, deferredRevenue, commissionPayable, otherLiabilities, totalLiabilities, ownerEquity, retainedEarnings, totalEquity, totalRevenue, totalExpense };
   }, [data, asOfDate, entity]);
 
   const Row = ({ label, amount, bold, indent, color }) => (
@@ -141,6 +162,8 @@ const BalanceSheetTab = ({ data }) => {
           <div style={{ padding: "8px 0" }}>
             <Row label="Accounts Payable" amount={sheet.ap} indent />
             <Row label="Deferred Revenue" amount={sheet.deferredRevenue} indent />
+            {sheet.commissionPayable > 0 && <Row label="Agency Commission Payable" amount={sheet.commissionPayable} indent />}
+            {sheet.otherLiabilities > 0 && <Row label="Other Liabilities" amount={sheet.otherLiabilities} indent />}
           </div>
           <Row label="Total Liabilities" amount={sheet.totalLiabilities} bold color="var(--accent-amber)" />
 
@@ -159,7 +182,7 @@ const BalanceSheetTab = ({ data }) => {
 
       {/* Info note */}
       <div style={{ marginTop: 16, padding: "10px 14px", background: "rgba(59,130,246,0.08)", border: "1px solid rgba(59,130,246,0.2)", borderRadius: 8, fontSize: 12, color: "var(--text-secondary)" }}>
-        💡 Functional currency: TH = THB, HK = HKD. Consolidated view displays all entities in the selected currency (display only — no FX conversion yet). Entity tagging for transactions will be added in Phase 2.
+        💡 Balances are computed from posted journal entries (double-entry). AR is from unpaid student fees. Functional currency: TH = THB, HK = HKD.
       </div>
     </div>
   );
@@ -180,7 +203,8 @@ const FinancialSummaryTab = ({ data }) => {
 
   const summary = useMemo(() => {
     const fees = data.fees || [];
-    const txns = data.transactions || [];
+    const je = (data.journalEntries || []).filter(e => e.status === "Posted");
+    const coa = data.chartOfAccounts || [];
 
     // Entity filter
     const filterByEntity = (items) => {
@@ -188,7 +212,7 @@ const FinancialSummaryTab = ({ data }) => {
       return items.filter(item => !item.entity || item.entity === "all" || item.entity === entity);
     };
 
-    const filteredTxns = filterByEntity(txns);
+    const filteredJE = filterByEntity(je);
     const filteredFees = filterByEntity(fees);
 
     // Period filter
@@ -204,17 +228,39 @@ const FinancialSummaryTab = ({ data }) => {
       startDate = "2000-01-01";
     }
 
-    const periodTxns = filteredTxns.filter(t => t.date >= startDate);
-    const periodIncome = periodTxns.filter(t => t.type === "Income").reduce((s, t) => s + Number(t.amount || 0), 0);
-    const periodExpense = periodTxns.filter(t => t.type === "Expense").reduce((s, t) => s + Number(t.amount || 0), 0);
+    // Helper: sum revenue/expense from JE lines
+    const coaMap = {};
+    coa.forEach(a => { coaMap[a.code] = a; });
+
+    const sumFromJE = (entries, accountType) => {
+      let total = 0;
+      entries.forEach(entry => {
+        (entry.lines || []).forEach(line => {
+          const acct = coaMap[line.accountCode];
+          if (acct?.type === accountType) {
+            // Revenue: credit-normal; Expense: debit-normal
+            if (accountType === "Revenue") total += Number(line.credit || 0) - Number(line.debit || 0);
+            else total += Number(line.debit || 0) - Number(line.credit || 0);
+          }
+        });
+      });
+      return total;
+    };
+
+    const periodJE = filteredJE.filter(e => e.date >= startDate);
+    const periodIncome = sumFromJE(periodJE, "Revenue");
+    const periodExpense = sumFromJE(periodJE, "Expense");
     const netIncome = periodIncome - periodExpense;
 
-    // All-time totals
-    const allIncome = filteredTxns.filter(t => t.type === "Income").reduce((s, t) => s + Number(t.amount || 0), 0);
-    const allExpense = filteredTxns.filter(t => t.type === "Expense").reduce((s, t) => s + Number(t.amount || 0), 0);
-    const cashBalance = allIncome - allExpense;
+    // All-time cash balance from JE (account 1000)
+    let cashBalance = 0;
+    filteredJE.forEach(entry => {
+      (entry.lines || []).forEach(line => {
+        if (line.accountCode === "1000") cashBalance += Number(line.debit || 0) - Number(line.credit || 0);
+      });
+    });
 
-    // AR
+    // AR from fees
     const arTotal = filteredFees.reduce((s, f) => s + Math.max(0, Number(f.amount || 0) - Number(f.paid || 0)), 0);
     const arOverdue = filteredFees.filter(f => f.status === "Overdue").reduce((s, f) => s + Math.max(0, Number(f.amount || 0) - Number(f.paid || 0)), 0);
 
@@ -223,16 +269,28 @@ const FinancialSummaryTab = ({ data }) => {
     const totalCollected = filteredFees.reduce((s, f) => s + Number(f.paid || 0), 0);
     const collectionRate = totalBilled > 0 ? Math.round((totalCollected / totalBilled) * 100) : 0;
 
-    // Top income categories
+    // Revenue breakdown by COA account name
     const incomeCats = {};
-    periodTxns.filter(t => t.type === "Income").forEach(t => {
-      incomeCats[t.category || "Other"] = (incomeCats[t.category || "Other"] || 0) + Number(t.amount || 0);
+    periodJE.forEach(entry => {
+      (entry.lines || []).forEach(line => {
+        const acct = coaMap[line.accountCode];
+        if (acct?.type === "Revenue" && Number(line.credit || 0) > 0) {
+          const name = acct.name || line.accountCode;
+          incomeCats[name] = (incomeCats[name] || 0) + Number(line.credit || 0);
+        }
+      });
     });
 
-    // Top expense categories
+    // Expense breakdown by COA account name
     const expenseCats = {};
-    periodTxns.filter(t => t.type === "Expense").forEach(t => {
-      expenseCats[t.category || "Other"] = (expenseCats[t.category || "Other"] || 0) + Number(t.amount || 0);
+    periodJE.forEach(entry => {
+      (entry.lines || []).forEach(line => {
+        const acct = coaMap[line.accountCode];
+        if (acct?.type === "Expense" && Number(line.debit || 0) > 0) {
+          const name = acct.name || line.accountCode;
+          expenseCats[name] = (expenseCats[name] || 0) + Number(line.debit || 0);
+        }
+      });
     });
 
     // Monthly trend (last 6 months)
@@ -240,9 +298,9 @@ const FinancialSummaryTab = ({ data }) => {
     for (let i = 5; i >= 0; i--) {
       const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
       const mStart = d.toISOString().slice(0, 7);
-      const mTxns = filteredTxns.filter(t => t.date.startsWith(mStart));
-      const mIn = mTxns.filter(t => t.type === "Income").reduce((s, t) => s + Number(t.amount || 0), 0);
-      const mOut = mTxns.filter(t => t.type === "Expense").reduce((s, t) => s + Number(t.amount || 0), 0);
+      const mJE = filteredJE.filter(e => e.date.startsWith(mStart));
+      const mIn = sumFromJE(mJE, "Revenue");
+      const mOut = sumFromJE(mJE, "Expense");
       monthlyTrend.push({
         label: d.toLocaleDateString("en-US", { month: "short", year: "2-digit" }),
         income: mIn, expense: mOut, net: mIn - mOut
@@ -361,13 +419,15 @@ export default function AccountingModule({ data, setData, initialTab }) {
 
   return (
     <div>
-      <div style={{ display: "flex", gap: 4, marginBottom: 20 }}>
+      <div style={{ display: "flex", gap: 4, marginBottom: 20, flexWrap: "wrap" }}>
         <button className={`btn btn-sm ${tab === "summary" ? "btn-primary" : "btn-ghost"}`} onClick={() => setTab("summary")}>📊 Financial Summary</button>
+        <button className={`btn btn-sm ${tab === "journal" ? "btn-primary" : "btn-ghost"}`} onClick={() => setTab("journal")}>📒 Journal Entries</button>
         <button className={`btn btn-sm ${tab === "balanceSheet" ? "btn-primary" : "btn-ghost"}`} onClick={() => setTab("balanceSheet")}>📋 Balance Sheet</button>
         <button className={`btn btn-sm ${tab === "coa" ? "btn-primary" : "btn-ghost"}`} onClick={() => setTab("coa")}>📂 Chart of Accounts</button>
       </div>
 
       {tab === "summary" && <FinancialSummaryTab data={data} />}
+      {tab === "journal" && <JournalEntryModule data={data} setData={setData} embedded />}
       {tab === "balanceSheet" && <BalanceSheetTab data={data} />}
       {tab === "coa" && <ChartOfAccountsModule data={data} setData={setData} embedded />}
     </div>

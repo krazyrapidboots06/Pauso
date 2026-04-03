@@ -16,6 +16,7 @@ import Dashboard from "./Dashboard.jsx";
 import StudentsModule from "./StudentsModule.jsx";
 import UsersModule from "./UsersModule.jsx";
 import { Icon, Badge, PagePanel, FileUpload } from "./components.jsx";
+import { migrateTransactionsToJournalEntries } from "./JournalEntryModule.jsx";
 
 
 /* ─────────────────────── STORAGE HELPERS ─────────────────────── */
@@ -144,6 +145,7 @@ const defaultData = () => ({
     { id: "COA-019", code: "5800", name: "Depreciation Expense", type: "Expense", subtype: "Non-operating", entity: "all", system: false, description: "Monthly depreciation of fixed assets", status: "Active" },
     { id: "COA-021", code: "5900", name: "Other Expense", type: "Expense", subtype: "Non-operating", entity: "all", system: false, description: "Miscellaneous expenses", status: "Active" },
   ],
+  journalEntries: [],
   agencies: [
     { id: "AGY-001", name: "Asia Education Partners", contact: "Mr. Lee", email: "lee@asiaedu.com", phone: "+65 9123 4567", country: "Singapore", address: "", authorizedSignatory: "", bankAccount: "", commission: 15, commissionType: "percent", programCommissions: [], status: "Active", documents: [] },
     { id: "AGY-002", name: "Global Study Link", contact: "Ms. Sharma", email: "sharma@gsl.com", phone: "+91 98765 11111", country: "India", address: "", authorizedSignatory: "", bankAccount: "", commission: 12, commissionType: "percent", programCommissions: [], status: "Active", documents: [] },
@@ -1988,6 +1990,7 @@ const SystemManagementModule = ({ data, setData, saveToDrive, user, effectiveUse
           applications: (parsed.applications||[]).length,
           agencies: (parsed.agencies||[]).length,
           transactions: (parsed.transactions||[]).length,
+          journalEntries: (parsed.journalEntries||[]).length,
           users: (parsed.users||[]).length,
           raw: parsed,
         });
@@ -2071,6 +2074,7 @@ const SystemManagementModule = ({ data, setData, saveToDrive, user, effectiveUse
                         ["📝 Applications", restorePreview.applications],
                         ["🤝 Partners", restorePreview.agencies],
                         ["💳 Transactions", restorePreview.transactions],
+                        ["📒 Journal Entries", restorePreview.journalEntries],
                         ["👥 Users", restorePreview.users],
                       ].map(([label, count]) => (
                         <div key={label} style={{textAlign:"center",padding:"8px",background:"var(--bg-surface)",borderRadius:6}}>
@@ -2148,11 +2152,15 @@ export default function App() {
     ];
     Netlify.readData().then(stored => {
       if (stored) {
-        const migrated = (!stored.frameworks || stored.frameworks.length === 0)
+        let migrated = (!stored.frameworks || stored.frameworks.length === 0)
           ? { ...stored, frameworks: DEFAULT_FW }
           : stored;
+        // Phase 2: migrate old transactions → journal entries (one-time)
+        const jeBefore = (migrated.journalEntries || []).length;
+        migrated = migrateTransactionsToJournalEntries(migrated);
+        const jeAfter = (migrated.journalEntries || []).length;
         setData(migrated);
-        if (!stored.frameworks || stored.frameworks.length === 0) Netlify.writeData(migrated).catch(()=>{});
+        if (!stored.frameworks || stored.frameworks.length === 0 || jeAfter > jeBefore) Netlify.writeData(migrated).catch(()=>{});
       }
     }).catch(() => {});
   }, []);
