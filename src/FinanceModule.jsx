@@ -499,6 +499,22 @@ const FinanceModule = ({ data, setData, embedded }) => {
   const programs = data.programs || [];
   const billingEntities = data.billingEntities || [];
 
+  // Entity-aware currency formatting
+  const activeBE = entityFilter !== "all" ? billingEntities.find(e => e.id === entityFilter) : null;
+  const activeCurrency = activeBE?.currency || "THB";
+  const currSym = activeCurrency === "HKD" ? "HK$" : activeCurrency === "USD" ? "$" : "฿";
+  const [showDualCurrency, setShowDualCurrency] = useState(true);
+  const [hkdThbRate, setHkdThbRate] = useState(() => Number(localStorage.getItem("hkdThbRate") || "4.5"));
+  const saveRate = (v) => { const r = Number(v) || 4.5; setHkdThbRate(r); localStorage.setItem("hkdThbRate", String(r)); };
+  const fmtCur = (amount) => {
+    const val = Number(amount || 0);
+    const primary = `${currSym}${val.toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`;
+    if (!showDualCurrency || activeCurrency === "THB" || entityFilter === "all") return primary;
+    const thbVal = activeCurrency === "HKD" ? val * hkdThbRate : val;
+    const thbStr = `฿${thbVal.toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`;
+    return <>{primary} <span style={{fontSize:"0.75em",color:"var(--text-muted)",opacity:0.8}}>≈{thbStr}</span></>;
+  };
+
   // ── Entity-scoped helpers ──
   const scopedTxns = entityFilter === "all" ? transactions : transactions.filter(t => t.billingEntityId === entityFilter);
   const scopedFees = entityFilter === "all" ? fees : fees.filter(f => {
@@ -600,8 +616,8 @@ This will create a counter-entry to cancel this transaction.`)) return;
   const entityName = entityFilter === "all" ? "All Entities" : (billingEntities.find(e=>e.id===entityFilter)?.name || entityFilter);
 
   // ── Entity Selector Bar ──
-  const EntityBar = () => (
-    <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:20,padding:"10px 14px",background:"var(--bg-surface)",borderRadius:8,border:"1px solid var(--border)"}}>
+  const entityBar = (
+    <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:20,padding:"10px 14px",background:"var(--bg-surface)",borderRadius:8,border:"1px solid var(--border)",flexWrap:"wrap"}}>
       <span style={{fontSize:12,fontWeight:600,color:"var(--text-muted)",whiteSpace:"nowrap"}}>🏦 Entity:</span>
       <div style={{display:"flex",gap:4,flexWrap:"wrap"}}>
         <button className={`btn btn-sm ${entityFilter==="all"?"btn-primary":"btn-ghost"}`} onClick={()=>setEntityFilter("all")}>All Entities</button>
@@ -609,7 +625,23 @@ This will create a counter-entry to cancel this transaction.`)) return;
           <button key={e.id} className={`btn btn-sm ${entityFilter===e.id?"btn-primary":"btn-ghost"}`} onClick={()=>setEntityFilter(e.id)}>{e.name}</button>
         ))}
       </div>
-      {entityFilter !== "all" && (
+      {entityFilter !== "all" && activeCurrency !== "THB" && (
+        <div style={{marginLeft:"auto",display:"flex",alignItems:"center",gap:8,flexWrap:"wrap"}}>
+          <label style={{display:"flex",alignItems:"center",gap:4,fontSize:11,color:"var(--text-muted)",cursor:"pointer",userSelect:"none"}}>
+            <input type="checkbox" checked={showDualCurrency} onChange={e=>setShowDualCurrency(e.target.checked)} style={{width:14,height:14}} />
+            Show ≈THB
+          </label>
+          {showDualCurrency && (
+            <div style={{display:"flex",alignItems:"center",gap:4,fontSize:11,color:"var(--text-muted)"}}>
+              <span>Rate: 1 HKD =</span>
+              <input type="number" value={hkdThbRate} onChange={e=>saveRate(e.target.value)} step="0.1" min="0.1" style={{width:55,padding:"2px 6px",border:"1px solid var(--border)",borderRadius:4,fontSize:11,textAlign:"center"}} />
+              <span>THB</span>
+            </div>
+          )}
+          <span style={{fontSize:10,color:"var(--text-muted)",fontStyle:"italic",opacity:0.7}}>Display only — estimated</span>
+        </div>
+      )}
+      {entityFilter !== "all" && activeCurrency === "THB" && (
         <span style={{marginLeft:"auto",fontSize:11,color:"var(--accent-blue)",fontWeight:600,background:"rgba(59,130,246,0.1)",padding:"2px 8px",borderRadius:4}}>{entityName}</span>
       )}
     </div>
@@ -620,13 +652,13 @@ This will create a counter-entry to cancel this transaction.`)) return;
       {!modal && (<>
       {!embedded&&<div className="page-header"><h1>Finance & Accounting</h1><p>Track income, expenses, AR/AP, and chart of accounts by entity</p></div>}
 
-      <EntityBar />
+      {entityBar}
 
       <div className="stat-grid">
-        <div className="stat-card stat-emerald"><div className="label">Fee Revenue</div><div className="value">{formatCurrency(feeRevenue)}</div></div>
-        <div className="stat-card stat-blue"><div className="label">Other Income</div><div className="value">{formatCurrency(totalIncome)}</div></div>
-        <div className="stat-card stat-rose"><div className="label">Total Expenses</div><div className="value">{formatCurrency(totalExpense)}</div></div>
-        <div className="stat-card stat-amber"><div className="label">AR Outstanding</div><div className="value">{formatCurrency(totalAR)}</div></div>
+        <div className="stat-card stat-emerald"><div className="label">Fee Revenue</div><div className="value">{fmtCur(feeRevenue)}</div></div>
+        <div className="stat-card stat-blue"><div className="label">Other Income</div><div className="value">{fmtCur(totalIncome)}</div></div>
+        <div className="stat-card stat-rose"><div className="label">Total Expenses</div><div className="value">{fmtCur(totalExpense)}</div></div>
+        <div className="stat-card stat-amber"><div className="label">AR Outstanding</div><div className="value">{fmtCur(totalAR)}</div></div>
       </div>
 
       <div className="toolbar" style={{ marginBottom: 20 }}>
@@ -659,7 +691,7 @@ This will create a counter-entry to cancel this transaction.`)) return;
                   <td><Badge type={t.type.toLowerCase()}>{t.type}</Badge></td>
                   <td style={{fontSize:11,color:"var(--text-muted)"}}>{ent?.name||"—"}</td>
                   <td>{t.account}</td>
-                  <td className="text-right" style={{fontWeight:600,color:t.type==="Income"?"var(--accent-emerald)":"var(--accent-rose)"}}>{t.type==="Income"?"+":"-"}{formatCurrency(t.amount)}</td>
+                  <td className="text-right" style={{fontWeight:600,color:t.type==="Income"?"var(--accent-emerald)":"var(--accent-rose)"}}>{t.type==="Income"?"+":"-"}{fmtCur(t.amount)}</td>
                   <td>
                     <div style={{display:"flex",gap:4,justifyContent:"flex-end",alignItems:"center"}}>
                       {t.category!=="Reversal"&&!t.description?.startsWith("[REVERSED]")&&(
@@ -687,7 +719,7 @@ This will create a counter-entry to cancel this transaction.`)) return;
       {tab === "ar" && (
         <div>
           <div className="stat-grid">
-            <div className="stat-card stat-amber"><div className="label">Total Receivable</div><div className="value">{formatCurrency(totalAR)}</div></div>
+            <div className="stat-card stat-amber"><div className="label">Total Receivable</div><div className="value">{fmtCur(totalAR)}</div></div>
             <div className="stat-card stat-rose"><div className="label">Overdue</div><div className="value">{arItems.filter(f=>f.status==="Overdue").length}</div></div>
             <div className="stat-card stat-blue"><div className="label">Pending</div><div className="value">{arItems.filter(f=>f.status==="Pending").length}</div></div>
           </div>
@@ -696,12 +728,12 @@ This will create a counter-entry to cancel this transaction.`)) return;
             arItems.map(f=>(
               <tr key={f.id}>
                 <td style={{color:"var(--text-primary)"}}>{f.studentName}</td><td>{f.description}</td>
-                <td className="text-right">{formatCurrency(f.amount)}</td><td className="text-right">{formatCurrency(f.paid||0)}</td>
-                <td className="text-right" style={{fontWeight:600,color:"var(--accent-amber)"}}>{formatCurrency(f.outstanding)}</td>
+                <td className="text-right">{fmtCur(f.amount)}</td><td className="text-right">{fmtCur(f.paid||0)}</td>
+                <td className="text-right" style={{fontWeight:600,color:"var(--accent-amber)"}}>{fmtCur(f.outstanding)}</td>
                 <td>{f.dueDate}</td><td><Badge type={f.status?.toLowerCase()||"pending"}>{f.status||"Pending"}</Badge></td>
               </tr>
             ))}
-            {arItems.length>0&&<tr><td colSpan={4} style={{fontWeight:600,textAlign:"right"}}>Total Outstanding</td><td className="text-right" style={{fontWeight:700,color:"var(--accent-amber)",fontSize:15}}>{formatCurrency(totalAR)}</td><td colSpan={2}/></tr>}
+            {arItems.length>0&&<tr><td colSpan={4} style={{fontWeight:600,textAlign:"right"}}>Total Outstanding</td><td className="text-right" style={{fontWeight:700,color:"var(--accent-amber)",fontSize:15}}>{fmtCur(totalAR)}</td><td colSpan={2}/></tr>}
           </tbody></table></div></div>
         </div>
       )}
@@ -710,7 +742,7 @@ This will create a counter-entry to cancel this transaction.`)) return;
       {tab === "ap" && (
         <div>
           <div className="stat-grid">
-            <div className="stat-card stat-rose"><div className="label">Total Payable</div><div className="value">{formatCurrency(totalAP)}</div></div>
+            <div className="stat-card stat-rose"><div className="label">Total Payable</div><div className="value">{fmtCur(totalAP)}</div></div>
             <div className="stat-card stat-violet"><div className="label">Partners</div><div className="value">{apItems.length}</div></div>
           </div>
           <div className="card"><div className="card-header"><h3>Accounts Payable — Partner Commissions</h3></div><div className="table-wrap"><table><thead><tr><th>Partner</th><th>Commission</th><th className="text-right">Fees Collected</th><th className="text-right">Due</th><th className="text-right">Paid</th><th className="text-right">Outstanding</th></tr></thead><tbody>
@@ -719,13 +751,13 @@ This will create a counter-entry to cancel this transaction.`)) return;
               <tr key={a.agencyId}>
                 <td style={{color:"var(--text-primary)",fontWeight:500}}>{a.agencyName}</td>
                 <td style={{fontSize:12}}>{a.commissionType==="fixed"?`฿${Number(a.commission||0).toLocaleString()}`:`${a.commission||0}%`}</td>
-                <td className="text-right">{formatCurrency(a.paidFees)}</td>
-                <td className="text-right">{formatCurrency(a.commissionDue)}</td>
-                <td className="text-right">{formatCurrency(a.commissionPaid)}</td>
-                <td className="text-right" style={{fontWeight:600,color:a.outstanding>0?"var(--accent-rose)":"var(--accent-emerald)"}}>{formatCurrency(Math.max(0,a.outstanding))}</td>
+                <td className="text-right">{fmtCur(a.paidFees)}</td>
+                <td className="text-right">{fmtCur(a.commissionDue)}</td>
+                <td className="text-right">{fmtCur(a.commissionPaid)}</td>
+                <td className="text-right" style={{fontWeight:600,color:a.outstanding>0?"var(--accent-rose)":"var(--accent-emerald)"}}>{fmtCur(Math.max(0,a.outstanding))}</td>
               </tr>
             ))}
-            {apItems.length>0&&<tr><td colSpan={5} style={{fontWeight:600,textAlign:"right"}}>Total Payable</td><td className="text-right" style={{fontWeight:700,color:"var(--accent-rose)",fontSize:15}}>{formatCurrency(totalAP)}</td></tr>}
+            {apItems.length>0&&<tr><td colSpan={5} style={{fontWeight:600,textAlign:"right"}}>Total Payable</td><td className="text-right" style={{fontWeight:700,color:"var(--accent-rose)",fontSize:15}}>{fmtCur(totalAP)}</td></tr>}
           </tbody></table></div></div>
         </div>
       )}
@@ -749,10 +781,10 @@ This will create a counter-entry to cancel this transaction.`)) return;
                     <div className="card-header"><h3>📊 Consolidated P&L — All Entities</h3></div>
                     <div className="card-body">
                       <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr 1fr",gap:16,marginBottom:20}}>
-                        <div style={{textAlign:"center",padding:16,background:"var(--bg-surface)",borderRadius:8}}><div style={{fontSize:11,color:"var(--text-muted)",marginBottom:4}}>Fee Revenue</div><div style={{fontSize:20,fontWeight:700,color:"var(--accent-emerald)"}}>{formatCurrency(pl.revenue)}</div></div>
-                        <div style={{textAlign:"center",padding:16,background:"var(--bg-surface)",borderRadius:8}}><div style={{fontSize:11,color:"var(--text-muted)",marginBottom:4}}>Other Income</div><div style={{fontSize:20,fontWeight:700,color:"var(--accent-blue)"}}>{formatCurrency(pl.otherIncome)}</div></div>
-                        <div style={{textAlign:"center",padding:16,background:"var(--bg-surface)",borderRadius:8}}><div style={{fontSize:11,color:"var(--text-muted)",marginBottom:4}}>Total Expenses</div><div style={{fontSize:20,fontWeight:700,color:"var(--accent-rose)"}}>{formatCurrency(pl.expenses)}</div></div>
-                        <div style={{textAlign:"center",padding:16,background:pl.netProfit>=0?"rgba(34,197,94,0.08)":"rgba(239,68,68,0.08)",borderRadius:8,border:`1px solid ${pl.netProfit>=0?"rgba(34,197,94,0.3)":"rgba(239,68,68,0.3)"}`}}><div style={{fontSize:11,color:"var(--text-muted)",marginBottom:4}}>Net Profit</div><div style={{fontSize:20,fontWeight:700,color:pl.netProfit>=0?"var(--accent-emerald)":"var(--accent-rose)"}}>{formatCurrency(pl.netProfit)}</div></div>
+                        <div style={{textAlign:"center",padding:16,background:"var(--bg-surface)",borderRadius:8}}><div style={{fontSize:11,color:"var(--text-muted)",marginBottom:4}}>Fee Revenue</div><div style={{fontSize:20,fontWeight:700,color:"var(--accent-emerald)"}}>{fmtCur(pl.revenue)}</div></div>
+                        <div style={{textAlign:"center",padding:16,background:"var(--bg-surface)",borderRadius:8}}><div style={{fontSize:11,color:"var(--text-muted)",marginBottom:4}}>Other Income</div><div style={{fontSize:20,fontWeight:700,color:"var(--accent-blue)"}}>{fmtCur(pl.otherIncome)}</div></div>
+                        <div style={{textAlign:"center",padding:16,background:"var(--bg-surface)",borderRadius:8}}><div style={{fontSize:11,color:"var(--text-muted)",marginBottom:4}}>Total Expenses</div><div style={{fontSize:20,fontWeight:700,color:"var(--accent-rose)"}}>{fmtCur(pl.expenses)}</div></div>
+                        <div style={{textAlign:"center",padding:16,background:pl.netProfit>=0?"rgba(34,197,94,0.08)":"rgba(239,68,68,0.08)",borderRadius:8,border:`1px solid ${pl.netProfit>=0?"rgba(34,197,94,0.3)":"rgba(239,68,68,0.3)"}`}}><div style={{fontSize:11,color:"var(--text-muted)",marginBottom:4}}>Net Profit</div><div style={{fontSize:20,fontWeight:700,color:pl.netProfit>=0?"var(--accent-emerald)":"var(--accent-rose)"}}>{fmtCur(pl.netProfit)}</div></div>
                       </div>
                     </div>
                   </div>
@@ -766,19 +798,19 @@ This will create a counter-entry to cancel this transaction.`)) return;
                     <div key={e.id} className="card">
                       <div className="card-header">
                         <h3>{e.name}</h3>
-                        <span style={{fontSize:11,padding:"2px 8px",borderRadius:4,fontWeight:600,background:pl.netProfit>=0?"rgba(34,197,94,0.1)":"rgba(239,68,68,0.1)",color:pl.netProfit>=0?"var(--accent-emerald)":"var(--accent-rose)"}}>{pl.netProfit>=0?"Profit":"Loss"}: {formatCurrency(Math.abs(pl.netProfit))}</span>
+                        <span style={{fontSize:11,padding:"2px 8px",borderRadius:4,fontWeight:600,background:pl.netProfit>=0?"rgba(34,197,94,0.1)":"rgba(239,68,68,0.1)",color:pl.netProfit>=0?"var(--accent-emerald)":"var(--accent-rose)"}}>{pl.netProfit>=0?"Profit":"Loss"}: {fmtCur(Math.abs(pl.netProfit))}</span>
                       </div>
                       <div className="card-body" style={{padding:"12px 16px"}}>
                         <div style={{fontSize:13,display:"flex",flexDirection:"column",gap:6}}>
-                          <div style={{display:"flex",justifyContent:"space-between"}}><span style={{color:"var(--text-secondary)"}}>Fee Revenue</span><span style={{fontWeight:600,color:"var(--accent-emerald)"}}>{formatCurrency(pl.revenue)}</span></div>
-                          {pl.otherIncome>0&&<div style={{display:"flex",justifyContent:"space-between"}}><span style={{color:"var(--text-secondary)"}}>Other Income</span><span style={{fontWeight:600,color:"var(--accent-blue)"}}>{formatCurrency(pl.otherIncome)}</span></div>}
+                          <div style={{display:"flex",justifyContent:"space-between"}}><span style={{color:"var(--text-secondary)"}}>Fee Revenue</span><span style={{fontWeight:600,color:"var(--accent-emerald)"}}>{fmtCur(pl.revenue)}</span></div>
+                          {pl.otherIncome>0&&<div style={{display:"flex",justifyContent:"space-between"}}><span style={{color:"var(--text-secondary)"}}>Other Income</span><span style={{fontWeight:600,color:"var(--accent-blue)"}}>{fmtCur(pl.otherIncome)}</span></div>}
                           <div style={{borderTop:"1px solid var(--border)",margin:"4px 0"}}/>
-                          <div style={{display:"flex",justifyContent:"space-between"}}><span style={{color:"var(--text-secondary)"}}>Expenses</span><span style={{fontWeight:600,color:"var(--accent-rose)"}}>({formatCurrency(pl.expenses)})</span></div>
+                          <div style={{display:"flex",justifyContent:"space-between"}}><span style={{color:"var(--text-secondary)"}}>Expenses</span><span style={{fontWeight:600,color:"var(--accent-rose)"}}>({fmtCur(pl.expenses)})</span></div>
                           {Object.entries(pl.byExpCat).sort((a,b)=>b[1]-a[1]).map(([cat,amt])=>(
-                            <div key={cat} style={{display:"flex",justifyContent:"space-between",paddingLeft:12,fontSize:12}}><span style={{color:"var(--text-muted)"}}>{cat}</span><span style={{color:"var(--text-secondary)"}}>({formatCurrency(amt)})</span></div>
+                            <div key={cat} style={{display:"flex",justifyContent:"space-between",paddingLeft:12,fontSize:12}}><span style={{color:"var(--text-muted)"}}>{cat}</span><span style={{color:"var(--text-secondary)"}}>({fmtCur(amt)})</span></div>
                           ))}
                           <div style={{borderTop:"1px solid var(--border)",margin:"4px 0"}}/>
-                          <div style={{display:"flex",justifyContent:"space-between",fontWeight:700}}><span>Net Profit / Loss</span><span style={{color:pl.netProfit>=0?"var(--accent-emerald)":"var(--accent-rose)"}}>{formatCurrency(pl.netProfit)}</span></div>
+                          <div style={{display:"flex",justifyContent:"space-between",fontWeight:700}}><span>Net Profit / Loss</span><span style={{color:pl.netProfit>=0?"var(--accent-emerald)":"var(--accent-rose)"}}>{fmtCur(pl.netProfit)}</span></div>
                         </div>
                       </div>
                     </div>
@@ -798,18 +830,18 @@ This will create a counter-entry to cancel this transaction.`)) return;
                     <table style={{width:"100%",borderCollapse:"collapse",fontSize:14}}>
                       <tbody>
                         <tr style={{background:"var(--bg-surface)"}}><td colSpan={2} style={{padding:"8px 12px",fontWeight:700,color:"var(--text-primary)",fontSize:13,letterSpacing:".04em",textTransform:"uppercase"}}>Revenue</td></tr>
-                        <tr><td style={{padding:"8px 12px 4px 24px",color:"var(--text-secondary)"}}>Fee Revenue (collected)</td><td style={{padding:"8px 12px",textAlign:"right",fontWeight:600,color:"var(--accent-emerald)"}}>{formatCurrency(pl.revenue)}</td></tr>
-                        {pl.otherIncome>0&&<tr><td style={{padding:"4px 12px 8px 24px",color:"var(--text-secondary)"}}>Other Income</td><td style={{padding:"4px 12px",textAlign:"right",fontWeight:600,color:"var(--accent-blue)"}}>{formatCurrency(pl.otherIncome)}</td></tr>}
-                        <tr style={{borderTop:"1px solid var(--border)"}}><td style={{padding:"8px 12px",fontWeight:700}}>Total Revenue</td><td style={{padding:"8px 12px",textAlign:"right",fontWeight:700,color:"var(--accent-emerald)"}}>{formatCurrency(pl.revenue+pl.otherIncome)}</td></tr>
+                        <tr><td style={{padding:"8px 12px 4px 24px",color:"var(--text-secondary)"}}>Fee Revenue (collected)</td><td style={{padding:"8px 12px",textAlign:"right",fontWeight:600,color:"var(--accent-emerald)"}}>{fmtCur(pl.revenue)}</td></tr>
+                        {pl.otherIncome>0&&<tr><td style={{padding:"4px 12px 8px 24px",color:"var(--text-secondary)"}}>Other Income</td><td style={{padding:"4px 12px",textAlign:"right",fontWeight:600,color:"var(--accent-blue)"}}>{fmtCur(pl.otherIncome)}</td></tr>}
+                        <tr style={{borderTop:"1px solid var(--border)"}}><td style={{padding:"8px 12px",fontWeight:700}}>Total Revenue</td><td style={{padding:"8px 12px",textAlign:"right",fontWeight:700,color:"var(--accent-emerald)"}}>{fmtCur(pl.revenue+pl.otherIncome)}</td></tr>
                         <tr style={{background:"var(--bg-surface)"}}><td colSpan={2} style={{padding:"8px 12px",fontWeight:700,color:"var(--text-primary)",fontSize:13,letterSpacing:".04em",textTransform:"uppercase",marginTop:8}}>Expenses</td></tr>
                         {Object.entries(pl.byExpCat).length===0
                           ? <tr><td colSpan={2} style={{padding:"8px 12px 8px 24px",color:"var(--text-muted)",fontSize:12}}>No expenses recorded</td></tr>
                           : Object.entries(pl.byExpCat).sort((a,b)=>b[1]-a[1]).map(([cat,amt])=>(
-                            <tr key={cat}><td style={{padding:"6px 12px 6px 24px",color:"var(--text-secondary)"}}>{cat}</td><td style={{padding:"6px 12px",textAlign:"right",color:"var(--accent-rose)"}}>({formatCurrency(amt)})</td></tr>
+                            <tr key={cat}><td style={{padding:"6px 12px 6px 24px",color:"var(--text-secondary)"}}>{cat}</td><td style={{padding:"6px 12px",textAlign:"right",color:"var(--accent-rose)"}}>({fmtCur(amt)})</td></tr>
                           ))
                         }
-                        <tr style={{borderTop:"1px solid var(--border)"}}><td style={{padding:"8px 12px",fontWeight:700}}>Total Expenses</td><td style={{padding:"8px 12px",textAlign:"right",fontWeight:700,color:"var(--accent-rose)"}}>({formatCurrency(pl.expenses)})</td></tr>
-                        <tr style={{borderTop:"2px solid var(--border)",background:pl.netProfit>=0?"rgba(34,197,94,0.05)":"rgba(239,68,68,0.05)"}}><td style={{padding:"14px 12px",fontWeight:800,fontSize:16}}>Net Profit / Loss</td><td style={{padding:"14px 12px",textAlign:"right",fontWeight:800,fontSize:16,color:pl.netProfit>=0?"var(--accent-emerald)":"var(--accent-rose)"}}>{formatCurrency(pl.netProfit)}</td></tr>
+                        <tr style={{borderTop:"1px solid var(--border)"}}><td style={{padding:"8px 12px",fontWeight:700}}>Total Expenses</td><td style={{padding:"8px 12px",textAlign:"right",fontWeight:700,color:"var(--accent-rose)"}}>({fmtCur(pl.expenses)})</td></tr>
+                        <tr style={{borderTop:"2px solid var(--border)",background:pl.netProfit>=0?"rgba(34,197,94,0.05)":"rgba(239,68,68,0.05)"}}><td style={{padding:"14px 12px",fontWeight:800,fontSize:16}}>Net Profit / Loss</td><td style={{padding:"14px 12px",textAlign:"right",fontWeight:800,fontSize:16,color:pl.netProfit>=0?"var(--accent-emerald)":"var(--accent-rose)"}}>{fmtCur(pl.netProfit)}</td></tr>
                       </tbody>
                     </table>
                   </div>
@@ -831,10 +863,10 @@ This will create a counter-entry to cancel this transaction.`)) return;
                 Object.entries(incomeByCategory).sort((a,b)=>b[1]-a[1]).map(([cat,amt])=>(
                   <div key={cat} style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"10px 0",borderBottom:"1px solid var(--border)"}}>
                     <span style={{color:"var(--text-primary)",fontWeight:500}}>{cat}</span>
-                    <span style={{fontWeight:600,color:"var(--accent-emerald)"}}>{formatCurrency(amt)}</span>
+                    <span style={{fontWeight:600,color:"var(--accent-emerald)"}}>{fmtCur(amt)}</span>
                   </div>
                 ))}
-                <div style={{display:"flex",justifyContent:"space-between",padding:"12px 0 0",fontWeight:700}}><span>Total Income</span><span style={{color:"var(--accent-emerald)"}}>{formatCurrency(totalIncome)}</span></div>
+                <div style={{display:"flex",justifyContent:"space-between",padding:"12px 0 0",fontWeight:700}}><span>Total Income</span><span style={{color:"var(--accent-emerald)"}}>{fmtCur(totalIncome)}</span></div>
               </div>
             </div>
             <div className="card">
@@ -844,10 +876,10 @@ This will create a counter-entry to cancel this transaction.`)) return;
                 Object.entries(expenseByCategory).sort((a,b)=>b[1]-a[1]).map(([cat,amt])=>(
                   <div key={cat} style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"10px 0",borderBottom:"1px solid var(--border)"}}>
                     <span style={{color:"var(--text-primary)",fontWeight:500}}>{cat}</span>
-                    <span style={{fontWeight:600,color:"var(--accent-rose)"}}>{formatCurrency(amt)}</span>
+                    <span style={{fontWeight:600,color:"var(--accent-rose)"}}>{fmtCur(amt)}</span>
                   </div>
                 ))}
-                <div style={{display:"flex",justifyContent:"space-between",padding:"12px 0 0",fontWeight:700}}><span>Total Expenses</span><span style={{color:"var(--accent-rose)"}}>{formatCurrency(totalExpense)}</span></div>
+                <div style={{display:"flex",justifyContent:"space-between",padding:"12px 0 0",fontWeight:700}}><span>Total Expenses</span><span style={{color:"var(--accent-rose)"}}>{fmtCur(totalExpense)}</span></div>
               </div>
             </div>
           </div>
@@ -855,10 +887,10 @@ This will create a counter-entry to cancel this transaction.`)) return;
             <div className="card-header"><h3>Summary {entityFilter!=="all"&&`— ${entityName}`}</h3></div>
             <div className="card-body">
               <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr 1fr",gap:16}}>
-                <div style={{textAlign:"center",padding:16,background:"var(--bg-surface)",borderRadius:8}}><div style={{fontSize:11,color:"var(--text-muted)",marginBottom:4}}>Fee Revenue</div><div style={{fontSize:20,fontWeight:700,color:"var(--accent-emerald)"}}>{formatCurrency(feeRevenue)}</div></div>
-                <div style={{textAlign:"center",padding:16,background:"var(--bg-surface)",borderRadius:8}}><div style={{fontSize:11,color:"var(--text-muted)",marginBottom:4}}>Expenses</div><div style={{fontSize:20,fontWeight:700,color:"var(--accent-rose)"}}>{formatCurrency(totalExpense)}</div></div>
-                <div style={{textAlign:"center",padding:16,background:"var(--bg-surface)",borderRadius:8}}><div style={{fontSize:11,color:"var(--text-muted)",marginBottom:4}}>Receivables</div><div style={{fontSize:20,fontWeight:700,color:"var(--accent-amber)"}}>{formatCurrency(totalAR)}</div></div>
-                <div style={{textAlign:"center",padding:16,background:"var(--bg-surface)",borderRadius:8}}><div style={{fontSize:11,color:"var(--text-muted)",marginBottom:4}}>Payables</div><div style={{fontSize:20,fontWeight:700,color:"var(--accent-violet)"}}>{formatCurrency(totalAP)}</div></div>
+                <div style={{textAlign:"center",padding:16,background:"var(--bg-surface)",borderRadius:8}}><div style={{fontSize:11,color:"var(--text-muted)",marginBottom:4}}>Fee Revenue</div><div style={{fontSize:20,fontWeight:700,color:"var(--accent-emerald)"}}>{fmtCur(feeRevenue)}</div></div>
+                <div style={{textAlign:"center",padding:16,background:"var(--bg-surface)",borderRadius:8}}><div style={{fontSize:11,color:"var(--text-muted)",marginBottom:4}}>Expenses</div><div style={{fontSize:20,fontWeight:700,color:"var(--accent-rose)"}}>{fmtCur(totalExpense)}</div></div>
+                <div style={{textAlign:"center",padding:16,background:"var(--bg-surface)",borderRadius:8}}><div style={{fontSize:11,color:"var(--text-muted)",marginBottom:4}}>Receivables</div><div style={{fontSize:20,fontWeight:700,color:"var(--accent-amber)"}}>{fmtCur(totalAR)}</div></div>
+                <div style={{textAlign:"center",padding:16,background:"var(--bg-surface)",borderRadius:8}}><div style={{fontSize:11,color:"var(--text-muted)",marginBottom:4}}>Payables</div><div style={{fontSize:20,fontWeight:700,color:"var(--accent-violet)"}}>{fmtCur(totalAP)}</div></div>
               </div>
             </div>
           </div>
