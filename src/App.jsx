@@ -1114,7 +1114,8 @@ const ReportsHub = ({ onNavigate }) => {
 const PartnerNetworkReport = ({ data, onBack }) => {
   const now = new Date();
   const [staffFilter, setStaffFilter] = useState("all");
-  const [periodMonth, setPeriodMonth] = useState(now.toISOString().slice(0, 7)); // YYYY-MM
+  const [periodFrom, setPeriodFrom] = useState(now.toISOString().slice(0, 7)); // YYYY-MM
+  const [periodTo, setPeriodTo] = useState(now.toISOString().slice(0, 7));
 
   const agencies = data.agencies || [];
   const students = data.students || [];
@@ -1134,7 +1135,7 @@ const PartnerNetworkReport = ({ data, onBack }) => {
   // Revenue for a partner scoped to period
   const getRevenue = (agencyId) => {
     const stuIds = new Set(students.filter(s => s.agencyId === agencyId).map(s => s.id));
-    return fees.filter(f => stuIds.has(f.studentId) && (f.paidDate || "").startsWith(periodMonth)).reduce((s, f) => s + (f.paid || 0), 0);
+    return fees.filter(f => stuIds.has(f.studentId) && (f.paidDate || "") >= periodFrom && (f.paidDate || "").slice(0, 7) <= periodTo).reduce((s, f) => s + (f.paid || 0), 0);
   };
   const getAllTimeRevenue = (agencyId) => {
     const stuIds = new Set(students.filter(s => s.agencyId === agencyId).map(s => s.id));
@@ -1166,7 +1167,8 @@ const PartnerNetworkReport = ({ data, onBack }) => {
     });
   });
 
-  const periodLabel = new Date(periodMonth + "-01").toLocaleDateString("en-US", { month: "long", year: "numeric" });
+  const fmtMonth = (m) => new Date(m + "-01").toLocaleDateString("en-US", { month: "short", year: "numeric" });
+  const periodLabel = periodFrom === periodTo ? fmtMonth(periodFrom) : `${fmtMonth(periodFrom)} — ${fmtMonth(periodTo)}`;
   const staffName = staffFilter === "all" ? "All Staff" : (users.find(u => u.id === staffFilter)?.name || "Unknown");
 
   // Print PDF
@@ -1246,8 +1248,12 @@ const PartnerNetworkReport = ({ data, onBack }) => {
           </select>
         </div>
         <div>
-          <div style={{fontSize:11,fontWeight:600,color:"var(--text-muted)",marginBottom:4}}>REVENUE PERIOD</div>
-          <input type="month" value={periodMonth} onChange={e => setPeriodMonth(e.target.value)} style={{padding:"7px 12px",border:"1px solid var(--border)",borderRadius:6,fontSize:13}} />
+          <div style={{fontSize:11,fontWeight:600,color:"var(--text-muted)",marginBottom:4}}>REVENUE FROM</div>
+          <input type="month" value={periodFrom} onChange={e => { setPeriodFrom(e.target.value); if (e.target.value > periodTo) setPeriodTo(e.target.value); }} style={{padding:"7px 12px",border:"1px solid var(--border)",borderRadius:6,fontSize:13}} />
+        </div>
+        <div>
+          <div style={{fontSize:11,fontWeight:600,color:"var(--text-muted)",marginBottom:4}}>TO</div>
+          <input type="month" value={periodTo} onChange={e => { setPeriodTo(e.target.value); if (e.target.value < periodFrom) setPeriodFrom(e.target.value); }} style={{padding:"7px 12px",border:"1px solid var(--border)",borderRadius:6,fontSize:13}} />
         </div>
         <div style={{flex:1}} />
         <button className="btn btn-primary" onClick={printPDF} style={{whiteSpace:"nowrap"}}>🖨 Print / PDF</button>
