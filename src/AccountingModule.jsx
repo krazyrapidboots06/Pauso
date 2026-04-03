@@ -7,6 +7,51 @@ import JournalEntryModule from "./JournalEntryModule.jsx";
 // (Category → COA mapping now in JournalEntryModule.jsx)
 
 // ═══════════════════════════════════════════════════
+//  EXPORT HELPERS — CSV + Print
+// ═══════════════════════════════════════════════════
+const downloadCSV = (filename, headers, rows, meta) => {
+  const bom = "\uFEFF"; // UTF-8 BOM for Excel
+  const metaLines = meta ? meta.map(m => m.join(",")).join("\n") + "\n\n" : "";
+  const headerLine = headers.join(",");
+  const dataLines = rows.map(r => r.map(cell => {
+    const s = String(cell ?? "");
+    return s.includes(",") || s.includes('"') || s.includes("\n") ? `"${s.replace(/"/g, '""')}"` : s;
+  }).join(",")).join("\n");
+  const csv = bom + metaLines + headerLine + "\n" + dataLines;
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = filename; a.click();
+  URL.revokeObjectURL(url);
+};
+
+const printReport = (title, subtitle, tableHtml) => {
+  const w = window.open("", "_blank", "width=900,height=700");
+  w.document.write(`<!DOCTYPE html><html><head><title>${title}</title>
+    <style>
+      body { font-family: -apple-system, 'Segoe UI', sans-serif; margin: 40px; color: #1a1a1a; }
+      h1 { font-size: 20px; margin: 0 0 4px; } h2 { font-size: 14px; font-weight: 400; color: #666; margin: 0 0 20px; }
+      table { width: 100%; border-collapse: collapse; font-size: 12px; }
+      th { background: #f5f5f5; font-weight: 600; text-align: left; padding: 8px; border-bottom: 2px solid #ddd; }
+      td { padding: 6px 8px; border-bottom: 1px solid #eee; }
+      .text-right { text-align: right; }
+      .text-mono { font-family: monospace; }
+      .total-row { font-weight: 700; background: #f9f9f9; border-top: 2px solid #333; }
+      .section-header { background: #edf2f7; font-weight: 600; color: #4a5568; }
+      .badge { display: inline-block; padding: 1px 6px; border-radius: 3px; font-size: 10px; font-weight: 600; }
+      .meta { font-size: 11px; color: #888; margin-bottom: 4px; }
+      @media print { body { margin: 20px; } }
+    </style>
+  </head><body>
+    <h1>${title}</h1><h2>${subtitle}</h2>
+    <div class="meta">Generated: ${new Date().toLocaleString()}</div>
+    ${tableHtml}
+    <script>window.print();<\/script>
+  </body></html>`);
+  w.document.close();
+};
+
+// ═══════════════════════════════════════════════════
 //  ENTITY / CURRENCY HELPERS
 // ═══════════════════════════════════════════════════
 const ENTITY_CURRENCIES = { TH: "THB", HK: "HKD" };
@@ -180,8 +225,47 @@ const BalanceSheetTab = ({ data }) => {
         </div>
       </div>
 
-      {/* Info note */}
-      <div style={{ marginTop: 16, padding: "10px 14px", background: "rgba(59,130,246,0.08)", border: "1px solid rgba(59,130,246,0.2)", borderRadius: 8, fontSize: 12, color: "var(--text-secondary)" }}>
+      {/* Export buttons */}
+      <div style={{ display: "flex", gap: 8, marginTop: 16, marginBottom: 8 }}>
+        <button className="btn btn-sm btn-ghost" onClick={() => {
+          const entityLabel = entity === "consolidated" ? "Consolidated" : entity;
+          downloadCSV(`BalanceSheet_${entityLabel}_${asOfDate}.csv`,
+            ["Section", "Account", "Amount"],
+            [["ASSETS", "Cash & Bank", sheet.cash.toFixed(2)], ["ASSETS", "Accounts Receivable", sheet.ar.toFixed(2)],
+             ...(sheet.otherAssets > 0 ? [["ASSETS", "Other Assets", sheet.otherAssets.toFixed(2)]] : []),
+             ["ASSETS", "TOTAL ASSETS", sheet.totalAssets.toFixed(2)],
+             ["LIABILITIES", "Accounts Payable", sheet.ap.toFixed(2)], ["LIABILITIES", "Deferred Revenue", sheet.deferredRevenue.toFixed(2)],
+             ...(sheet.commissionPayable > 0 ? [["LIABILITIES", "Commission Payable", sheet.commissionPayable.toFixed(2)]] : []),
+             ["LIABILITIES", "TOTAL LIABILITIES", sheet.totalLiabilities.toFixed(2)],
+             ["EQUITY", "Owner's Equity", sheet.ownerEquity.toFixed(2)], ["EQUITY", "Retained Earnings", sheet.retainedEarnings.toFixed(2)],
+             ["EQUITY", "TOTAL EQUITY", sheet.totalEquity.toFixed(2)],
+             ["", "TOTAL LIABILITIES + EQUITY", (sheet.totalLiabilities + sheet.totalEquity).toFixed(2)]],
+            [["ADVEX Management School — Balance Sheet"], ["Entity:", entityLabel], ["As of:", asOfDate], ["Currency:", activeCurrency]]
+          );
+        }}>📥 Export CSV</button>
+        <button className="btn btn-sm btn-ghost" onClick={() => {
+          const entityLabel = entity === "consolidated" ? "Consolidated" : entity;
+          const row = (label, amount, cls) => `<tr${cls ? ` class="${cls}"` : ""}><td>${label}</td><td class="text-right text-mono">${fmtC(amount)}</td></tr>`;
+          printReport(`Balance Sheet — ${entityLabel}`, `As of: ${asOfDate} | Currency: ${activeCurrency}`,
+            `<table><thead><tr><th>Account</th><th class="text-right">Amount</th></tr></thead><tbody>`
+            + `<tr class="section-header"><td colspan="2">ASSETS</td></tr>`
+            + row("Cash & Bank", sheet.cash) + row("Accounts Receivable", sheet.ar)
+            + (sheet.otherAssets > 0 ? row("Other Assets", sheet.otherAssets) : "")
+            + row("TOTAL ASSETS", sheet.totalAssets, "total-row")
+            + `<tr class="section-header"><td colspan="2">LIABILITIES</td></tr>`
+            + row("Accounts Payable", sheet.ap) + row("Deferred Revenue", sheet.deferredRevenue)
+            + (sheet.commissionPayable > 0 ? row("Commission Payable", sheet.commissionPayable) : "")
+            + row("TOTAL LIABILITIES", sheet.totalLiabilities, "total-row")
+            + `<tr class="section-header"><td colspan="2">EQUITY</td></tr>`
+            + row("Owner's Equity", sheet.ownerEquity) + row("Retained Earnings", sheet.retainedEarnings)
+            + row("TOTAL EQUITY", sheet.totalEquity, "total-row")
+            + `<tr class="total-row"><td>TOTAL LIABILITIES + EQUITY</td><td class="text-right text-mono">${fmtC(sheet.totalLiabilities + sheet.totalEquity)}</td></tr>`
+            + `</tbody></table>`
+          );
+        }}>🖨️ Print / PDF</button>
+      </div>
+
+      <div style={{ padding: "10px 14px", background: "rgba(59,130,246,0.08)", border: "1px solid rgba(59,130,246,0.2)", borderRadius: 8, fontSize: 12, color: "var(--text-secondary)" }}>
         💡 Balances are computed from posted journal entries (double-entry). AR is from unpaid student fees. Functional currency: TH = THB, HK = HKD.
       </div>
     </div>
@@ -406,6 +490,48 @@ const FinancialSummaryTab = ({ data }) => {
           {Object.keys(summary.expenseCats).length === 0 && <div style={{ fontSize: 12, color: "var(--text-muted)", fontStyle: "italic" }}>No expenses recorded for this period</div>}
         </div>
       </div>
+
+      {/* Export buttons */}
+      <div style={{ display: "flex", gap: 8, marginTop: 16 }}>
+        <button className="btn btn-sm btn-ghost" onClick={() => {
+          const entityLabel = entity === "consolidated" ? "Consolidated" : entity;
+          const periodLabels = { month: "This Month", quarter: "This Quarter", year: "This Year", all: "All Time" };
+          downloadCSV(`PL_${entityLabel}_${period}.csv`,
+            ["Category", "Amount"],
+            [...Object.entries(summary.incomeCats).map(([cat, amt]) => ["Revenue: " + cat, amt.toFixed(2)]),
+             ["TOTAL REVENUE", summary.periodIncome.toFixed(2)], [],
+             ...Object.entries(summary.expenseCats).map(([cat, amt]) => ["Expense: " + cat, amt.toFixed(2)]),
+             ["TOTAL EXPENSES", summary.periodExpense.toFixed(2)], [],
+             ["NET INCOME", summary.netIncome.toFixed(2)], [],
+             ["Cash Balance (all-time)", summary.cashBalance.toFixed(2)],
+             ["AR Outstanding", summary.arTotal.toFixed(2)],
+             ["Collection Rate", summary.collectionRate + "%"]],
+            [["ADVEX Management School — Income Statement (P&L)"], ["Entity:", entityLabel], ["Period:", periodLabels[period] || period], ["Currency:", activeCurrency]]
+          );
+        }}>📥 Export CSV</button>
+        <button className="btn btn-sm btn-ghost" onClick={() => {
+          const entityLabel = entity === "consolidated" ? "Consolidated" : entity;
+          const periodLabels = { month: "This Month", quarter: "This Quarter", year: "This Year", all: "All Time" };
+          const row = (label, amount, cls) => `<tr${cls ? ` class="${cls}"` : ""}><td>${label}</td><td class="text-right text-mono">${fmtC(amount)}</td></tr>`;
+          printReport(`Income Statement — ${entityLabel}`, `Period: ${periodLabels[period] || period} | Currency: ${activeCurrency}`,
+            `<table><thead><tr><th>Category</th><th class="text-right">Amount</th></tr></thead><tbody>`
+            + `<tr class="section-header"><td colspan="2">REVENUE</td></tr>`
+            + Object.entries(summary.incomeCats).sort((a,b) => b[1]-a[1]).map(([cat, amt]) => row(cat, amt)).join("")
+            + row("TOTAL REVENUE", summary.periodIncome, "total-row")
+            + `<tr class="section-header"><td colspan="2">EXPENSES</td></tr>`
+            + Object.entries(summary.expenseCats).sort((a,b) => b[1]-a[1]).map(([cat, amt]) => row(cat, amt)).join("")
+            + row("TOTAL EXPENSES", summary.periodExpense, "total-row")
+            + `<tr class="total-row"><td>NET INCOME</td><td class="text-right text-mono" style="color:${summary.netIncome >= 0 ? '#16a34a' : '#dc2626'}">${fmtC(summary.netIncome)}</td></tr>`
+            + `</tbody></table>`
+            + `<table style="margin-top:20px"><thead><tr><th>Key Metric</th><th class="text-right">Value</th></tr></thead><tbody>`
+            + row("Cash Balance (all-time)", summary.cashBalance)
+            + row("AR Outstanding", summary.arTotal)
+            + `<tr><td>Collection Rate</td><td class="text-right">${summary.collectionRate}%</td></tr>`
+            + `<tr><td>Active Students</td><td class="text-right">${summary.activeStudents}</td></tr>`
+            + `</tbody></table>`
+          );
+        }}>🖨️ Print / PDF</button>
+      </div>
     </div>
   );
 };
@@ -530,7 +656,29 @@ const TrialBalanceTab = ({ data }) => {
         )}
       </div>
 
-      <div style={{ marginTop: 12, padding: "10px 14px", background: "rgba(59,130,246,0.08)", border: "1px solid rgba(59,130,246,0.2)", borderRadius: 8, fontSize: 12, color: "var(--text-secondary)" }}>
+      {/* Export buttons */}
+      <div style={{ display: "flex", gap: 8, marginTop: 16, marginBottom: 8 }}>
+        <button className="btn btn-sm btn-ghost" onClick={() => {
+          const entityLabel = entity === "consolidated" ? "Consolidated" : entity;
+          downloadCSV(`TrialBalance_${entityLabel}_${fromDate}_${toDate}.csv`,
+            ["Code", "Account", "Type", "Debit", "Credit", "Balance"],
+            [...tb.rows.map(r => [r.code, r.name, r.type, r.debit.toFixed(2), r.credit.toFixed(2), r.balance.toFixed(2)]),
+             ["", "TOTAL", "", tb.totalDebit.toFixed(2), tb.totalCredit.toFixed(2), tb.balanced ? "Balanced" : "UNBALANCED"]],
+            [["ADVEX Management School — Trial Balance"], ["Entity:", entityLabel], ["Period:", `${fromDate} to ${toDate}`], ["Currency:", activeCurrency]]
+          );
+        }}>📥 Export CSV</button>
+        <button className="btn btn-sm btn-ghost" onClick={() => {
+          const entityLabel = entity === "consolidated" ? "Consolidated" : entity;
+          printReport(`Trial Balance — ${entityLabel}`, `Period: ${fromDate} to ${toDate} | Currency: ${activeCurrency}`,
+            `<table><thead><tr><th>Code</th><th>Account</th><th>Type</th><th class="text-right">Debit</th><th class="text-right">Credit</th><th class="text-right">Balance</th></tr></thead><tbody>`
+            + tb.rows.map(r => `<tr><td class="text-mono">${r.code}</td><td>${r.name}</td><td><span class="badge">${r.type}</span></td><td class="text-right text-mono">${fmtC(r.debit)}</td><td class="text-right text-mono">${fmtC(r.credit)}</td><td class="text-right text-mono">${r.balance < 0 ? '(' + fmtC(Math.abs(r.balance)) + ')' : fmtC(r.balance)}</td></tr>`).join("")
+            + `<tr class="total-row"><td></td><td>TOTAL</td><td></td><td class="text-right text-mono">${fmtC(tb.totalDebit)}</td><td class="text-right text-mono">${fmtC(tb.totalCredit)}</td><td class="text-right">${tb.balanced ? "✓ Balanced" : "UNBALANCED"}</td></tr>`
+            + `</tbody></table>`
+          );
+        }}>🖨️ Print / PDF</button>
+      </div>
+
+      <div style={{ padding: "10px 14px", background: "rgba(59,130,246,0.08)", border: "1px solid rgba(59,130,246,0.2)", borderRadius: 8, fontSize: 12, color: "var(--text-secondary)" }}>
         💡 Trial Balance verifies all journal entries are balanced (Total Debit = Total Credit). Accounts show their normal balance direction — Assets/Expenses are debit-normal, Liabilities/Equity/Revenue are credit-normal.
       </div>
     </div>
