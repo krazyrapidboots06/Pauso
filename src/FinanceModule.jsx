@@ -3,7 +3,6 @@
 import { useState, useMemo } from "react";
 import { genId, formatCurrency } from "./utils.js";
 import { Icon, Badge, PagePanel, FileUpload } from "./components.jsx";
-import ChartOfAccountsModule from "./ChartOfAccountsModule.jsx";
 import AccountingModule from "./AccountingModule.jsx";
 
 export const FeeReport = ({ data, onBack }) => {
@@ -175,7 +174,6 @@ const FinanceModule = ({ data, setData, embedded }) => {
   const [txnFilter, setTxnFilter] = useState("all");
   const [modal, setModal] = useState(null);
   const [form, setForm] = useState({});
-  const [coaForm, setCoaForm] = useState({});
 
   const transactions = data.transactions || [];
   const fees = data.fees || [];
@@ -268,12 +266,8 @@ This will create a counter-entry to cancel this transaction.`)) return;
     };
     setData(d => ({ ...d, transactions: [reversal, ...(d.transactions || [])] }));
   };
-  const openAddCOA = () => { setCoaForm({ code: "", name: "", type: "Asset", billingEntityId: entityFilter !== "all" ? entityFilter : "" }); setModal("addCOA"); };
-  const saveCOA = () => { setData(d => ({ ...d, chartOfAccounts: [...(d.chartOfAccounts || []), { ...coaForm, id: genId("COA"), status: "Active" }] })); setModal(null); };
-  const removeCOA = (id) => { if (confirm("Remove this account?")) setData(d => ({ ...d, chartOfAccounts: (d.chartOfAccounts || []).filter(c => c.id !== id) })); };
 
   // Scoped COA
-  const scopedCOA = entityFilter === "all" ? coa : coa.filter(c => !c.billingEntityId || c.billingEntityId === entityFilter);
 
   // P&L per entity builder
   const buildPL = (eid) => {
@@ -348,7 +342,7 @@ This will create a counter-entry to cancel this transaction.`)) return;
 
       <div className="toolbar" style={{ marginBottom: 20 }}>
         <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
-          {[["transactions","Transactions"],["ar","Receivables (AR)"],["ap","Payables (AP)"],["coa","Chart of Accounts"],["pl","P&L Statement"],["reports","Reports"],["settings","⚙ Settings"]].map(([k,label]) => (
+          {[["transactions","Transactions"],["ar","Receivables (AR)"],["ap","Payables (AP)"],["pl","P&L Statement"],["reports","Reports"],["settings","⚙ Settings"]].map(([k,label]) => (
             <button key={k} className={`btn btn-sm ${tab===k?"btn-primary":"btn-ghost"}`} onClick={()=>setTab(k)}>{label}</button>
           ))}
         </div>
@@ -445,11 +439,6 @@ This will create a counter-entry to cancel this transaction.`)) return;
             {apItems.length>0&&<tr><td colSpan={5} style={{fontWeight:600,textAlign:"right"}}>Total Payable</td><td className="text-right" style={{fontWeight:700,color:"var(--accent-rose)",fontSize:15}}>{fmtCur(totalAP)}</td></tr>}
           </tbody></table></div></div>
         </div>
-      )}
-
-      {/* ── Chart of Accounts ── */}
-      {tab === "coa" && (
-        <ChartOfAccountsModule data={data} setData={setData} embedded />
       )}
 
       {/* ── P&L Statement ── */}
@@ -621,7 +610,6 @@ This will create a counter-entry to cancel this transaction.`)) return;
           </div>
         </PagePanel>
       )}
-      {/* addCOA modal removed — COA management now handled by ChartOfAccountsModule */}
     </div>
   );
 }
