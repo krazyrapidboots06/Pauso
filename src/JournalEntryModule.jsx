@@ -9,7 +9,7 @@ const CATEGORY_COA_MAP = {
   "Tuition": "4000", "Registration": "4100", "Application Fee": "4100", "Material Fee": "4200",
   "Other Income": "4900",
   "Salary": "5000", "Course Instructor": "5050", "Rent": "5100", "Utilities": "5200",
-  "Award Body Fee": "5300", "Qualification Fee": "5300", "Assessor & Verifier": "5350",
+  "Award Body Fee": "5300", "Qualification Fee": "5310", "Assessor & Verifier": "5350",
   "Agency Commission": "5400", "Internal Staff Commission": "5450",
   "Marketing": "5500", "Payment Gateway Fee": "5600",
   "Office Supplies": "5700", "Depreciation": "5800", "Other Expense": "5900",
