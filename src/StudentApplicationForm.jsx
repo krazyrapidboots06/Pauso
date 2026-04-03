@@ -178,6 +178,10 @@ export default function StudentApplicationForm({ programs, awardBodies, billingE
       if (!form.phone.trim()) e.phone = "Required";
       if (!form.dobDay || !form.dobMonth || !form.dobYear) e.dob = "Date of birth is required";
       if (!form.gender) e.gender = "Required";
+      if (!form.photo) e.photo = "Photo is required";
+    }
+    if (s === 3) {
+      if (!form.docs["id_card"]) e.id_card = "ID Card / Passport copy is required";
     }
     setErrors(e);
     return Object.keys(e).length === 0;
@@ -188,6 +192,7 @@ export default function StudentApplicationForm({ programs, awardBodies, billingE
 
   // File upload via Google Drive (public upload not available — store as base64 metadata note)
   const [uploadedFiles, setUploadedFiles] = useState({});
+  const [otherDocName, setOtherDocName] = useState("");
   const handleFileSelect = (docId, file) => {
     if (!file) return;
     if (file.size > 10 * 1024 * 1024) { alert(file.name + " exceeds 10MB"); return; }
@@ -491,7 +496,7 @@ export default function StudentApplicationForm({ programs, awardBodies, billingE
                 </ApplyField>
               </div>
               <div style={{ gridColumn: "1 / -1" }}>
-                <ApplyField label="Photo (optional)">
+                <ApplyField label="Photo" req error={errors.photo}>
                   <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
                     {form.photo ? (
                       <div style={{ position: "relative" }}>
@@ -529,57 +534,113 @@ export default function StudentApplicationForm({ programs, awardBodies, billingE
         )}
 
         {/* ── STEP 3 — Documents ── */}
-        {step === 3 && (
-          <div>
-            <div style={{ marginBottom: 24 }}>
-              <h2 style={{ fontSize: 22, fontWeight: 700, color: "#1E293B", marginBottom: 4 }}>Supporting Documents</h2>
-              <p style={{ fontSize: 14, color: "#64748B" }}>
-                {selectedAB ? `Upload documents for ${selectedAB.name} (all optional — you can submit first and send documents later).` : "Upload any supporting documents (optional)."}
-              </p>
-            </div>
+        {step === 3 && (() => {
+          // Fixed docs always shown (ID Card = mandatory, Highest Education = optional)
+          const fixedDocs = [
+            { id: "id_card", label: "ID Card / Passport Copy", required: true, hint: "Clear scan of your national ID or passport" },
+            { id: "highest_education", label: "Highest Education Certificate / Transcript", required: false, hint: "Degree certificate, diploma, or transcript" },
+          ];
+          // Program/AB docs — exclude any that overlap with fixed docs
+          const fixedIds = new Set(fixedDocs.map(d => d.id));
+          const programDocs = docList.filter(d => !fixedIds.has(d.id));
+          // Other (custom) docs uploaded by user
+          const otherKeys = Object.keys(form.docs).filter(k => k.startsWith("other_"));
 
-            {docList.length === 0 ? (
-              <div style={{ background: "#F8FAFC", border: "1.5px dashed #E2E8F0", borderRadius: 10, padding: "32px", textAlign: "center", color: "#94A3B8", marginBottom: 24 }}>
-                <div style={{ fontSize: 32, marginBottom: 8 }}>📄</div>
-                <div style={{ fontSize: 14 }}>No specific documents configured for this program yet.</div>
-                <div style={{ fontSize: 12, marginTop: 4 }}>Our admissions team will contact you with requirements.</div>
+          const DocRow = ({ docId, label, hint, required }) => {
+            const uploaded = form.docs[docId];
+            return (
+              <div style={{ border: `1.5px solid ${uploaded ? "#A7F3D0" : required ? "#FCA5A5" : "#E2E8F0"}`, borderRadius: 10, padding: "14px 16px", background: uploaded ? "#F0FDF4" : "#fff", display: "flex", alignItems: "center", gap: 12 }}>
+                <div style={{ width: 36, height: 40, borderRadius: 6, background: uploaded ? "#D1FAE5" : "#EFF6FF", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18, flexShrink: 0 }}>
+                  {uploaded ? "✓" : "📄"}
+                </div>
+                <div style={{ flex: 1 }}>
+                  <div style={{ fontSize: 13, fontWeight: 600, color: "#1E293B" }}>
+                    {label}
+                    {required && <span style={{ marginLeft: 6, fontSize: 10, background: "rgba(244,63,94,0.12)", color: "#F43F5E", padding: "1px 6px", borderRadius: 4, fontWeight: 700 }}>Required</span>}
+                  </div>
+                  <div style={{ fontSize: 11, color: "#94A3B8", marginTop: 2 }}>{uploaded ? `${uploaded.name} · ${(uploaded.size / 1024).toFixed(0)} KB` : hint}</div>
+                </div>
+                <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                  {uploaded && <span style={{ fontSize: 11, fontWeight: 600, color: "#10B981", background: "#D1FAE5", padding: "2px 8px", borderRadius: 6 }}>Uploaded</span>}
+                  <label style={{ padding: "6px 14px", background: uploaded ? "#F1F5F9" : "#EFF6FF", border: `1px solid ${uploaded ? "#E2E8F0" : "#BFDBFE"}`, borderRadius: 7, fontSize: 12, fontWeight: 600, color: uploaded ? "#64748B" : "#3B82F6", cursor: "pointer", whiteSpace: "nowrap" }}>
+                    {uploaded ? "Replace" : "Upload"}
+                    <input type="file" style={{ display: "none" }} accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" onChange={e => { handleFileSelect(docId, e.target.files[0]); e.target.value = ""; }} />
+                  </label>
+                  {uploaded && !required && (
+                    <button type="button" onClick={() => { setUploadedFiles(u => { const n = { ...u }; delete n[docId]; return n; }); set("docs", (() => { const d = { ...form.docs }; delete d[docId]; return d; })()); }} style={{ width: 24, height: 24, borderRadius: "50%", background: "#FEE2E2", border: "none", color: "#EF4444", fontSize: 12, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>✕</button>
+                  )}
+                </div>
               </div>
-            ) : (
-              <div style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 24 }}>
-                {docList.map(doc => {
-                  const uploaded = form.docs[doc.id];
-                  return (
-                    <div key={doc.id} style={{ border: `1.5px solid ${uploaded?"#A7F3D0":"#E2E8F0"}`, borderRadius: 10, padding: "14px 16px", background: uploaded?"#F0FDF4":"#fff", display: "flex", alignItems: "center", gap: 12 }}>
-                      <div style={{ width: 36, height: 40, borderRadius: 6, background: uploaded?"#D1FAE5":"#EFF6FF", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18, flexShrink: 0 }}>
-                        {uploaded ? "✓" : "📄"}
-                      </div>
-                      <div style={{ flex: 1 }}>
-                        <div style={{ fontSize: 13, fontWeight: 600, color: "#1E293B" }}>{doc.label}</div>
-                        <div style={{ fontSize: 11, color: "#94A3B8", marginTop: 2 }}>{uploaded ? `${uploaded.name} · ${(uploaded.size/1024).toFixed(0)} KB` : doc.hint}</div>
-                      </div>
-                      <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                        {uploaded && <span style={{ fontSize: 11, fontWeight: 600, color: "#10B981", background: "#D1FAE5", padding: "2px 8px", borderRadius: 6 }}>Uploaded</span>}
-                        <label style={{ padding: "6px 14px", background: uploaded?"#F1F5F9":"#EFF6FF", border: `1px solid ${uploaded?"#E2E8F0":"#BFDBFE"}`, borderRadius: 7, fontSize: 12, fontWeight: 600, color: uploaded?"#64748B":"#3B82F6", cursor: "pointer", whiteSpace: "nowrap" }}>
-                          {uploaded ? "Replace" : "Upload"}
-                          <input type="file" style={{ display: "none" }} accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" onChange={e => { handleFileSelect(doc.id, e.target.files[0]); e.target.value=""; }} />
-                        </label>
-                      </div>
-                    </div>
-                  );
-                })}
+            );
+          };
+
+          return (
+            <div>
+              <div style={{ marginBottom: 24 }}>
+                <h2 style={{ fontSize: 22, fontWeight: 700, color: "#1E293B", marginBottom: 4 }}>Supporting Documents</h2>
+                <p style={{ fontSize: 14, color: "#64748B" }}>
+                  Upload required documents below. Items marked <span style={{ color: "#F43F5E", fontWeight: 700 }}>Required</span> must be provided. Others can be submitted later.
+                </p>
               </div>
-            )}
 
-            <div style={{ background: "#FFFBEB", border: "1px solid #FDE68A", borderRadius: 8, padding: "10px 14px", marginBottom: 24, fontSize: 12, color: "#92400E" }}>
-              💡 All documents are optional at this stage. You can submit your application now and provide documents later when requested by our admissions team.
-            </div>
+              {/* Mandatory + Standard docs */}
+              <div style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 16 }}>
+                {fixedDocs.map(doc => (
+                  <DocRow key={doc.id} docId={doc.id} label={doc.label} hint={doc.hint} required={doc.required} />
+                ))}
+              </div>
+              {errors.id_card && <div style={{ fontSize: 12, color: "#F43F5E", marginBottom: 12, fontWeight: 600 }}>⚠ {errors.id_card}</div>}
 
-            <div style={{ display: "flex", justifyContent: "space-between" }}>
-              <button onClick={back} style={{ padding: "12px 24px", background: "transparent", border: "1.5px solid #E2E8F0", borderRadius: 10, color: "#64748B", fontSize: 14, fontWeight: 600, cursor: "pointer", fontFamily: "var(--font-body)" }}>← Back</button>
-              <button onClick={next} style={{ padding: "12px 32px", background: "#3B82F6", border: "none", borderRadius: 10, color: "#fff", fontSize: 14, fontWeight: 700, cursor: "pointer", fontFamily: "var(--font-body)" }}>Review & Submit →</button>
+              {/* Program-configured docs */}
+              {programDocs.length > 0 && (
+                <div style={{ marginBottom: 16 }}>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: "#64748B", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 10 }}>Program Documents — {selectedAB?.name || "Additional"}</div>
+                  <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                    {programDocs.map(doc => (
+                      <DocRow key={doc.id} docId={doc.id} label={doc.label} hint={doc.hint || ""} required={false} />
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Other custom docs */}
+              <div style={{ marginBottom: 16 }}>
+                <div style={{ fontSize: 12, fontWeight: 700, color: "#64748B", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 10 }}>Other Documents (Optional)</div>
+                <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                  {otherKeys.map(k => (
+                    <DocRow key={k} docId={k} label={form.docs[k]?.label || k.replace("other_", "").replace(/_/g, " ")} hint="" required={false} />
+                  ))}
+                </div>
+                {/* Add another document */}
+                <div style={{ marginTop: 10, display: "flex", gap: 8, alignItems: "center" }}>
+                  <input type="text" value={otherDocName} onChange={e => setOtherDocName(e.target.value)} placeholder="Document name (e.g. Work Experience Letter)" style={{ ...applyInputStyle, flex: 1 }} onFocus={applyOnFocus} onBlur={applyOnBlur} />
+                  <label style={{ padding: "10px 16px", background: otherDocName.trim() ? "#EFF6FF" : "#F1F5F9", border: `1px solid ${otherDocName.trim() ? "#BFDBFE" : "#E2E8F0"}`, borderRadius: 8, fontSize: 12, fontWeight: 600, color: otherDocName.trim() ? "#3B82F6" : "#CBD5E1", cursor: otherDocName.trim() ? "pointer" : "not-allowed", whiteSpace: "nowrap" }}>
+                    + Upload
+                    <input type="file" style={{ display: "none" }} disabled={!otherDocName.trim()} accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" onChange={e => {
+                      const file = e.target.files[0];
+                      if (!file || !otherDocName.trim()) return;
+                      const docId = "other_" + Date.now();
+                      setUploadedFiles(u => ({ ...u, [docId]: { name: file.name, size: file.size, note: "Custom document" } }));
+                      set("docs", { ...form.docs, [docId]: { name: file.name, size: file.size, label: otherDocName.trim() } });
+                      setOtherDocName("");
+                      e.target.value = "";
+                    }} />
+                  </label>
+                </div>
+                <div style={{ fontSize: 11, color: "#94A3B8", marginTop: 6 }}>Type a document name, then click Upload to add any additional supporting document.</div>
+              </div>
+
+              <div style={{ background: "#FFFBEB", border: "1px solid #FDE68A", borderRadius: 8, padding: "10px 14px", marginBottom: 24, fontSize: 12, color: "#92400E" }}>
+                💡 Only Photo and ID Card are mandatory. Other documents can be submitted later via email to <strong>admission@advex.ac.th</strong> with your reference number.
+              </div>
+
+              <div style={{ display: "flex", justifyContent: "space-between" }}>
+                <button onClick={back} style={{ padding: "12px 24px", background: "transparent", border: "1.5px solid #E2E8F0", borderRadius: 10, color: "#64748B", fontSize: 14, fontWeight: 600, cursor: "pointer", fontFamily: "var(--font-body)" }}>← Back</button>
+                <button onClick={next} style={{ padding: "12px 32px", background: "#3B82F6", border: "none", borderRadius: 10, color: "#fff", fontSize: 14, fontWeight: 700, cursor: "pointer", fontFamily: "var(--font-body)" }}>Review & Submit →</button>
+              </div>
             </div>
-          </div>
-        )}
+          );
+        })()}
 
         {/* ── STEP 4 — Review ── */}
         {step === 4 && (

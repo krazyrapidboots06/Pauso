@@ -5980,6 +5980,7 @@ const PREDEFINED_DOCS = [
     { id: "doc_other_personal",   label: "Other Document (Name Change Cert, etc)", required: false, hint: "Any other personal document required" },
   ]},
   { group: "Education Background", items: [
+    { id: "doc_highest_education",label: "Highest Education Certificate/Transcript", required: false, hint: "Your highest qualification (certificate, diploma, or transcript)" },
     { id: "doc_bach_scroll",      label: "Bachelor Degree Scroll/Certificate",  required: false, hint: "" },
     { id: "doc_bach_transcript",  label: "Bachelor Degree Transcript",           required: false, hint: "" },
     { id: "doc_master_scroll",    label: "Master Degree Scroll/Certificate",    required: false, hint: "" },
@@ -5992,6 +5993,11 @@ const PREDEFINED_DOCS = [
     { id: "doc_eng_test",         label: "English Test (CEFR, IELTS, TOEFL, Duolingo, etc.)", required: false, hint: "Score report / certificate" },
     { id: "doc_eng_course",       label: "I will take English course/test provided by institute", required: false, hint: "Select if you plan to do English test at ADVEX" },
     { id: "doc_eng_other",        label: "Other(s)",                             required: false, hint: "Any other proof of English competency" },
+  ]},
+  { group: "Others", items: [
+    { id: "doc_work_experience",  label: "Work Experience Letter / Certificate", required: false, hint: "From current or previous employer" },
+    { id: "doc_recommendation",   label: "Recommendation / Reference Letter",   required: false, hint: "From employer or academic referee" },
+    { id: "doc_other_misc",       label: "Other Supporting Document",            required: false, hint: "Any other relevant document" },
   ]},
 ];
 
