@@ -135,10 +135,13 @@ const defaultData = () => ({
     { id: "COA-017", code: "4900", name: "Other Income", type: "Revenue", subtype: "Non-operating", entity: "all", system: false, description: "Miscellaneous income", status: "Active" },
     // Expenses
     { id: "COA-007", code: "5000", name: "Salary & Staff Expense", type: "Expense", subtype: "Operating", entity: "all", system: false, description: "Employee salaries and benefits", status: "Active" },
+    { id: "COA-024", code: "5050", name: "Course Instructor Fees", type: "Expense", subtype: "Cost of Revenue", entity: "all", system: false, description: "Payments to external/part-time course instructors", status: "Active" },
     { id: "COA-008", code: "5100", name: "Rent & Facilities", type: "Expense", subtype: "Operating", entity: "all", system: false, description: "Office and classroom rent", status: "Active" },
     { id: "COA-009", code: "5200", name: "Utilities", type: "Expense", subtype: "Operating", entity: "all", system: false, description: "Electricity, water, internet", status: "Active" },
     { id: "COA-010", code: "5300", name: "Award Body Fees (Pearson, Cambridge)", type: "Expense", subtype: "Cost of Revenue", entity: "all", system: false, description: "Fees paid to award bodies for registrations/certifications", status: "Active" },
+    { id: "COA-025", code: "5350", name: "Assessor & Verifier Fees", type: "Expense", subtype: "Cost of Revenue", entity: "all", system: false, description: "Payments to external assessors and internal verifiers", status: "Active" },
     { id: "COA-012", code: "5400", name: "Agency Commission Expense", type: "Expense", subtype: "Cost of Revenue", entity: "all", system: true, description: "Commission paid to recruitment agencies", status: "Active" },
+    { id: "COA-026", code: "5450", name: "Internal Staff Commission", type: "Expense", subtype: "Operating", entity: "all", system: false, description: "Commission/bonus paid to internal staff for student recruitment", status: "Active" },
     { id: "COA-011", code: "5500", name: "Marketing & Advertising", type: "Expense", subtype: "Operating", entity: "all", system: false, description: "Advertising and promotional costs", status: "Active" },
     { id: "COA-023", code: "5600", name: "Payment Gateway Fees (Stripe)", type: "Expense", subtype: "Operating", entity: "all", system: false, description: "Transaction fees from Stripe", status: "Active" },
     { id: "COA-018", code: "5700", name: "Office Supplies & Miscellaneous", type: "Expense", subtype: "Operating", entity: "all", system: false, description: "General office supplies", status: "Active" },

@@ -7,14 +7,16 @@ import { Icon, Badge, PagePanel } from "./components.jsx";
 // ── Category → COA mapping for Simple mode auto-generation ──
 const CATEGORY_COA_MAP = {
   "Tuition": "4000", "Registration": "4100", "Application Fee": "4100", "Material Fee": "4200",
-  "Award Body Registration": "4300", "Other Income": "4900",
-  "Salary": "5000", "Rent": "5100", "Utilities": "5200", "Award Body Fee": "5300",
-  "Agency Commission": "5400", "Marketing": "5500", "Payment Gateway Fee": "5600",
+  "Qualification Fee": "4300", "Award Body Registration": "4300", "Other Income": "4900",
+  "Salary": "5000", "Course Instructor": "5050", "Rent": "5100", "Utilities": "5200",
+  "Award Body Fee": "5300", "Assessor & Verifier": "5350",
+  "Agency Commission": "5400", "Internal Staff Commission": "5450",
+  "Marketing": "5500", "Payment Gateway Fee": "5600",
   "Office Supplies": "5700", "Depreciation": "5800", "Other Expense": "5900",
 };
 
-const INCOME_CATEGORIES = ["Tuition", "Registration", "Application Fee", "Material Fee", "Award Body Registration", "Other Income"];
-const EXPENSE_CATEGORIES = ["Salary", "Rent", "Utilities", "Award Body Fee", "Agency Commission", "Marketing", "Payment Gateway Fee", "Office Supplies", "Depreciation", "Other Expense"];
+const INCOME_CATEGORIES = ["Tuition", "Registration", "Application Fee", "Material Fee", "Qualification Fee", "Other Income"];
+const EXPENSE_CATEGORIES = ["Salary", "Course Instructor", "Assessor & Verifier", "Rent", "Utilities", "Award Body Fee", "Agency Commission", "Internal Staff Commission", "Marketing", "Payment Gateway Fee", "Office Supplies", "Depreciation", "Other Expense"];
 
 const ENTITY_CURRENCIES = { TH: "THB", HK: "HKD" };
 const CURRENCY_SYMBOLS = { THB: "฿", HKD: "HK$" };
