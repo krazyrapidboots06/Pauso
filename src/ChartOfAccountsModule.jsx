@@ -43,7 +43,6 @@ const DEFAULT_ACCOUNTS = [
   { code: "4000", name: "Tuition Fee Revenue", type: "Revenue", subtype: "Operating", entity: "all", system: true, description: "Revenue from tuition fees" },
   { code: "4100", name: "Registration & Application Fee Revenue", type: "Revenue", subtype: "Operating", entity: "all", system: false, description: "Revenue from registration and application fees" },
   { code: "4200", name: "Material & Resource Fee Revenue", type: "Revenue", subtype: "Operating", entity: "all", system: false, description: "Revenue from course materials" },
-  { code: "4300", name: "Qualification Registration Revenue", type: "Revenue", subtype: "Operating", entity: "all", system: false, description: "Revenue from student qualification/award body registrations" },
   { code: "4900", name: "Other Income", type: "Revenue", subtype: "Non-operating", entity: "all", system: false, description: "Miscellaneous income" },
   // Expenses
   { code: "5000", name: "Salary & Staff Expense", type: "Expense", subtype: "Operating", entity: "all", system: false, description: "Employee salaries and benefits" },
