@@ -2164,8 +2164,38 @@ export default function App() {
         const jeBefore = (migrated.journalEntries || []).length;
         migrated = migrateTransactionsToJournalEntries(migrated);
         const jeAfter = (migrated.journalEntries || []).length;
+
+        // Auto-add missing COA accounts (non-destructive — only adds codes that don't exist)
+        const REQUIRED_COA = [
+          { code: "1000", name: "Cash & Bank", type: "Asset", subtype: "Current", entity: "all", system: true, description: "Cash and bank account balances" },
+          { code: "1100", name: "Accounts Receivable — Student Fees", type: "Asset", subtype: "Current", entity: "all", system: true, description: "Outstanding student fee balances" },
+          { code: "1200", name: "Prepaid Expenses", type: "Asset", subtype: "Current", entity: "all", system: false, description: "Expenses paid in advance" },
+          { code: "2000", name: "Accounts Payable", type: "Liability", subtype: "Current", entity: "all", system: true, description: "Amounts owed to suppliers and vendors" },
+          { code: "2100", name: "Deferred Revenue (Advance Fees)", type: "Liability", subtype: "Current", entity: "all", system: true, description: "Fees received but not yet recognized" },
+          { code: "2200", name: "Agency Commission Payable", type: "Liability", subtype: "Current", entity: "all", system: true, description: "Commission owed to agencies" },
+          { code: "3000", name: "Owner's Equity / Capital", type: "Equity", subtype: "Capital", entity: "all", system: true, description: "Owner's invested capital" },
+          { code: "3100", name: "Retained Earnings", type: "Equity", subtype: "Retained", entity: "all", system: true, description: "Accumulated net income" },
+          { code: "4000", name: "Tuition Fee Revenue", type: "Revenue", subtype: "Operating", entity: "all", system: true, description: "Revenue from tuition fees" },
+          { code: "4100", name: "Registration & Application Fee Revenue", type: "Revenue", subtype: "Operating", entity: "all", system: false, description: "Registration and application fees" },
+          { code: "4200", name: "Material & Resource Fee Revenue", type: "Revenue", subtype: "Operating", entity: "all", system: false, description: "Course materials revenue" },
+          { code: "4300", name: "Qualification Fee Revenue (Award Body)", type: "Revenue", subtype: "Operating", entity: "all", system: false, description: "Qualification/award body registration revenue" },
+          { code: "4900", name: "Other Income", type: "Revenue", subtype: "Non-operating", entity: "all", system: false, description: "Miscellaneous income" },
+          { code: "5050", name: "Course Instructor Fees", type: "Expense", subtype: "Cost of Revenue", entity: "all", system: false, description: "Payments to external/part-time instructors" },
+          { code: "5300", name: "Award Body Fees", type: "Expense", subtype: "Cost of Revenue", entity: "all", system: false, description: "Fees paid to award bodies" },
+          { code: "5350", name: "Assessor & Verifier Fees", type: "Expense", subtype: "Cost of Revenue", entity: "all", system: false, description: "Payments to assessors and verifiers" },
+          { code: "5400", name: "Agency Commission Expense", type: "Expense", subtype: "Cost of Revenue", entity: "all", system: true, description: "Commission paid to agencies" },
+          { code: "5450", name: "Internal Staff Commission", type: "Expense", subtype: "Operating", entity: "all", system: false, description: "Commission/bonus for internal staff" },
+          { code: "5500", name: "Marketing & Advertising", type: "Expense", subtype: "Operating", entity: "all", system: false, description: "Advertising and promotional costs" },
+        ];
+        const existingCodes = new Set((migrated.chartOfAccounts || []).map(a => a.code));
+        const coaToAdd = REQUIRED_COA.filter(a => !existingCodes.has(a.code)).map(a => ({ ...a, id: genId("COA"), status: "Active" }));
+        if (coaToAdd.length > 0) {
+          migrated = { ...migrated, chartOfAccounts: [...(migrated.chartOfAccounts || []), ...coaToAdd] };
+          console.log(`[COA migration] Added ${coaToAdd.length} missing accounts:`, coaToAdd.map(a => a.code + " " + a.name));
+        }
+
         setData(migrated);
-        if (!stored.frameworks || stored.frameworks.length === 0 || jeAfter > jeBefore) Netlify.writeData(migrated).catch(()=>{});
+        if (!stored.frameworks || stored.frameworks.length === 0 || jeAfter > jeBefore || coaToAdd.length > 0) Netlify.writeData(migrated).catch(()=>{});
       }
     }).catch(() => {});
   }, []);
