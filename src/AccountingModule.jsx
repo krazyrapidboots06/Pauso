@@ -412,6 +412,133 @@ const FinancialSummaryTab = ({ data }) => {
 
 
 // ═══════════════════════════════════════════════════
+//  TRIAL BALANCE
+// ═══════════════════════════════════════════════════
+const TrialBalanceTab = ({ data }) => {
+  const [entity, setEntity] = useState("TH");
+  const [fromDate, setFromDate] = useState(() => new Date(new Date().getFullYear(), 0, 1).toISOString().slice(0, 10));
+  const [toDate, setToDate] = useState(() => new Date().toISOString().slice(0, 10));
+
+  const activeCurrency = getEntityCurrency(entity === "consolidated" ? "TH" : entity);
+  const fmtC = (amount) => formatEntityCurrency(amount, activeCurrency);
+
+  const tb = useMemo(() => {
+    const je = (data.journalEntries || []).filter(e =>
+      e.status === "Posted" && e.date >= fromDate && e.date <= toDate &&
+      (entity === "consolidated" || !e.entity || e.entity === entity)
+    );
+    const coa = data.chartOfAccounts || [];
+
+    // Accumulate debits/credits per account code
+    const accts = {};
+    je.forEach(entry => {
+      (entry.lines || []).forEach(line => {
+        if (!accts[line.accountCode]) accts[line.accountCode] = { debit: 0, credit: 0 };
+        accts[line.accountCode].debit += Number(line.debit || 0);
+        accts[line.accountCode].credit += Number(line.credit || 0);
+      });
+    });
+
+    // Build rows sorted by code, with COA metadata
+    const rows = Object.entries(accts)
+      .map(([code, totals]) => {
+        const account = coa.find(a => a.code === code) || { code, name: code, type: "Unknown" };
+        const isDebitNormal = account.type === "Asset" || account.type === "Expense";
+        const balance = isDebitNormal ? totals.debit - totals.credit : totals.credit - totals.debit;
+        return { ...account, ...totals, balance, isDebitNormal };
+      })
+      .filter(r => r.debit > 0 || r.credit > 0)
+      .sort((a, b) => a.code.localeCompare(b.code));
+
+    const totalDebit = rows.reduce((s, r) => s + r.debit, 0);
+    const totalCredit = rows.reduce((s, r) => s + r.credit, 0);
+    const balanced = Math.abs(totalDebit - totalCredit) < 0.01;
+
+    return { rows, totalDebit, totalCredit, balanced, entryCount: je.length };
+  }, [data, entity, fromDate, toDate]);
+
+  const TYPE_COLORS = { Asset: "#378ADD", Liability: "#E24B4A", Equity: "#7F77DD", Revenue: "#1D9E75", Expense: "#BA7517", Unknown: "#94A3B8" };
+
+  return (
+    <div>
+      {/* Controls */}
+      <div style={{ display: "flex", gap: 16, marginBottom: 20, alignItems: "center", flexWrap: "wrap" }}>
+        <EntitySelector entity={entity} setEntity={setEntity} billingEntities={data.billingEntities} consolidated />
+        <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+          <div>
+            <div style={{ fontSize: 10, fontWeight: 600, color: "var(--text-secondary)", marginBottom: 2 }}>FROM</div>
+            <input type="date" value={fromDate} onChange={e => setFromDate(e.target.value)} style={{ padding: "4px 8px", border: "1px solid var(--border-default)", borderRadius: 6, fontSize: 12 }} />
+          </div>
+          <div>
+            <div style={{ fontSize: 10, fontWeight: 600, color: "var(--text-secondary)", marginBottom: 2 }}>TO</div>
+            <input type="date" value={toDate} onChange={e => setToDate(e.target.value)} style={{ padding: "4px 8px", border: "1px solid var(--border-default)", borderRadius: 6, fontSize: 12 }} />
+          </div>
+        </div>
+        <div style={{ flex: 1 }} />
+        <span style={{ fontSize: 12, color: "var(--text-muted)" }}>{tb.entryCount} journal entries</span>
+        <div style={{
+          padding: "5px 12px", borderRadius: 8, fontSize: 12, fontWeight: 700,
+          background: tb.balanced ? "rgba(16,185,129,0.12)" : "rgba(244,63,94,0.12)",
+          color: tb.balanced ? "var(--accent-emerald)" : "var(--accent-rose)",
+        }}>
+          {tb.balanced ? "✓ Balanced" : "⚠ Not Balanced"}
+        </div>
+      </div>
+
+      {/* Table */}
+      <div style={{ border: "1px solid var(--border-default)", borderRadius: 12, overflow: "hidden" }}>
+        {/* Header */}
+        <div style={{ display: "flex", padding: "10px 16px", background: "var(--bg-secondary)", fontSize: 11, fontWeight: 600, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.5px", borderBottom: "1px solid var(--border-default)" }}>
+          <span style={{ width: 60 }}>Code</span>
+          <span style={{ flex: 1 }}>Account</span>
+          <span style={{ width: 60, textAlign: "center" }}>Type</span>
+          <span style={{ width: 120, textAlign: "right" }}>Debit</span>
+          <span style={{ width: 120, textAlign: "right" }}>Credit</span>
+          <span style={{ width: 120, textAlign: "right" }}>Balance</span>
+        </div>
+
+        {/* Rows */}
+        {tb.rows.length === 0 ? (
+          <div style={{ padding: 30, textAlign: "center", color: "var(--text-muted)", fontSize: 13 }}>No journal entries in this period</div>
+        ) : tb.rows.map(r => (
+          <div key={r.code} style={{ display: "flex", alignItems: "center", padding: "8px 16px", fontSize: 13, borderBottom: "0.5px solid var(--border-soft)" }}>
+            <span style={{ width: 60, fontFamily: "monospace", fontSize: 12, color: "var(--text-muted)" }}>{r.code}</span>
+            <span style={{ flex: 1, fontWeight: 500 }}>{r.name}</span>
+            <span style={{ width: 60, textAlign: "center" }}>
+              <span style={{ fontSize: 10, padding: "1px 6px", borderRadius: 4, background: (TYPE_COLORS[r.type] || "#94A3B8") + "18", color: TYPE_COLORS[r.type] || "#94A3B8", fontWeight: 600 }}>{r.type}</span>
+            </span>
+            <span style={{ width: 120, textAlign: "right", fontFamily: "monospace", color: r.debit > 0 ? "var(--text-primary)" : "var(--text-muted)" }}>{fmtC(r.debit)}</span>
+            <span style={{ width: 120, textAlign: "right", fontFamily: "monospace", color: r.credit > 0 ? "var(--text-primary)" : "var(--text-muted)" }}>{fmtC(r.credit)}</span>
+            <span style={{ width: 120, textAlign: "right", fontFamily: "monospace", fontWeight: 600, color: r.balance >= 0 ? (r.isDebitNormal ? "var(--text-primary)" : "var(--accent-emerald)") : "var(--accent-rose)" }}>
+              {r.balance < 0 ? `(${fmtC(Math.abs(r.balance))})` : fmtC(r.balance)}
+            </span>
+          </div>
+        ))}
+
+        {/* Totals */}
+        {tb.rows.length > 0 && (
+          <div style={{ display: "flex", alignItems: "center", padding: "12px 16px", fontSize: 13, fontWeight: 700, background: "var(--bg-secondary)", borderTop: "2px solid var(--border-default)" }}>
+            <span style={{ width: 60 }}></span>
+            <span style={{ flex: 1 }}>TOTAL</span>
+            <span style={{ width: 60 }}></span>
+            <span style={{ width: 120, textAlign: "right", fontFamily: "monospace", color: "#1D9E75" }}>{fmtC(tb.totalDebit)}</span>
+            <span style={{ width: 120, textAlign: "right", fontFamily: "monospace", color: "#7F77DD" }}>{fmtC(tb.totalCredit)}</span>
+            <span style={{ width: 120, textAlign: "right", fontFamily: "monospace", color: tb.balanced ? "var(--accent-emerald)" : "var(--accent-rose)" }}>
+              {tb.balanced ? "✓" : fmtC(Math.abs(tb.totalDebit - tb.totalCredit))}
+            </span>
+          </div>
+        )}
+      </div>
+
+      <div style={{ marginTop: 12, padding: "10px 14px", background: "rgba(59,130,246,0.08)", border: "1px solid rgba(59,130,246,0.2)", borderRadius: 8, fontSize: 12, color: "var(--text-secondary)" }}>
+        💡 Trial Balance verifies all journal entries are balanced (Total Debit = Total Credit). Accounts show their normal balance direction — Assets/Expenses are debit-normal, Liabilities/Equity/Revenue are credit-normal.
+      </div>
+    </div>
+  );
+};
+
+
+// ═══════════════════════════════════════════════════
 //  MAIN EXPORT — Accounting Module with tabs
 // ═══════════════════════════════════════════════════
 export default function AccountingModule({ data, setData, initialTab }) {
@@ -423,12 +550,14 @@ export default function AccountingModule({ data, setData, initialTab }) {
         <button className={`btn btn-sm ${tab === "summary" ? "btn-primary" : "btn-ghost"}`} onClick={() => setTab("summary")}>📊 Financial Summary</button>
         <button className={`btn btn-sm ${tab === "journal" ? "btn-primary" : "btn-ghost"}`} onClick={() => setTab("journal")}>📒 Journal Entries</button>
         <button className={`btn btn-sm ${tab === "balanceSheet" ? "btn-primary" : "btn-ghost"}`} onClick={() => setTab("balanceSheet")}>📋 Balance Sheet</button>
+        <button className={`btn btn-sm ${tab === "trialBalance" ? "btn-primary" : "btn-ghost"}`} onClick={() => setTab("trialBalance")}>⚖️ Trial Balance</button>
         <button className={`btn btn-sm ${tab === "coa" ? "btn-primary" : "btn-ghost"}`} onClick={() => setTab("coa")}>📂 Chart of Accounts</button>
       </div>
 
       {tab === "summary" && <FinancialSummaryTab data={data} />}
       {tab === "journal" && <JournalEntryModule data={data} setData={setData} embedded />}
       {tab === "balanceSheet" && <BalanceSheetTab data={data} />}
+      {tab === "trialBalance" && <TrialBalanceTab data={data} />}
       {tab === "coa" && <ChartOfAccountsModule data={data} setData={setData} embedded />}
     </div>
   );
