@@ -3,6 +3,7 @@
 import { useState, useMemo } from "react";
 import { genId, formatCurrency } from "./utils.js";
 import { Icon, Badge, PagePanel, FileUpload } from "./components.jsx";
+import { createAutoJE } from "./JournalEntryModule.jsx";
 
 export const FeeReport = ({ data, onBack }) => {
   const [search, setSearch] = useState("");
@@ -221,11 +222,21 @@ const FeesModule = ({ data, setData, onLog, embedded }) => {
       currency: form.currency || "THB", billingEntityId: form.billingEntityId || "",
       localAmount: form.localAmount ? Number(form.localAmount) : undefined,
       fxRate: form.fxRate ? Number(form.fxRate) : undefined };
-    setData(d => ({ ...d, fees: [...d.fees, fee] }));
-    if (Number(form.paid) > 0) {
-      const txn = { id: genId("TXN"), date: form.paidDate || new Date().toISOString().slice(0,10), type: "Income", category: "Tuition", description: `${form.studentId} - ${form.description}`, amount: Number(form.paid), account: "Main Account" };
-      setData(d => ({ ...d, transactions: [...d.transactions, txn] }));
-    }
+    setData(d => {
+      let updated = { ...d, fees: [...d.fees, fee] };
+      // Legacy TXN (backward compat)
+      if (Number(form.paid) > 0) {
+        const txn = { id: genId("TXN"), date: form.paidDate || new Date().toISOString().slice(0,10), type: "Income", category: "Tuition", description: `${form.studentId} - ${form.description}`, amount: Number(form.paid), account: "Main Account" };
+        updated = { ...updated, transactions: [...updated.transactions, txn] };
+      }
+      // Auto-JE: fee assigned → Dr AR / Cr Deferred Revenue
+      updated = createAutoJE(updated, "fee_assigned", { fee, amount: fee.amount });
+      // Auto-JE: payment received (if paid > 0) → Dr Cash / Cr AR + Dr Deferred Rev / Cr Revenue
+      if (Number(form.paid) > 0) {
+        updated = createAutoJE(updated, "payment", { fee: { ...fee, paidDate: form.paidDate || new Date().toISOString().slice(0,10) }, amount: Number(form.paid) });
+      }
+      return updated;
+    });
     setModal(null);
   };
 
@@ -242,20 +253,32 @@ const FeesModule = ({ data, setData, onLog, embedded }) => {
 
   const reverseFee = (fee) => {
     if (!confirm(`Reverse payment for "${fee.description}"? This will reset the paid amount to 0 and status to Pending.`)) return;
-    setData(d => ({
-      ...d,
-      fees: d.fees.map(f => f.id === fee.id ? { ...f, paid: 0, status: "Pending", paidDate: null, method: null } : f),
-      transactions: [...d.transactions, { id: genId("TXN"), date: new Date().toISOString().slice(0,10), type: "Expense", category: "Reversal", description: `[REVERSED] ${fee.studentId} - ${fee.description}`, amount: fee.paid, account: "Main Account" }],
-    }));
+    setData(d => {
+      let updated = {
+        ...d,
+        fees: d.fees.map(f => f.id === fee.id ? { ...f, paid: 0, status: "Pending", paidDate: null, method: null } : f),
+        transactions: [...d.transactions, { id: genId("TXN"), date: new Date().toISOString().slice(0,10), type: "Expense", category: "Reversal", description: `[REVERSED] ${fee.studentId} - ${fee.description}`, amount: fee.paid, account: "Main Account" }],
+      };
+      // Auto-JE: reversal → reverse payment + reverse revenue
+      updated = createAutoJE(updated, "reversal", { fee, amount: fee.paid });
+      return updated;
+    });
     if (onLog) onLog("Reversed payment", `${fee.id} — ${fee.description} — ฿${fee.paid.toLocaleString()} reversed`);
   };
 
   const markPaid = (fee) => {
-    setData(d => ({
-      ...d,
-      fees: d.fees.map(f => f.id === fee.id ? { ...f, paid: f.amount, status: "Paid", paidDate: new Date().toISOString().slice(0,10), method: "Bank Transfer" } : f),
-      transactions: [...d.transactions, { id: genId("TXN"), date: new Date().toISOString().slice(0,10), type: "Income", category: "Tuition", description: `${fee.studentId} - ${fee.description}`, amount: fee.amount - fee.paid, account: "Main Account" }],
-    }));
+    const remaining = fee.amount - fee.paid;
+    const paidDate = new Date().toISOString().slice(0,10);
+    setData(d => {
+      let updated = {
+        ...d,
+        fees: d.fees.map(f => f.id === fee.id ? { ...f, paid: f.amount, status: "Paid", paidDate, method: "Bank Transfer" } : f),
+        transactions: [...d.transactions, { id: genId("TXN"), date: paidDate, type: "Income", category: "Tuition", description: `${fee.studentId} - ${fee.description}`, amount: remaining, account: "Main Account" }],
+      };
+      // Auto-JE: payment → Dr Cash / Cr AR + Dr Deferred Rev / Cr Revenue
+      updated = createAutoJE(updated, "payment", { fee: { ...fee, paidDate }, amount: remaining });
+      return updated;
+    });
     if (onLog) onLog("Marked fee as Paid", `${fee.id} — ${fee.description} — ฿${fee.amount.toLocaleString()}`);
   };
 
