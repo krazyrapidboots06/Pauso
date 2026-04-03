@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { Icon } from "./components.jsx";
 
 const printActivityLogPDF = (logs, dateFrom, dateTo) => {
