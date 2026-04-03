@@ -3,3 +3,41 @@
 export const genId = (prefix) => `${prefix}-${String(Date.now()).slice(-4)}${Math.random().toString(36).slice(2,5).toUpperCase()}`;
 
 export const formatCurrency = (n) => "\u0E3F" + Number(n).toLocaleString();
+
+export const printPaymentSchedulePDF = (rows, data) => {
+  const fmtCur = n => `฿${Number(n||0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})}`;
+  const printDate = new Date().toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"});
+  const rowsHtml = rows.map(row => {
+    const fees = row.upcoming;
+    if (fees.length === 0) return `<tr><td colspan="8" style="padding:10px;color:#888;font-style:italic">${row.agency.name} — all fees paid</td></tr>`;
+    return fees.map((f,i) => {
+      const stu = row.studs.find(s=>s.id===f.studentId);
+      const prog = data.programs?.find(p=>p.id===f.programId);
+      const bal = f.amount-f.paid;
+      const isFirst = i===0;
+      return `<tr style="border-bottom:0.5px solid #eee">
+        ${isFirst?`<td rowspan="${fees.length}" style="padding:8px 10px;font-weight:600;color:#333;vertical-align:top;border-right:1px solid #eee">${row.agency.name}</td>`:""}
+        <td style="padding:6px 10px;color:#333">${stu?`${stu.firstName} ${stu.lastName}`:f.studentId}</td>
+        <td style="padding:6px 10px;color:#666;font-size:12px">${prog?.name||"—"}</td>
+        <td style="padding:6px 10px">${f.description}</td>
+        <td style="padding:6px 10px;text-align:right">${fmtCur(f.amount)}</td>
+        <td style="padding:6px 10px;text-align:right;color:#16a34a">${fmtCur(f.paid)}</td>
+        <td style="padding:6px 10px;text-align:right;font-weight:600;color:${bal>0?"#d97706":"#16a34a"}">${fmtCur(bal)}</td>
+        <td style="padding:6px 10px;font-size:12px;color:${f.status==="Overdue"?"#dc2626":"#666"}">${f.dueDate||"—"} <span style="font-weight:600">${f.status}</span></td>
+      </tr>`;
+    }).join("");
+  }).join("");
+  const totalBal = rows.reduce((s,r)=>s+r.balance,0);
+  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Partner Payment Schedule</title>
+  <style>body{font-family:Arial,sans-serif;margin:0;padding:24px;color:#333}h1{font-size:20px;margin:0 0 4px}p{font-size:12px;color:#666;margin:0 0 16px}table{width:100%;border-collapse:collapse;font-size:13px}th{background:#f3f4f6;padding:8px 10px;text-align:left;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;border-bottom:1px solid #ddd}tr:hover{background:#fafafa}.total{margin-top:16px;text-align:right;font-size:14px;font-weight:600}@media print{body{padding:12px}}</style>
+  </head><body>
+  <h1>Partner Payment Schedule</h1>
+  <p>Generated: ${printDate}</p>
+  <table><thead><tr><th>Partner</th><th>Student</th><th>Program</th><th>Description</th><th style="text-align:right">Amount</th><th style="text-align:right">Paid</th><th style="text-align:right">Balance</th><th>Due / Status</th></tr></thead>
+  <tbody>${rowsHtml}</tbody></table>
+  <div class="total">Total Outstanding: ${fmtCur(totalBal)}</div>
+  <script>window.onload=()=>{window.print();}</script></body></html>`;
+  const w = window.open("","_blank");
+  if (!w) { alert("Please allow pop-ups for this site to print the report."); return; }
+  w.document.write(html); w.document.close();
+};
