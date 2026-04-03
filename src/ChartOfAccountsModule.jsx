@@ -50,7 +50,7 @@ const DEFAULT_ACCOUNTS = [
   { code: "5050", name: "Course Instructor Fees", type: "Expense", subtype: "Cost of Revenue", entity: "all", system: false, description: "Payments to external/part-time course instructors" },
   { code: "5100", name: "Rent & Facilities", type: "Expense", subtype: "Operating", entity: "all", system: false, description: "Office and classroom rent" },
   { code: "5200", name: "Utilities", type: "Expense", subtype: "Operating", entity: "all", system: false, description: "Electricity, water, internet" },
-  { code: "5300", name: "Award Body Fees (Pearson, Cambridge)", type: "Expense", subtype: "Cost of Revenue", entity: "all", system: false, description: "Fees paid to award bodies for registrations/certifications" },
+  { code: "5300", name: "Award Body Fees", type: "Expense", subtype: "Cost of Revenue", entity: "all", system: false, description: "Fees paid to award bodies for registrations/certifications" },
   { code: "5350", name: "Assessor & Verifier Fees", type: "Expense", subtype: "Cost of Revenue", entity: "all", system: false, description: "Payments to external assessors and internal verifiers" },
   { code: "5400", name: "Agency Commission Expense", type: "Expense", subtype: "Cost of Revenue", entity: "all", system: true, description: "Commission paid to recruitment agencies" },
   { code: "5450", name: "Internal Staff Commission", type: "Expense", subtype: "Operating", entity: "all", system: false, description: "Commission/bonus paid to internal staff for student recruitment" },

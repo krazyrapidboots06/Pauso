@@ -5,6 +5,15 @@ import { genId, formatCurrency } from "./utils.js";
 import { Icon, Badge, PagePanel, FileUpload } from "./components.jsx";
 import { createAutoJE } from "./JournalEntryModule.jsx";
 
+const FEE_TYPES = [
+  { value: "Tuition", label: "Tuition Fee" },
+  { value: "Registration", label: "Registration Fee" },
+  { value: "Application Fee", label: "Application Fee" },
+  { value: "Material Fee", label: "Material Fee" },
+  { value: "Qualification Fee", label: "Qualification Fee (Award Body)" },
+  { value: "Other Income", label: "Other Fee" },
+];
+
 const FeesModule = ({ data, setData, onLog, embedded }) => {
   const [search, setSearch] = useState(""); const [statusFilter, setStatusFilter] = useState("All");
   const [modal, setModal] = useState(null); const [form, setForm] = useState({});
@@ -47,12 +56,12 @@ const FeesModule = ({ data, setData, onLog, embedded }) => {
     return data.students.filter(s => `${s.id} ${s.firstName} ${s.lastName}`.toLowerCase().includes(q));
   }, [data.students, studentSearch]);
 
-  const openAdd = () => { setForm({ studentId:"",description:"",amount:"",currency:"THB",billingEntityId:"",localAmount:"",fxRate:"",paid:"0",dueDate:"",paidDate:"",status:"Pending",method:"",receipt:null }); setStudentSearch(""); setModal("add"); };
+  const openAdd = () => { setForm({ studentId:"",feeType:"Tuition",description:"",amount:"",currency:"THB",billingEntityId:"",localAmount:"",fxRate:"",paid:"0",dueDate:"",paidDate:"",status:"Pending",method:"",receipt:null }); setStudentSearch(""); setModal("add"); };
 
   const openEdit = (fee) => {
     setEditFee(fee);
     const be = getBillingEntity(fee) || getStudentBillingEntity(fee.studentId);
-    setForm({ studentId: fee.studentId, description: fee.description, amount: String(fee.amount), paid: String(fee.paid),
+    setForm({ studentId: fee.studentId, feeType: fee.feeType || "Tuition", description: fee.description, amount: String(fee.amount), paid: String(fee.paid),
       dueDate: fee.dueDate||"", paidDate: fee.paidDate||"", status: fee.status, method: fee.method||"", receipt: fee.receipt||null,
       currency: fee.currency || be?.currency || "THB", billingEntityId: fee.billingEntityId || be?.id || "",
       localAmount: fee.localAmount ? String(fee.localAmount) : "", fxRate: fee.fxRate ? String(fee.fxRate) : "" });
@@ -62,6 +71,7 @@ const FeesModule = ({ data, setData, onLog, embedded }) => {
 
   const save = () => {
     const fee = { ...form, id: genId("FEE"), amount: Number(form.amount), paid: Number(form.paid),
+      feeType: form.feeType || "Tuition",
       currency: form.currency || "THB", billingEntityId: form.billingEntityId || "",
       localAmount: form.localAmount ? Number(form.localAmount) : undefined,
       fxRate: form.fxRate ? Number(form.fxRate) : undefined };
@@ -69,7 +79,7 @@ const FeesModule = ({ data, setData, onLog, embedded }) => {
       let updated = { ...d, fees: [...d.fees, fee] };
       // Legacy TXN (backward compat)
       if (Number(form.paid) > 0) {
-        const txn = { id: genId("TXN"), date: form.paidDate || new Date().toISOString().slice(0,10), type: "Income", category: "Tuition", description: `${form.studentId} - ${form.description}`, amount: Number(form.paid), account: "Main Account" };
+        const txn = { id: genId("TXN"), date: form.paidDate || new Date().toISOString().slice(0,10), type: "Income", category: form.feeType || "Tuition", description: `${form.studentId} - ${form.description}`, amount: Number(form.paid), account: "Main Account" };
         updated = { ...updated, transactions: [...updated.transactions, txn] };
       }
       // Auto-JE: fee assigned → Dr AR / Cr Deferred Revenue
@@ -86,7 +96,7 @@ const FeesModule = ({ data, setData, onLog, embedded }) => {
   const saveEdit = () => {
     setData(d => ({
       ...d,
-      fees: d.fees.map(f => f.id === editFee.id ? { ...f, description: form.description, amount: Number(form.amount), paid: Number(form.paid),
+      fees: d.fees.map(f => f.id === editFee.id ? { ...f, feeType: form.feeType || "Tuition", description: form.description, amount: Number(form.amount), paid: Number(form.paid),
         dueDate: form.dueDate, paidDate: form.paidDate, status: form.status, method: form.method, receipt: form.receipt,
         currency: form.currency||"THB", billingEntityId: form.billingEntityId||"",
         localAmount: form.localAmount ? Number(form.localAmount) : undefined, fxRate: form.fxRate ? Number(form.fxRate) : undefined } : f),
@@ -116,7 +126,7 @@ const FeesModule = ({ data, setData, onLog, embedded }) => {
       let updated = {
         ...d,
         fees: d.fees.map(f => f.id === fee.id ? { ...f, paid: f.amount, status: "Paid", paidDate, method: "Bank Transfer" } : f),
-        transactions: [...d.transactions, { id: genId("TXN"), date: paidDate, type: "Income", category: "Tuition", description: `${fee.studentId} - ${fee.description}`, amount: remaining, account: "Main Account" }],
+        transactions: [...d.transactions, { id: genId("TXN"), date: paidDate, type: "Income", category: fee.feeType || "Tuition", description: `${fee.studentId} - ${fee.description}`, amount: remaining, account: "Main Account" }],
       };
       // Auto-JE: payment → Dr Cash / Cr AR + Dr Deferred Rev / Cr Revenue
       updated = createAutoJE(updated, "payment", { fee: { ...fee, paidDate }, amount: remaining });
@@ -152,7 +162,7 @@ const FeesModule = ({ data, setData, onLog, embedded }) => {
             <td style={{fontWeight:600,color:"var(--text-primary)"}}>{f.id}</td>
             <td>{f.student ? `${f.student.firstName} ${f.student.lastName}` : f.studentId}</td>
             <td style={{fontSize:12,color:"var(--text-secondary)"}}>{data.programs?.find(p=>p.id===f.programId)?.name||"—"}</td>
-            <td>{f.description}</td>
+            <td>{f.feeType && f.feeType !== "Tuition" && <span style={{fontSize:10,padding:"1px 6px",borderRadius:4,background:f.feeType==="Qualification Fee"?"#EEEDFE":"#E6F1FB",color:f.feeType==="Qualification Fee"?"#534AB7":"#185FA5",fontWeight:600,marginRight:6}}>{f.feeType}</span>}{f.description}</td>
             <td className="text-right" style={{fontWeight:600}}>
               {f.currency && f.currency !== "THB" ? <><span style={{fontSize:11,color:"var(--text-muted)",marginRight:3}}>{f.currency}</span>{Number(f.amount).toLocaleString()}</> : formatCurrency(f.amount)}
               {f.localAmount && f.currency !== "USD" ? <div style={{fontSize:10,color:"var(--text-muted)"}}>≈ USD {Number(f.localAmount).toLocaleString()}</div> : null}
@@ -216,7 +226,8 @@ const FeesModule = ({ data, setData, onLog, embedded }) => {
                 </div>
               </div>
             </div>
-            <div className="form-group full"><label>Description</label><input value={form.description} onChange={e=>setForm(f=>({...f,description:e.target.value}))} placeholder="e.g. Tuition Fee - Term 1" /></div>
+            <div className="form-group"><label>Fee Type</label><select value={form.feeType||"Tuition"} onChange={e=>{setForm(f=>({...f,feeType:e.target.value,description:f.description||e.target.options[e.target.selectedIndex].text}))}}>{FEE_TYPES.map(t=><option key={t.value} value={t.value}>{t.label}</option>)}</select></div>
+            <div className="form-group"><label>Description</label><input value={form.description} onChange={e=>setForm(f=>({...f,description:e.target.value}))} placeholder="e.g. Term 1 — HND Business Level 5" /></div>
             <div className="form-group">
               <label>Amount ({form.currency||"THB"})</label>
               <input type="number" value={form.amount} onChange={e=>{
@@ -291,7 +302,8 @@ const FeesModule = ({ data, setData, onLog, embedded }) => {
                 </div>
               </div>
             </div>
-            <div className="form-group full"><label>Description</label><input value={form.description} onChange={e=>setForm(f=>({...f,description:e.target.value}))} placeholder="e.g. Tuition Fee - Term 1" /></div>
+            <div className="form-group"><label>Fee Type</label><select value={form.feeType||"Tuition"} onChange={e=>{setForm(f=>({...f,feeType:e.target.value,description:f.description||e.target.options[e.target.selectedIndex].text}))}}>{FEE_TYPES.map(t=><option key={t.value} value={t.value}>{t.label}</option>)}</select></div>
+            <div className="form-group"><label>Description</label><input value={form.description} onChange={e=>setForm(f=>({...f,description:e.target.value}))} placeholder="e.g. Term 1 — HND Business Level 5" /></div>
             <div className="form-group">
               <label>Amount ({form.currency||"THB"})</label>
               <input type="number" value={form.amount} onChange={e=>{

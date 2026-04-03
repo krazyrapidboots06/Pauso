@@ -26,7 +26,7 @@ let _saveTimeout = null;
 
 const defaultData = () => ({
   awardBodies: [
-    { id: "AWB-001", name: "Pearson (Edexcel)", contact: "Pearson Support", email: "support@pearson.com", status: "Active",
+    { id: "AWB-001", name: "Award Body 1", contact: "Support", email: "support@awardbody1.com", status: "Active",
       requiredDocs: [
         { id: "passport", label: "Passport / National ID", required: true, hint: "Clear copy of photo page" },
         { id: "education", label: "Highest Education Certificate", required: true, hint: "High school diploma or equivalent" },
@@ -34,7 +34,7 @@ const defaultData = () => ({
         { id: "reference", label: "Reference Letter", required: false, hint: "From employer or previous school" },
       ]
     },
-    { id: "AWB-002", name: "Cambridge Assessment", contact: "Cambridge Support", email: "support@cambridgeassessment.org", status: "Active",
+    { id: "AWB-002", name: "Award Body 2", contact: "Support", email: "support@awardbody2.com", status: "Active",
       requiredDocs: [
         { id: "passport", label: "Passport / National ID", required: true, hint: "Clear copy of photo page" },
         { id: "education", label: "Highest Education Certificate", required: true, hint: "Bachelor\'s degree or equivalent" },
@@ -138,7 +138,7 @@ const defaultData = () => ({
     { id: "COA-024", code: "5050", name: "Course Instructor Fees", type: "Expense", subtype: "Cost of Revenue", entity: "all", system: false, description: "Payments to external/part-time course instructors", status: "Active" },
     { id: "COA-008", code: "5100", name: "Rent & Facilities", type: "Expense", subtype: "Operating", entity: "all", system: false, description: "Office and classroom rent", status: "Active" },
     { id: "COA-009", code: "5200", name: "Utilities", type: "Expense", subtype: "Operating", entity: "all", system: false, description: "Electricity, water, internet", status: "Active" },
-    { id: "COA-010", code: "5300", name: "Award Body Fees (Pearson, Cambridge)", type: "Expense", subtype: "Cost of Revenue", entity: "all", system: false, description: "Fees paid to award bodies for registrations/certifications", status: "Active" },
+    { id: "COA-010", code: "5300", name: "Award Body Fees", type: "Expense", subtype: "Cost of Revenue", entity: "all", system: false, description: "Fees paid to award bodies for registrations/certifications", status: "Active" },
     { id: "COA-025", code: "5350", name: "Assessor & Verifier Fees", type: "Expense", subtype: "Cost of Revenue", entity: "all", system: false, description: "Payments to external assessors and internal verifiers", status: "Active" },
     { id: "COA-012", code: "5400", name: "Agency Commission Expense", type: "Expense", subtype: "Cost of Revenue", entity: "all", system: true, description: "Commission paid to recruitment agencies", status: "Active" },
     { id: "COA-026", code: "5450", name: "Internal Staff Commission", type: "Expense", subtype: "Operating", entity: "all", system: false, description: "Commission/bonus paid to internal staff for student recruitment", status: "Active" },
