@@ -47,3 +47,66 @@ export const PagePanel = ({ title, onClose, children, footer }) => (
   </div>
 );
 
+
+export const FileUpload = ({ files = [], onChange, accept, multiple = true, label = "Documents", hint = "PDF, Images, Word docs up to 5MB", uploadPrefix = "files" }) => {
+  const [dragover, setDragover] = useState(false);
+  const [uploading, setUploading] = useState(false);
+
+  const handleFiles = async (fileList) => {
+    setUploading(true);
+    const newFiles = [];
+    for (const file of Array.from(fileList)) {
+      if (file.size > 5 * 1024 * 1024) { alert(`${file.name} exceeds 5MB limit`); continue; }
+      try {
+        const key = `${uploadPrefix}/${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g,"_")}`;
+        const result = await Netlify.uploadFile(file, key);
+        newFiles.push({ key: result.key || key, name: file.name, size: file.size, uploadedAt: new Date().toISOString(), type: file.type });
+      } catch (e) {
+        alert(`Upload failed for ${file.name}: ${e.message}`);
+      }
+    }
+    onChange(multiple ? [...files, ...newFiles] : newFiles.slice(0, 1));
+    setUploading(false);
+  };
+
+  const removeFile = (idx) => onChange(files.filter((_, i) => i !== idx));
+
+  return (
+    <div>
+      <label style={{ fontSize: 13, color: "var(--text-secondary)", fontWeight: 500, display: "block", marginBottom: 6 }}>{label}</label>
+      <div
+        className={`file-upload-zone${dragover ? " dragover" : ""}`}
+        onDragOver={e => { e.preventDefault(); setDragover(true); }}
+        onDragLeave={() => setDragover(false)}
+        onDrop={e => { e.preventDefault(); setDragover(false); handleFiles(e.dataTransfer.files); }}
+      >
+        <input type="file" accept={accept} multiple={multiple} onChange={e => { handleFiles(e.target.files); e.target.value = ""; }} disabled={uploading} />
+        <div className="upload-icon">{uploading ? <span className="spin"><Icon name="sync" size={24} /></span> : <Icon name="upload" size={24} />}</div>
+        <div className="upload-text">{uploading ? "Uploading..." : "Drop files here or click to browse"}</div>
+        <div className="upload-hint"><Icon name="cloud" size={12} /> {hint} — saved to Netlify Blobs</div>
+      </div>
+      {files.length > 0 && (
+        <div className="file-list">
+          {files.map((f, i) => {
+            const fileUrl = f.key ? Netlify.getFileUrl(f.key) : f.url || null;
+            return (
+              <div key={i} className="file-item">
+                <div className="file-icon"><Icon name="file" size={20} /></div>
+                <div className="file-info">
+                  <div className="file-name">{f.name}</div>
+                  <div className="file-size">{formatFileSize(f.size)} &bull; {f.uploadedAt ? new Date(f.uploadedAt).toLocaleDateString() : "Just now"}</div>
+                </div>
+                <div className="file-actions">
+                  {fileUrl && <a href={fileUrl} target="_blank" rel="noopener noreferrer" className="btn-icon" title="View file"><Icon name="eye" size={14} /></a>}
+                  {fileUrl && <a href={fileUrl} download={f.name} className="btn-icon" title="Download" style={{color:"var(--accent-blue)"}}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></a>}
+                  <button className="btn-icon" onClick={() => removeFile(i)} style={{ color: "var(--accent-rose)" }} title="Remove"><Icon name="trash" size={14} /></button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+};
+
