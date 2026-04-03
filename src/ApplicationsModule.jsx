@@ -4,7 +4,7 @@ import { useState } from "react";
 import { genId } from "./utils.js";
 import { Icon } from "./components.jsx";
 
-// Forms sync goes through server-side Netlify Function (/api/forms)
+// Forms sync goes through server-side Netlify Function
 
 export default function ApplicationsModule({ data, setData, onEmail, embedded }) {
   const [search, setSearch] = useState("");
@@ -167,7 +167,7 @@ export default function ApplicationsModule({ data, setData, onEmail, embedded })
   const fetchFromNetlify = async () => {
     setFetching(true);
     try {
-      const res = await fetch("/api/forms");
+      const res = await fetch("/.netlify/functions/forms");
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
         throw new Error(err.error || `Sync failed: ${res.status}`);
