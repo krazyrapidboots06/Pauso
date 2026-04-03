@@ -4,6 +4,7 @@ import { useState, useMemo } from "react";
 import { formatCurrency, printPaymentSchedulePDF } from "./utils.js";
 import { Icon, Badge } from "./components.jsx";
 import { FeeReport, StudentPaymentReport } from "./FinanceModule.jsx";
+import { LOGO_B64 } from "./logos.js";
 
 const generateTranscript = (student, enrollment, data) => {
   // Find program: prefer enrollment.programId, fall back to first result's programId
@@ -179,8 +180,11 @@ const TranscriptModule = ({ data, onBack }) => {
   const handleDownload = (row) => {
     const key = row.student.id + row.enrollment.programId;
     setDownloading(key);
-    // generateTranscript now calls getBuffer with a callback — clear state after a short delay
-    generateTranscript(row.student, row.enrollment, data);
+    try {
+      generateTranscript(row.student, row.enrollment, data);
+    } catch (e) {
+      console.error("Transcript generation failed:", e);
+    }
     setTimeout(() => setDownloading(null), 2000);
   };
 
