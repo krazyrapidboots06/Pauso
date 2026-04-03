@@ -4,6 +4,8 @@ import { useState, useMemo } from "react";
 import { genId, formatCurrency } from "./utils.js";
 import { Icon, Badge, PagePanel, FileUpload } from "./components.jsx";
 import { createAutoJE } from "./JournalEntryModule.jsx";
+import ChartOfAccountsModule from "./ChartOfAccountsModule.jsx";
+import AccountingModule from "./AccountingModule.jsx";
 
 export const FeeReport = ({ data, onBack }) => {
   const [search, setSearch] = useState("");
@@ -730,35 +732,7 @@ This will create a counter-entry to cancel this transaction.`)) return;
 
       {/* ── Chart of Accounts ── */}
       {tab === "coa" && (
-        <div>
-          <div style={{display:"flex",justifyContent:"flex-end",marginBottom:16}}>
-            <button className="btn btn-primary" onClick={openAddCOA}><Icon name="plus" size={16}/>Add Account</button>
-          </div>
-          {COA_TYPES.map(type => {
-            const accounts = scopedCOA.filter(c=>c.type===type);
-            if (accounts.length===0) return null;
-            return (
-              <div key={type} className="card" style={{marginBottom:16}}>
-                <div className="card-header"><h3>{type}</h3><span style={{fontSize:12,color:"var(--text-muted)"}}>{accounts.length} account(s)</span></div>
-                <div className="table-wrap"><table><thead><tr><th>Code</th><th>Account Name</th><th>Entity</th><th>Status</th><th></th></tr></thead><tbody>
-                  {accounts.sort((a,b)=>a.code.localeCompare(b.code)).map(c=>{
-                    const ent = billingEntities.find(e=>e.id===c.billingEntityId);
-                    return (
-                      <tr key={c.id}>
-                        <td style={{fontWeight:600,color:"var(--accent-blue)"}}>{c.code}</td>
-                        <td style={{color:"var(--text-primary)"}}>{c.name}</td>
-                        <td style={{fontSize:11,color:"var(--text-muted)"}}>{ent?.name||"Shared"}</td>
-                        <td><Badge type={c.status?.toLowerCase()||"active"}>{c.status||"Active"}</Badge></td>
-                        <td><button className="btn-icon" onClick={()=>removeCOA(c.id)} style={{color:"var(--accent-rose)"}}><Icon name="trash" size={14}/></button></td>
-                      </tr>
-                    );
-                  })}
-                </tbody></table></div>
-              </div>
-            );
-          })}
-          {scopedCOA.length===0&&<div className="card"><div className="card-body"><div className="empty-state">No accounts yet — add your first account</div></div></div>}
-        </div>
+        <ChartOfAccountsModule data={data} setData={setData} embedded />
       )}
 
       {/* ── P&L Statement ── */}
@@ -930,16 +904,7 @@ This will create a counter-entry to cancel this transaction.`)) return;
           </div>
         </PagePanel>
       )}
-      {modal === "addCOA" && (
-        <PagePanel title="Add Account" onClose={()=>setModal(null)} footer={<><button className="btn btn-ghost" onClick={()=>setModal(null)}>Cancel</button><button className="btn btn-primary" onClick={saveCOA} disabled={!coaForm.code||!coaForm.name}>Save</button></>}>
-          <div className="form-grid">
-            <div className="form-group"><label>Account Code</label><input value={coaForm.code} onChange={e=>setCoaForm(f=>({...f,code:e.target.value}))} placeholder="e.g. 6000"/></div>
-            <div className="form-group"><label>Account Type</label><select value={coaForm.type} onChange={e=>setCoaForm(f=>({...f,type:e.target.value}))}>{COA_TYPES.map(t=><option key={t}>{t}</option>)}</select></div>
-            <div className="form-group full"><label>Account Name</label><input value={coaForm.name} onChange={e=>setCoaForm(f=>({...f,name:e.target.value}))} placeholder="e.g. Insurance Expense"/></div>
-            <div className="form-group full"><label>Billing Entity <span style={{fontWeight:400,color:"var(--text-muted)"}}>optional — leave blank for shared accounts</span></label><select value={coaForm.billingEntityId||""} onChange={e=>setCoaForm(f=>({...f,billingEntityId:e.target.value}))}><option value="">Shared (all entities)</option>{billingEntities.map(e=><option key={e.id} value={e.id}>{e.name}</option>)}</select></div>
-          </div>
-        </PagePanel>
-      )}
+      {/* addCOA modal removed — COA management now handled by ChartOfAccountsModule */}
     </div>
   );
 }
@@ -1131,10 +1096,12 @@ export default function FinanceAccountingModule({ data, setData, onLog, initialT
         <div style={{display:"flex",gap:4}}>
           <button className={`btn btn-sm ${tab==="fees"?"btn-primary":"btn-ghost"}`} onClick={()=>setTab("fees")}>💵 Fee Management</button>
           <button className={`btn btn-sm ${tab==="finance"?"btn-primary":"btn-ghost"}`} onClick={()=>setTab("finance")}>📊 Finance & Ledger</button>
+          <button className={`btn btn-sm ${tab==="accounting"?"btn-primary":"btn-ghost"}`} onClick={()=>setTab("accounting")}>📒 Accounting</button>
         </div>
       </div>
       {tab==="fees"&&<FeesModule data={data} setData={setData} onLog={onLog} embedded />}
       {tab==="finance"&&<FinanceModule data={data} setData={setData} embedded />}
+      {tab==="accounting"&&<AccountingModule data={data} setData={setData} />}
     </div>
   );
 }
