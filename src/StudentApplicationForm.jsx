@@ -7,6 +7,25 @@ import { LOGO_BLUE } from "./logos.js";
 const STRIPE_HK_PK = localStorage.getItem("stripePk") || "";
 const STRIPE_TH_PK = "pk_live_51OGzYtE9jVF3WdmlpJSPdinHa6yZBM4Dj4hwiBDHRRXsou6SZXNqTsOXXivzsSVKyi9eUvc1dRPQnW0FRg4zgOlU00xKDlM2n1";
 
+// ── Reusable field wrapper (extracted from App.jsx) ──
+const ApplyField = ({ label, req, error, children }) => (
+  <div style={{ display: "flex", flexDirection: "column", gap: 5, marginBottom: 14 }}>
+    <label style={{ fontSize: 12, fontWeight: 600, color: "#64748B", textTransform: "uppercase", letterSpacing: "0.5px" }}>
+      {label}{req && <span style={{ color: "#F43F5E" }}> *</span>}
+    </label>
+    {children}
+    {error && <span style={{ fontSize: 11, color: "#F43F5E" }}>{error}</span>}
+  </div>
+);
+
+const applyInputStyle = {
+  padding: "11px 14px", background: "#fff", border: "1.5px solid #E2E8F0",
+  borderRadius: 8, color: "#1E293B", fontSize: 14, fontFamily: "Arial, Helvetica, sans-serif",
+  width: "100%", boxSizing: "border-box", outline: "none", transition: "border-color 0.15s",
+};
+const applyOnFocus = e => { e.target.style.borderColor = "#3B82F6"; };
+const applyOnBlur  = e => { e.target.style.borderColor = "#E2E8F0"; };
+
 export default function StudentApplicationForm({ programs, awardBodies, billingEntities, onClose }) {
   const [step, setStep] = useState(1);
   const [submitting, setSubmitting] = useState(false);
