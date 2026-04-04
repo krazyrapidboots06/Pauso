@@ -542,7 +542,6 @@ const fetchClientIP = async () => {
   } catch { return "unknown"; }
 };
 
-const DEFAULT_PASSWORD = "Advex@d204";
 const SUPERADMIN_EMAILS = ["alex@advex.ac.th","tommy@advex.ac.th","technology@campus.advex.ac.th","willy@advex.ac.th"];
 const ALLOWED_DOMAINS = ["advex.ac.th","campus.advex.ac.th","advex.com.hk","lms.advex.ac.th","geomatika.edu.my"];
 
@@ -1138,7 +1137,6 @@ export default function App() {
       let appData = stored || defaultData();
       if (!stored) await Netlify.writeData(appData);
 
-      appData = await ensureDefaultPasswords(appData);
 
       const userRecord = appData.users?.find(u => u.email?.toLowerCase() === email.toLowerCase());
       if (!userRecord) throw new Error("No account found for " + email);
@@ -1173,25 +1171,6 @@ export default function App() {
     }
     setLoading(false);
   }
-  // Ensure all superadmins have the default password hash set
-  const ensureDefaultPasswords = async (appData) => {
-    const defaultHash = await hashPassword(DEFAULT_PASSWORD);
-    let changed = false;
-    const users = (appData.users || []).map(u => {
-      if (!u.passwordHash) {
-        changed = true;
-        return { ...u, passwordHash: defaultHash, passwordIsDefault: true };
-      }
-      return u;
-    });
-    if (changed) {
-      const updated = { ...appData, users };
-      await Netlify.writeData(updated);
-      return updated;
-    }
-    return appData;
-  };
-
   const logout = () => {
     if (user) addLog(user.email, user.role, "logout", "Signed out", "");
     Auth.signOut();
