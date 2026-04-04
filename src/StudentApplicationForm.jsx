@@ -711,8 +711,11 @@ export default function StudentApplicationForm({ programs, awardBodies, billingE
         {step === 5 && (
           <div>
             <div style={{ marginBottom: 24 }}>
-              <h2 style={{ fontSize: 22, fontWeight: 700, color: "#1E293B", marginBottom: 4 }}>Application Fee Payment</h2>
-              <p style={{ fontSize: 14, color: "#64748B" }}>Pay the application fee to complete your submission.</p>
+              <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 8 }}>
+                <h2 style={{ fontSize: 22, fontWeight: 700, color: "#1E293B", margin: 0 }}>Application Fee Payment</h2>
+                <span style={{ background: "#FEE2E2", color: "#B91C1C", fontSize: 11, fontWeight: 700, padding: "3px 10px", borderRadius: 20, border: "1px solid #FECACA", whiteSpace: "nowrap" }}>Required</span>
+              </div>
+              <p style={{ fontSize: 14, color: "#64748B", margin: 0 }}>Payment must be completed to submit your application. Choose one of the methods below.</p>
             </div>
 
             {/* Fee banner */}
@@ -765,6 +768,15 @@ export default function StudentApplicationForm({ programs, awardBodies, billingE
                     </div>
                   ))}
                 </div>
+
+                {/* Prompt if no method selected */}
+                {!payMethod && (
+                  <div style={{ textAlign: "center", padding: "20px", background: "#F8FAFC", borderRadius: 12, border: "2px dashed #E2E8F0", marginBottom: 16 }}>
+                    <div style={{ fontSize: 32, marginBottom: 8 }}>👆</div>
+                    <div style={{ fontSize: 14, fontWeight: 600, color: "#64748B" }}>Select a payment method above to continue</div>
+                    <div style={{ fontSize: 12, color: "#94A3B8", marginTop: 4 }}>Payment is required to submit your application</div>
+                  </div>
+                )}
 
                 {/* Stripe Card */}
                 {payMethod === "card" && (
