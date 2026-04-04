@@ -692,7 +692,10 @@ const sendEmail = async (type, application, data, extra = {}) => {
       .map(u => u.email)
       .filter(Boolean);
 
-    const recipients = [...new Set([...toAlways, ...staffEmails, ...partnerEmails, ...subEmails])];
+    // Include applicant's own email if available
+    const applicantEmail = application.email ? [application.email] : [];
+
+    const recipients = [...new Set([...toAlways, ...applicantEmail, ...staffEmails, ...partnerEmails, ...subEmails])];
 
     // Build missing docs list from award body
     const awardBody = data.awardBodies?.find(a => a.id === application.awardBodyId);

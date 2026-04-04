@@ -632,6 +632,7 @@ export default function ApplicationsModule({ data, setData, onEmail, embedded })
                 {step === 1 && (
                   <>
                     {onEmail && <button className="btn btn-sm btn-ghost" style={{ fontSize:11,color:"var(--accent-amber)" }} onClick={()=>onEmail("docs_missing",app)}>⚠ Docs Reminder</button>}
+                    {onEmail && <button className="btn btn-sm btn-ghost" style={{ fontSize:11,color:"var(--accent-emerald)" }} onClick={()=>onEmail("docs_complete",app)}>✓ Docs Complete</button>}
                     <button className="btn btn-sm btn-ghost" style={{ fontSize:11 }} onClick={()=>printAcceptanceLetter({...app,docChecklist,reviewDecision,reviewComment})}>🖨 Acceptance Letter PDF</button>
                     <div style={{ flex:1 }}/>
                     <button className="btn-icon" onClick={() => deleteApp(app.id)} style={{ color:"var(--accent-rose)" }}><Icon name="trash" size={15}/></button>
