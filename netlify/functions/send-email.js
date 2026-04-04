@@ -329,6 +329,7 @@ export default async (req, context) => {
       },
       body: JSON.stringify({
         from: FROM,
+        reply_to: "admission@advex.ac.th",
         to: recipients,
         subject,
         html,
