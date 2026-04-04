@@ -22,7 +22,7 @@ export default async (req, context) => {
     return new Response(JSON.stringify({ error: "Invalid JSON body" }), { status: 400 });
   }
 
-  const { type, application, recipients, staffEmails, partnerEmails, missingDocs, receivedDocs, reviewNote } = body;
+  const { type, application, recipients, staffEmails, partnerEmails, missingDocs, receivedDocs, reviewNote, agencyInfo } = body;
 
   if (!type || !application || !recipients || recipients.length === 0) {
     return new Response(JSON.stringify({ error: "Missing required fields" }), { status: 400 });
@@ -252,6 +252,60 @@ export default async (req, context) => {
           <li>Enter your email address</li>
           <li>Upload your documents</li>
         </ol>
+
+        <div style="margin-top:24px;padding-top:16px;border-top:1px solid #E2E8F0;font-size:13px;color:#64748B">
+          Questions? Contact us at <a href="mailto:admission@advex.ac.th" style="color:#3B82F6">admission@advex.ac.th</a>
+        </div>
+      </div>
+      ${footer}
+    </div>`;
+  }
+
+  else if (type === "application_confirmation_agent") {
+    subject = `Your Application to ADVEX — ${program} (${awardBody})`;
+    const partnerName = agencyInfo?.name || application.agencyName || "your collaborative partner";
+    const contactPerson = agencyInfo?.contact || "";
+    const contactEmail = agencyInfo?.email || (partnerEmails && partnerEmails.length > 0 ? partnerEmails[0] : "");
+    const contactPhone = agencyInfo?.phone || "";
+
+    const contactLines = [
+      contactPerson ? `<strong>${contactPerson}</strong>` : "",
+      contactEmail ? `<a href="mailto:${contactEmail}" style="color:#3B82F6">${contactEmail}</a>` : "",
+      contactPhone ? `<a href="tel:${contactPhone.replace(/\s/g,"")}" style="color:#3B82F6">${contactPhone}</a>` : "",
+    ].filter(Boolean).join(" · ");
+
+    html = `<div style="${baseStyle}">
+      <div style="${headerBg}">
+        <div style="color:#fff;font-size:20px;font-weight:700">Application Received</div>
+        <div style="color:#93C5FD;font-size:13px;margin-top:4px">Thank you for applying to ADVEX Management School</div>
+      </div>
+      <div style="${bodyPad}">
+        <div style="font-size:18px;font-weight:700;margin-bottom:16px">Dear ${application.firstName},</div>
+        <p style="font-size:14px;color:#475569;line-height:1.7;margin:0 0 20px">
+          Your application for <strong>${program} (${awardBody})</strong> has been received and is now under review.
+        </p>
+
+        <table style="width:100%;border-collapse:collapse;margin-bottom:20px">
+          ${infoRow("Program", `${program} (${awardBody})`)}
+          ${infoRow("Intake", intake)}
+          ${infoRow("Submitted via", `ADVEX Collaborative Partner (${partnerName})`)}
+        </table>
+
+        <div style="padding:16px 20px;background:#EFF6FF;border:1px solid #BFDBFE;border-radius:10px;margin-bottom:20px">
+          <div style="font-size:14px;font-weight:600;color:#1E40AF;margin-bottom:8px">📋 Document submission</div>
+          <p style="font-size:13px;color:#475569;line-height:1.7;margin:0 0 10px">
+            If any additional documents are required, please submit them through your ADVEX Collaborative Partner <strong>${partnerName}</strong>. Your collaborative partner will upload them to our system on your behalf.
+          </p>
+          ${contactLines ? `<div style="font-size:13px;color:#1E40AF;margin-top:8px;padding-top:8px;border-top:1px solid #BFDBFE">Contact: ${contactLines}</div>` : ""}
+        </div>
+
+        ${missingDocs && missingDocs.length > 0 ? `
+        <div style="padding:14px 16px;background:#FFFBEB;border:1px solid #FDE68A;border-radius:8px;margin-bottom:20px">
+          <div style="font-size:13px;font-weight:600;color:#92400E;margin-bottom:6px">⚠ Documents still required</div>
+          <ul style="margin:0;padding-left:18px;color:#78350F;font-size:13px;line-height:1.8">
+            ${missingDocs.map(d => `<li>${d}</li>`).join("")}
+          </ul>
+        </div>` : ""}
 
         <div style="margin-top:24px;padding-top:16px;border-top:1px solid #E2E8F0;font-size:13px;color:#64748B">
           Questions? Contact us at <a href="mailto:admission@advex.ac.th" style="color:#3B82F6">admission@advex.ac.th</a>

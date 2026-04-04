@@ -720,10 +720,23 @@ const sendEmail = async (type, application, data, extra = {}) => {
       }
       // Student confirmation → applicant only
       if (application.email) {
+        const isViaAgent = !!application.agencyName;
         await fetch("/api/send-email", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ type: "application_confirmation", application, recipients: [application.email], staffEmails: [], partnerEmails: [], missingDocs, receivedDocs, reviewNote: "" }),
+          body: JSON.stringify({
+            type: isViaAgent ? "application_confirmation_agent" : "application_confirmation",
+            application,
+            recipients: [application.email],
+            staffEmails: [], partnerEmails: partnerEmails,
+            missingDocs, receivedDocs, reviewNote: "",
+            agencyInfo: isViaAgent && partnerAgency ? {
+              name: partnerAgency.name || "",
+              contact: partnerAgency.contact || "",
+              email: partnerAgency.email || "",
+              phone: partnerAgency.phone || "",
+            } : null,
+          }),
         });
       }
     } else {
