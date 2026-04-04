@@ -199,8 +199,46 @@ export default function StudentsModule({ data, setData, onLog, embedded }) {
       setData(d => ({ ...d, students: [...d.students, student], fees: [...(d.fees||[]), ...newFees] }));
       if (onLog) onLog("Added student", `${studentBase.firstName} ${studentBase.lastName} (${studentId})`);
     } else {
-      setData(d => ({ ...d, students: d.students.map(s => s.id === selected.id ? { ...s, ...studentBase } : s) }));
-      if (onLog) onLog("Edited student", `${studentBase.firstName} ${studentBase.lastName} (${selected.id})`);
+      const oldStatus = selected.status;
+      const newStatus = studentBase.status;
+      const studentId = selected.id;
+      const studentName = `${studentBase.firstName} ${studentBase.lastName}`;
+
+      // Auto-cancel unpaid fees when student is Withdrawn
+      if (newStatus === "Withdrawn" && oldStatus !== "Withdrawn") {
+        const unpaidStatuses = ["Pending", "Overdue", "Partial"];
+        const unpaidFees = (data.fees || []).filter(f => f.studentId === studentId && unpaidStatuses.includes(f.status));
+        if (unpaidFees.length > 0) {
+          const cancelledTotal = unpaidFees.reduce((s, f) => s + (Number(f.amount || 0) - Number(f.paid || 0)), 0);
+          setData(d => ({
+            ...d,
+            students: d.students.map(s => s.id === studentId ? { ...s, ...studentBase } : s),
+            fees: (d.fees || []).map(f => f.studentId === studentId && unpaidStatuses.includes(f.status)
+              ? { ...f, status: "Cancelled", cancelledAt: new Date().toISOString().slice(0, 10), cancelReason: "Student withdrawn" }
+              : f)
+          }));
+          if (onLog) onLog("Student withdrawn — fees cancelled", `${studentName}: ${unpaidFees.length} fee(s) cancelled, outstanding ${cancelledTotal.toLocaleString()}`);
+          alert(`${studentName} marked as Withdrawn.\n\n${unpaidFees.length} unpaid fee(s) have been automatically cancelled (total outstanding: ${cancelledTotal.toLocaleString()}).\n\nPaid fees are not affected.`);
+        } else {
+          setData(d => ({ ...d, students: d.students.map(s => s.id === studentId ? { ...s, ...studentBase } : s) }));
+          if (onLog) onLog("Student withdrawn", `${studentName} (no unpaid fees to cancel)`);
+        }
+      }
+      // Notify when reactivating from Withdrawn
+      else if (oldStatus === "Withdrawn" && (newStatus === "Active" || newStatus === "On Leave")) {
+        setData(d => ({ ...d, students: d.students.map(s => s.id === studentId ? { ...s, ...studentBase } : s) }));
+        if (onLog) onLog("Student reactivated", `${studentName}: ${oldStatus} → ${newStatus}`);
+        const cancelledFees = (data.fees || []).filter(f => f.studentId === studentId && f.status === "Cancelled");
+        if (cancelledFees.length > 0) {
+          alert(`${studentName} reactivated to ${newStatus}.\n\n⚠ There are ${cancelledFees.length} previously cancelled fee(s). Please review and create new fees if needed in the student's enrollment section.`);
+        }
+      }
+      // Normal status change (including On Leave, Suspended, etc.)
+      else {
+        setData(d => ({ ...d, students: d.students.map(s => s.id === studentId ? { ...s, ...studentBase } : s) }));
+        if (oldStatus !== newStatus && onLog) onLog("Student status changed", `${studentName}: ${oldStatus} → ${newStatus}`);
+        if (oldStatus === newStatus && onLog) onLog("Edited student", `${studentName} (${studentId})`);
+      }
     }
     setModal(null);
   };
@@ -233,7 +271,7 @@ export default function StudentsModule({ data, setData, onLog, embedded }) {
       {!modal && (<>
       <div className="toolbar">
         <div className="search-box"><Icon name="search" size={16} /><input placeholder="Search students..." value={search} onChange={e=>setSearch(e.target.value)} /></div>
-        <select className="filter-select" value={statusFilter} onChange={e=>setStatusFilter(e.target.value)}><option>All</option><option>Active</option><option>Pending</option><option>Graduation Requested</option><option>Graduated</option></select>
+        <select className="filter-select" value={statusFilter} onChange={e=>setStatusFilter(e.target.value)}><option>All</option><option>Active</option><option>Pending</option><option>On Leave</option><option>Suspended</option><option>Graduation Requested</option><option>Graduated</option><option>Withdrawn</option></select>
         <div style={{flex:1}} />
         <button className="btn btn-primary" onClick={openAdd}><Icon name="plus" size={16} />Add Student</button>
       </div>
@@ -443,7 +481,7 @@ export default function StudentsModule({ data, setData, onLog, embedded }) {
             <div className="form-group"><label>Gender</label><select value={form.gender||"Male"} onChange={e=>setForm(f=>({...f,gender:e.target.value}))}><option>Male</option><option>Female</option><option>Other</option></select></div>
             <div className="form-group"><label>Nationality</label><input value={form.nationality||""} onChange={e=>setForm(f=>({...f,nationality:e.target.value}))} /></div>
             <div className="form-group"><label>Passport Number</label><input value={form.passportNumber||""} onChange={e=>setForm(f=>({...f,passportNumber:e.target.value}))} placeholder="e.g. AB1234567" /></div>
-            <div className="form-group"><label>Status</label><select value={form.status||"Active"} onChange={e=>setForm(f=>({...f,status:e.target.value}))}><option>Active</option><option>Pending</option><option>Graduation Requested</option><option>Graduated</option><option>Withdrawn</option></select></div>
+            <div className="form-group"><label>Status</label><select value={form.status||"Active"} onChange={e=>setForm(f=>({...f,status:e.target.value}))}><option>Active</option><option>Pending</option><option>On Leave</option><option>Suspended</option><option>Graduation Requested</option><option>Graduated</option><option>Withdrawn</option></select></div>
             <div className="form-group"><label>Partner</label><select value={form.agencyId||""} onChange={e=>setForm(f=>({...f,agencyId:e.target.value}))}><option value="">None</option>{data.agencies.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select></div>
             <div className="form-group full"><label>Address</label><textarea value={form.address||""} onChange={e=>setForm(f=>({...f,address:e.target.value}))} /></div>
           </div>
@@ -489,7 +527,7 @@ export default function StudentsModule({ data, setData, onLog, embedded }) {
                     );
                   })()}
                   <select value={enr.status||"Active"} onChange={e=>updateEnr({status:e.target.value})} style={{padding:"8px 10px",background:"var(--bg-input)",border:"1px solid var(--border)",borderRadius:"var(--radius-sm)",color:"var(--text-primary)",fontSize:13,fontFamily:"var(--font-body)"}}>
-                    <option>Active</option><option>Pending</option><option>Completed</option><option>Withdrawn</option>
+                    <option>Active</option><option>Pending</option><option>On Leave</option><option>Completed</option><option>Withdrawn</option>
                   </select>
                   {(form.enrollments||[]).length > 1
                     ? <button className="btn-icon" onClick={()=>setForm(f=>({...f,enrollments:(f.enrollments||[]).filter((_,j)=>j!==i)}))} style={{color:"var(--accent-rose)"}}><Icon name="trash" size={14}/></button>

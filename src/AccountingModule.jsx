@@ -57,6 +57,7 @@ const printReport = (title, subtitle, tableHtml) => {
 const ENTITY_CURRENCIES = { TH: "THB", HK: "HKD" };
 const ENTITY_NAMES = { TH: "ADVEX Thailand", HK: "ADVEX Hong Kong" };
 const CURRENCY_SYMBOLS = { THB: "฿", HKD: "HK$" };
+const FEE_EXCLUDED_STATUSES = ["Cancelled", "Written Off"]; // excluded from AR/Revenue accrual
 const getEntityCurrency = (entityCode) => ENTITY_CURRENCIES[entityCode] || "THB";
 const getCurrencySymbol = (currency) => CURRENCY_SYMBOLS[currency] || "฿";
 const formatEntityCurrency = (amount, currency) => {
@@ -96,7 +97,7 @@ const BalanceSheetTab = ({ data }) => {
     };
 
     const filteredJE = filterByEntity(je);
-    const filteredFees = filterByEntity(fees);
+    const filteredFees = filterByEntity(fees).filter(f => !FEE_EXCLUDED_STATUSES.includes(f.status));
 
     // Build account balances from journal entry lines
     const acctBalances = {};
@@ -312,7 +313,7 @@ const FinancialSummaryTab = ({ data }) => {
     };
 
     const filteredJE = filterByEntity(je);
-    const filteredFees = filterByEntity(fees);
+    const filteredFees = filterByEntity(fees).filter(f => !FEE_EXCLUDED_STATUSES.includes(f.status));
 
     // Period filter
     let startDate;
