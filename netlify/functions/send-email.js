@@ -2,7 +2,7 @@
  * Netlify Function: send-email
  * Uses Resend API to send transactional emails
  * Env var required: RESEND_API_KEY
- * From address: noreply@advex.ac.th (must be verified in Resend)
+ * From address: noreply@updates.advex.com.hk (verified in Resend)
  */
 
 export default async (req, context) => {
@@ -28,7 +28,7 @@ export default async (req, context) => {
     return new Response(JSON.stringify({ error: "Missing required fields" }), { status: 400 });
   }
 
-  const FROM = "ADVEX Admissions <noreply@advex.ac.th>";
+  const FROM = "ADVEX Admissions <noreply@updates.advex.com.hk>";
   const fullName = `${application.firstName} ${application.lastName}`;
   const ref = application.ref || application.id || "—";
   const program = application.programName || "—";
@@ -96,7 +96,7 @@ export default async (req, context) => {
         </table>
         ${missingList}
         <div style="margin-top:24px">
-          <a href="https://school-sms-app.netlify.app" style="display:inline-block;padding:12px 28px;background:#1E2D5A;color:#fff;text-decoration:none;border-radius:8px;font-size:14px;font-weight:600">
+          <a href="https://sms.advex.ac.th" style="display:inline-block;padding:12px 28px;background:#1E2D5A;color:#fff;text-decoration:none;border-radius:8px;font-size:14px;font-weight:600">
             Open in SMS System →
           </a>
         </div>
@@ -127,7 +127,7 @@ export default async (req, context) => {
         </table>
         ${reviewNote ? `<div style="margin-top:16px;padding:14px 16px;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:8px;font-size:13px;color:#475569"><strong>Note:</strong> ${reviewNote}</div>` : ""}
         <div style="margin-top:24px">
-          <a href="https://school-sms-app.netlify.app" style="display:inline-block;padding:12px 28px;background:#1E2D5A;color:#fff;text-decoration:none;border-radius:8px;font-size:14px;font-weight:600">
+          <a href="https://sms.advex.ac.th" style="display:inline-block;padding:12px 28px;background:#1E2D5A;color:#fff;text-decoration:none;border-radius:8px;font-size:14px;font-weight:600">
             Open in SMS System →
           </a>
         </div>
@@ -154,7 +154,7 @@ export default async (req, context) => {
           All required documents have been uploaded and are ready for review.
         </div>
         <div style="margin-top:24px">
-          <a href="https://school-sms-app.netlify.app" style="display:inline-block;padding:12px 28px;background:#1E2D5A;color:#fff;text-decoration:none;border-radius:8px;font-size:14px;font-weight:600">
+          <a href="https://sms.advex.ac.th" style="display:inline-block;padding:12px 28px;background:#1E2D5A;color:#fff;text-decoration:none;border-radius:8px;font-size:14px;font-weight:600">
             Review Application →
           </a>
         </div>
