@@ -160,7 +160,7 @@ export default function StudentApplicationForm({ programs, awardBodies, billingE
   };
 
   const submitWithSlip = async () => {
-    if (!slipPreview) { alert("Please upload a payment slip first"); return; }
+    if (!slipPreview) { alert("Please upload your bank transfer receipt first"); return; }
     setPayLoading(true);
     await submitWithPayment({ paymentMethod: "bank_transfer_slip", slipFileName: slipFile?.name, slipData: slipPreview, paymentStatus: "slip_uploaded", amountPaid: appFee, currency: feeCurrency });
     setPayLoading(false);
@@ -711,11 +711,11 @@ export default function StudentApplicationForm({ programs, awardBodies, billingE
         {step === 5 && (
           <div>
             <div style={{ marginBottom: 24 }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 8 }}>
+              <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:4}}>
                 <h2 style={{ fontSize: 22, fontWeight: 700, color: "#1E293B", margin: 0 }}>Application Fee Payment</h2>
-                <span style={{ background: "#FEE2E2", color: "#B91C1C", fontSize: 11, fontWeight: 700, padding: "3px 10px", borderRadius: 20, border: "1px solid #FECACA", whiteSpace: "nowrap" }}>Required</span>
+                <span style={{background:"#FEE2E2",color:"#B91C1C",fontSize:11,fontWeight:700,padding:"3px 10px",borderRadius:20,border:"1px solid #FECACA"}}>Required</span>
               </div>
-              <p style={{ fontSize: 14, color: "#64748B", margin: 0 }}>Payment must be completed to submit your application. Choose one of the methods below.</p>
+              <p style={{ fontSize: 14, color: "#64748B", marginBottom: 0 }}>Complete payment to submit your application. Choose a method below.</p>
             </div>
 
             {/* Fee banner */}
@@ -758,7 +758,7 @@ export default function StudentApplicationForm({ programs, awardBodies, billingE
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 24 }}>
                   {[
                         { key: "card", icon: "💳", label: "Pay by Card", sub: "Visa, Mastercard via Stripe" },
-                        { key: "slip", icon: "📎", label: "Upload Slip", sub: "Bank transfer / QR payment" },
+                        { key: "slip", icon: "🏦", label: "Bank Transfer", sub: "Upload your bank transfer receipt" },
                   ].map(opt => (
                     <div key={opt.key} onClick={() => { setPayMethod(opt.key); setCardError(""); setSlipPreview(null); }}
                       style={{ border: `2px solid ${payMethod === opt.key ? "#3B82F6" : "#E2E8F0"}`, borderRadius: 14, padding: "20px 16px", cursor: "pointer", background: payMethod === opt.key ? "#EFF6FF" : "#fff", transition: "all 0.15s", textAlign: "center" }}>
@@ -769,12 +769,11 @@ export default function StudentApplicationForm({ programs, awardBodies, billingE
                   ))}
                 </div>
 
-                {/* Prompt if no method selected */}
                 {!payMethod && (
-                  <div style={{ textAlign: "center", padding: "20px", background: "#F8FAFC", borderRadius: 12, border: "2px dashed #E2E8F0", marginBottom: 16 }}>
-                    <div style={{ fontSize: 32, marginBottom: 8 }}>👆</div>
-                    <div style={{ fontSize: 14, fontWeight: 600, color: "#64748B" }}>Select a payment method above to continue</div>
-                    <div style={{ fontSize: 12, color: "#94A3B8", marginTop: 4 }}>Payment is required to submit your application</div>
+                  <div style={{textAlign:"center",padding:"24px 16px",background:"#F8FAFC",borderRadius:12,border:"2px dashed #CBD5E1",marginBottom:16}}>
+                    <div style={{fontSize:30,marginBottom:8}}>👆</div>
+                    <div style={{fontSize:14,fontWeight:600,color:"#475569"}}>Select a payment method above to continue</div>
+                    <div style={{fontSize:12,color:"#94A3B8",marginTop:4}}>Payment is required to submit your application</div>
                   </div>
                 )}
 
@@ -801,7 +800,7 @@ export default function StudentApplicationForm({ programs, awardBodies, billingE
                 {/* Slip Upload */}
                 {payMethod === "slip" && (
                   <div style={{ background: "#fff", border: "1.5px solid #E2E8F0", borderRadius: 14, padding: "22px", marginBottom: 16 }}>
-                    <div style={{ fontSize: 13, fontWeight: 700, color: "#1E293B", marginBottom: 4 }}>📎 Upload Payment Slip</div>
+                    <div style={{ fontSize: 13, fontWeight: 700, color: "#1E293B", marginBottom: 4 }}>🏦 Bank Transfer Receipt</div>
                     <div style={{ fontSize: 12, color: "#64748B", marginBottom: 16 }}>
                       Please transfer <strong>{feeCurrency} {appFee.toLocaleString()}</strong> to our bank account, then upload your slip below.
                     </div>
@@ -830,7 +829,7 @@ export default function StudentApplicationForm({ programs, awardBodies, billingE
                     ) : (
                       <label style={{ display: "block", border: "2px dashed #BFDBFE", borderRadius: 12, padding: "32px", textAlign: "center", cursor: "pointer", background: "#F8FAFC", marginBottom: 16, transition: "all 0.15s" }}>
                         <div style={{ fontSize: 36, marginBottom: 8 }}>📁</div>
-                        <div style={{ fontSize: 14, fontWeight: 700, color: "#3B82F6" }}>Click to upload slip</div>
+                        <div style={{ fontSize: 14, fontWeight: 700, color: "#3B82F6" }}>Click to upload receipt</div>
                         <div style={{ fontSize: 12, color: "#94A3B8", marginTop: 4 }}>JPG, PNG or PDF · Max 5MB</div>
                         <input type="file" accept="image/*,.pdf" style={{ display: "none" }}
                           onChange={e => {
@@ -847,10 +846,10 @@ export default function StudentApplicationForm({ programs, awardBodies, billingE
                     )}
                     <button onClick={submitWithSlip} disabled={!slipPreview || payLoading}
                       style={{ width: "100%", padding: "14px", background: slipPreview ? "linear-gradient(135deg,#10B981,#059669)" : "#E2E8F0", border: "none", borderRadius: 10, color: slipPreview ? "#fff" : "#94A3B8", fontSize: 15, fontWeight: 700, cursor: slipPreview ? "pointer" : "not-allowed", fontFamily: "var(--font-body)" }}>
-                      {payLoading ? "Submitting…" : "Submit with Slip ✓"}
+                      {payLoading ? "Submitting…" : "Submit with Receipt ✓"}
                     </button>
                     <div style={{ marginTop: 10, fontSize: 11, color: "#94A3B8", textAlign: "center" }}>
-                      Your application will be submitted and our admissions team will verify the payment
+                      Your application will be submitted after our admissions team verifies your transfer
                     </div>
                   </div>
                 )}
