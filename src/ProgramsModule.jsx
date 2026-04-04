@@ -37,6 +37,12 @@ const PREDEFINED_DOCS = [
 
 const UNIT_TYPES = ["Core Unit", "Elective Unit", "Elective Unit 1", "Elective Unit 2"];
 
+const applyInputStyle = {
+  padding: "9px 10px", background: "var(--bg-input)", border: "1px solid var(--border)",
+  borderRadius: "var(--radius-sm)", color: "var(--text-primary)", fontSize: 13,
+  fontFamily: "var(--font-body)", boxSizing: "border-box", outline: "none",
+};
+
 const ManageUnitsModal = ({ selected, unitForm, setUnitForm, data, results, getProgramUnits, getAB, addNewUnit, linkUnit, removeUnit, editUnit, editAllUnits, setUnitMoodleId, UNIT_TYPES, onClose }) => {
   const [editingUnitId, setEditingUnitId] = useState(null);
   const [editForm, setEditForm] = useState({});
