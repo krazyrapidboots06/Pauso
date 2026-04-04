@@ -35,6 +35,8 @@ const PREDEFINED_DOCS = [
 ];
 
 
+const UNIT_TYPES = ["Core Unit", "Elective Unit", "Elective Unit 1", "Elective Unit 2"];
+
 const ManageUnitsModal = ({ selected, unitForm, setUnitForm, data, results, getProgramUnits, getAB, addNewUnit, linkUnit, removeUnit, editUnit, editAllUnits, setUnitMoodleId, UNIT_TYPES, onClose }) => {
   const [editingUnitId, setEditingUnitId] = useState(null);
   const [editForm, setEditForm] = useState({});
