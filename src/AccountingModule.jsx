@@ -138,13 +138,20 @@ const BalanceSheetTab = ({ data }) => {
     const totalLiabilities = ap + deferredRevenue + commissionPayable + (otherLiabilities > 0 ? otherLiabilities : 0);
 
     const ownerEquity = getBalance("3000");
-    const retainedEarnings = sumByType("Revenue") - sumByType("Expense"); // P&L → equity
+
+    // Fee Revenue Accrual: AR from fees is on the Assets side, so we must recognize
+    // matching Revenue on the Equity side (accrual basis: revenue recognized when invoiced).
+    // Paid fees already have Revenue via transaction→JE, so only the UNPAID portion (= AR) is accrued here.
+    const feeRevenueAccrual = ar;
+
+    const jeRevenue = sumByType("Revenue");
+    const jeExpense = sumByType("Expense");
+    const totalRevenue = jeRevenue + feeRevenueAccrual;
+    const totalExpense = jeExpense;
+    const retainedEarnings = totalRevenue - totalExpense; // P&L → equity
     const totalEquity = ownerEquity + retainedEarnings;
 
-    const totalRevenue = sumByType("Revenue");
-    const totalExpense = sumByType("Expense");
-
-    return { cash, ar, otherAssets, totalAssets, ap, deferredRevenue, commissionPayable, otherLiabilities, totalLiabilities, ownerEquity, retainedEarnings, totalEquity, totalRevenue, totalExpense };
+    return { cash, ar, otherAssets, totalAssets, ap, deferredRevenue, commissionPayable, otherLiabilities, totalLiabilities, ownerEquity, retainedEarnings, totalEquity, totalRevenue, totalExpense, feeRevenueAccrual };
   }, [data, asOfDate, entity]);
 
   const Row = ({ label, amount, bold, indent, color }) => (
@@ -217,6 +224,11 @@ const BalanceSheetTab = ({ data }) => {
           <div style={{ padding: "8px 0" }}>
             <Row label="Owner's Equity / Capital" amount={sheet.ownerEquity} indent />
             <Row label="Retained Earnings (Net Income)" amount={sheet.retainedEarnings} indent />
+            {sheet.feeRevenueAccrual > 0 && (
+              <div style={{ fontSize: 11, color: "var(--text-muted)", padding: "2px 0 2px 20px", fontStyle: "italic" }}>
+                incl. Accrued Fee Revenue (invoiced, not yet collected): {fmtC(sheet.feeRevenueAccrual)}
+              </div>
+            )}
           </div>
           <Row label="Total Equity" amount={sheet.totalEquity} bold color="var(--accent-emerald)" />
 
@@ -239,6 +251,7 @@ const BalanceSheetTab = ({ data }) => {
              ...(sheet.commissionPayable > 0 ? [["LIABILITIES", "Commission Payable", sheet.commissionPayable.toFixed(2)]] : []),
              ["LIABILITIES", "TOTAL LIABILITIES", sheet.totalLiabilities.toFixed(2)],
              ["EQUITY", "Owner's Equity", sheet.ownerEquity.toFixed(2)], ["EQUITY", "Retained Earnings", sheet.retainedEarnings.toFixed(2)],
+             ...(sheet.feeRevenueAccrual > 0 ? [["EQUITY", "  incl. Accrued Fee Revenue", sheet.feeRevenueAccrual.toFixed(2)]] : []),
              ["EQUITY", "TOTAL EQUITY", sheet.totalEquity.toFixed(2)],
              ["", "TOTAL LIABILITIES + EQUITY", (sheet.totalLiabilities + sheet.totalEquity).toFixed(2)]],
             [["ADVEX Management School — Balance Sheet"], ["Entity:", entityLabel], ["As of:", asOfDate], ["Currency:", activeCurrency]]
@@ -259,6 +272,7 @@ const BalanceSheetTab = ({ data }) => {
             + row("TOTAL LIABILITIES", sheet.totalLiabilities, "total-row")
             + `<tr class="section-header"><td colspan="2">EQUITY</td></tr>`
             + row("Owner's Equity", sheet.ownerEquity) + row("Retained Earnings", sheet.retainedEarnings)
+            + (sheet.feeRevenueAccrual > 0 ? `<tr><td style="padding-left:20px;font-style:italic;font-size:11px;color:#888">incl. Accrued Fee Revenue</td><td class="text-right text-mono" style="font-size:11px;color:#888">${fmtC(sheet.feeRevenueAccrual)}</td></tr>` : "")
             + row("TOTAL EQUITY", sheet.totalEquity, "total-row")
             + `<tr class="total-row"><td>TOTAL LIABILITIES + EQUITY</td><td class="text-right text-mono">${fmtC(sheet.totalLiabilities + sheet.totalEquity)}</td></tr>`
             + `</tbody></table>`
@@ -267,7 +281,7 @@ const BalanceSheetTab = ({ data }) => {
       </div>
 
       <div style={{ padding: "10px 14px", background: "rgba(59,130,246,0.08)", border: "1px solid rgba(59,130,246,0.2)", borderRadius: 8, fontSize: 12, color: "var(--text-secondary)" }}>
-        💡 Balances are computed from posted journal entries (double-entry). AR is from unpaid student fees. Functional currency: ADVEX Thailand = THB, ADVEX Hong Kong = HKD.
+        💡 Balances are computed from posted journal entries (double-entry). AR is from unpaid student fees; matching revenue is accrued automatically (accrual basis). Functional currency: ADVEX Thailand = THB, ADVEX Hong Kong = HKD.
       </div>
     </div>
   );
@@ -335,7 +349,11 @@ const FinancialSummaryTab = ({ data }) => {
     const periodJE = filteredJE.filter(e => e.date >= startDate);
     const periodIncome = sumFromJE(periodJE, "Revenue");
     const periodExpense = sumFromJE(periodJE, "Expense");
-    const netIncome = periodIncome - periodExpense;
+
+    // Fee Revenue Accrual: unpaid fees represent invoiced revenue not yet in JEs
+    const feeRevenueAccrual = filteredFees.reduce((s, f) => s + Math.max(0, Number(f.amount || 0) - Number(f.paid || 0)), 0);
+    const adjustedIncome = periodIncome + feeRevenueAccrual;
+    const netIncome = adjustedIncome - periodExpense;
 
     // All-time cash balance from JE (account 1000)
     let cashBalance = 0;
@@ -397,7 +415,7 @@ const FinancialSummaryTab = ({ data }) => {
     const activeStudents = students.filter(s => s.status === "Active" || s.status === "Enrolled").length;
     const totalStudents = students.length;
 
-    return { periodIncome, periodExpense, netIncome, cashBalance, arTotal, arOverdue, collectionRate, incomeCats, expenseCats, monthlyTrend, activeStudents, totalStudents };
+    return { periodIncome: adjustedIncome, periodExpense, netIncome, cashBalance, arTotal, arOverdue, collectionRate, incomeCats, expenseCats, monthlyTrend, activeStudents, totalStudents, feeRevenueAccrual };
   }, [data, period, entity]);
 
   const StatCard = ({ label, value, color, sub }) => (
@@ -476,7 +494,13 @@ const FinancialSummaryTab = ({ data }) => {
               <span style={{ fontFamily: "monospace", fontWeight: 600, color: "var(--accent-emerald)" }}>{fmtC(amt)}</span>
             </div>
           ))}
-          {Object.keys(summary.incomeCats).length === 0 && <div style={{ fontSize: 12, color: "var(--text-muted)", fontStyle: "italic" }}>No income recorded for this period</div>}
+          {Object.keys(summary.incomeCats).length === 0 && !summary.feeRevenueAccrual && <div style={{ fontSize: 12, color: "var(--text-muted)", fontStyle: "italic" }}>No income recorded for this period</div>}
+          {summary.feeRevenueAccrual > 0 && (
+            <div style={{ display: "flex", justifyContent: "space-between", padding: "6px 0", borderBottom: "1px solid var(--border-soft)", fontSize: 13, fontStyle: "italic", color: "var(--text-muted)" }}>
+              <span>Accrued Fee Revenue (invoiced)</span>
+              <span style={{ fontFamily: "monospace", fontWeight: 600 }}>{fmtC(summary.feeRevenueAccrual)}</span>
+            </div>
+          )}
         </div>
 
         {/* Expense breakdown */}
@@ -500,6 +524,7 @@ const FinancialSummaryTab = ({ data }) => {
           downloadCSV(`PL_${entityLabel}_${period}.csv`,
             ["Category", "Amount"],
             [...Object.entries(summary.incomeCats).map(([cat, amt]) => ["Revenue: " + cat, amt.toFixed(2)]),
+             ...(summary.feeRevenueAccrual > 0 ? [["Revenue: Accrued Fee Revenue (invoiced)", summary.feeRevenueAccrual.toFixed(2)]] : []),
              ["TOTAL REVENUE", summary.periodIncome.toFixed(2)], [],
              ...Object.entries(summary.expenseCats).map(([cat, amt]) => ["Expense: " + cat, amt.toFixed(2)]),
              ["TOTAL EXPENSES", summary.periodExpense.toFixed(2)], [],
