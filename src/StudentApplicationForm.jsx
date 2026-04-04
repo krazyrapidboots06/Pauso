@@ -166,6 +166,43 @@ export default function StudentApplicationForm({ programs, awardBodies, billingE
     setPayLoading(false);
   };
 
+  const payByAirwallex = async () => {
+    setPayLoading(true);
+    try {
+      const totalAmount = appSurcharge > 0 ? appFee * (1 + appSurcharge / 100) : appFee;
+      const res = await fetch("/.netlify/functions/create-airwallex-payment", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          amount: totalAmount,
+          currency: feeCurrency.toUpperCase(),
+          title: `ADVEX Application Fee — ${form.firstName} ${form.lastName}`,
+          description: `Program: ${selectedProgram?.name || "N/A"}`,
+          reference: `APP-${Date.now()}`,
+          studentEmail: form.email,
+        })
+      });
+      const result = await res.json();
+      if (!res.ok || !result.paymentUrl) {
+        alert("Payment link creation failed: " + (result.error || "Unknown error"));
+        setPayLoading(false);
+        return;
+      }
+      await submitWithPayment({
+        paymentMethod: "airwallex",
+        paymentLinkId: result.paymentLinkId,
+        paymentUrl: result.paymentUrl,
+        paymentStatus: "pending_redirect",
+        amountPaid: totalAmount,
+        currency: feeCurrency,
+      });
+      window.open(result.paymentUrl, "_self");
+    } catch (err) {
+      alert("Payment error: " + err.message);
+      setPayLoading(false);
+    }
+  };
+
   const validate = (s) => {
     const e = {};
     if (s === 1) {
