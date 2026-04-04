@@ -1,6 +1,6 @@
 // SupplementaryDocsPortal.jsx
 // Public portal — students upload additional documents after applying
-// No login required; verified by firstName + lastName + email
+// No login required; verified by Reference Number + email
 import { useState } from "react";
 import { LOGO_BLUE, LOGO_WHITE } from "./logos.js";
 
@@ -87,8 +87,7 @@ function DocUploadRow({ label, docId, existing, onUpload }) {
 // ══════════════════════════════════════════════════════════════════════════
 export default function SupplementaryDocsPortal({ onClose }) {
   const [step,       setStep]       = useState("lookup"); // lookup | docs | done
-  const [firstName,  setFirstName]  = useState("");
-  const [lastName,   setLastName]   = useState("");
+  const [refNumber,  setRefNumber]  = useState("");
   const [email,      setEmail]      = useState("");
   const [err,        setErr]        = useState("");
   const [busy,       setBusy]       = useState(false);
@@ -111,10 +110,9 @@ export default function SupplementaryDocsPortal({ onClose }) {
       setAllData(data);
       const app = (data.applications || []).find(a =>
         a.email?.toLowerCase().trim() === email.toLowerCase().trim() &&
-        a.firstName?.toLowerCase().trim() === firstName.toLowerCase().trim() &&
-        a.lastName?.toLowerCase().trim() === lastName.toLowerCase().trim()
+        (a.ref || a.id)?.toLowerCase().trim() === refNumber.toLowerCase().trim()
       );
-      if (!app) throw new Error("No application found matching those details. Please check your name and email exactly as entered when you applied.");
+      if (!app) throw new Error("No application found. Please check your Reference Number and email address.");
       setApplication(app);
       setStep("docs");
     } catch (e) {
@@ -240,32 +238,20 @@ export default function SupplementaryDocsPortal({ onClose }) {
                   Submit Additional Documents
                 </h2>
                 <p style={{color:C.muted,fontSize:".88rem",margin:0}}>
-                  Enter your details exactly as used when applying
+                  Enter your Reference Number and email address
                 </p>
               </div>
 
               <form onSubmit={handleLookup}>
-                <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12,marginBottom:12}}>
-                  <div>
-                    <label style={{display:"block",marginBottom:5,fontSize:".78rem",
-                      fontWeight:600,color:C.muted,textTransform:"uppercase",letterSpacing:".5px"}}>
-                      First Name
-                    </label>
-                    <input value={firstName} onChange={e=>setFirstName(e.target.value)}
-                      placeholder="e.g. Somchai" required style={inp()}
-                      onFocus={e=>e.target.style.borderColor=C.gold}
-                      onBlur ={e=>e.target.style.borderColor=C.border}/>
-                  </div>
-                  <div>
-                    <label style={{display:"block",marginBottom:5,fontSize:".78rem",
-                      fontWeight:600,color:C.muted,textTransform:"uppercase",letterSpacing:".5px"}}>
-                      Last Name
-                    </label>
-                    <input value={lastName} onChange={e=>setLastName(e.target.value)}
-                      placeholder="e.g. Wongsuk" required style={inp()}
-                      onFocus={e=>e.target.style.borderColor=C.gold}
-                      onBlur ={e=>e.target.style.borderColor=C.border}/>
-                  </div>
+                <div style={{marginBottom:12}}>
+                  <label style={{display:"block",marginBottom:5,fontSize:".78rem",
+                    fontWeight:600,color:C.muted,textTransform:"uppercase",letterSpacing:".5px"}}>
+                    Reference Number
+                  </label>
+                  <input value={refNumber} onChange={e=>setRefNumber(e.target.value)}
+                    placeholder="e.g. APP-20260404-ABC1" required style={inp()}
+                    onFocus={e=>e.target.style.borderColor=C.gold}
+                    onBlur ={e=>e.target.style.borderColor=C.border}/>
                 </div>
 
                 <div style={{marginBottom:"1.4rem"}}>

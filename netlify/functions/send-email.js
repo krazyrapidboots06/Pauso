@@ -22,7 +22,7 @@ export default async (req, context) => {
     return new Response(JSON.stringify({ error: "Invalid JSON body" }), { status: 400 });
   }
 
-  const { type, application, recipients, staffEmails, partnerEmails, missingDocs, reviewNote } = body;
+  const { type, application, recipients, staffEmails, partnerEmails, missingDocs, receivedDocs, reviewNote } = body;
 
   if (!type || !application || !recipients || recipients.length === 0) {
     return new Response(JSON.stringify({ error: "Missing required fields" }), { status: 400 });
@@ -187,6 +187,75 @@ export default async (req, context) => {
         <div style="margin-top:14px;font-size:13px;color:#64748B">
           Please send documents to <a href="mailto:admission@advex.ac.th" style="color:#3B82F6">admission@advex.ac.th</a> with your reference number <strong>${ref}</strong>.
         </div>` : ""}
+      </div>
+      ${footer}
+    </div>`;
+  }
+
+  else if (type === "application_confirmation") {
+    subject = `Your Application to ADVEX — Reference ${ref}`;
+
+    const receivedList = receivedDocs && receivedDocs.length > 0
+      ? receivedDocs.map(d => `<li style="padding:3px 0">✅ ${d}</li>`).join("")
+      : `<li style="padding:3px 0;color:#94A3B8">No documents uploaded yet</li>`;
+
+    const missingList = missingDocs && missingDocs.length > 0
+      ? missingDocs.map(d => `<li style="padding:3px 0">⬜ ${d}</li>`).join("")
+      : "";
+
+    html = `<div style="${baseStyle}">
+      <div style="${headerBg}">
+        <div style="color:#fff;font-size:20px;font-weight:700">Application Received</div>
+        <div style="color:#93C5FD;font-size:13px;margin-top:4px">Thank you for applying to ADVEX Management School</div>
+      </div>
+      <div style="${bodyPad}">
+        <div style="font-size:18px;font-weight:700;margin-bottom:16px">Dear ${application.firstName},</div>
+        <p style="font-size:14px;color:#475569;line-height:1.7;margin:0 0 20px">
+          Your application for <strong>${program} (${awardBody})</strong> has been received and is now under review.
+        </p>
+
+        <div style="background:#EFF6FF;border:1px solid #BFDBFE;border-radius:10px;padding:16px 20px;margin-bottom:20px;text-align:center">
+          <div style="font-size:12px;color:#64748B;text-transform:uppercase;letter-spacing:1px;margin-bottom:4px">Your Reference Number</div>
+          <div style="font-size:24px;font-weight:700;color:#1E40AF;font-family:monospace">${ref}</div>
+          <div style="font-size:12px;color:#64748B;margin-top:4px">Please keep this number for all correspondence</div>
+        </div>
+
+        <table style="width:100%;border-collapse:collapse;margin-bottom:20px">
+          ${infoRow("Program", `${program} (${awardBody})`)}
+          ${infoRow("Intake", intake)}
+          ${infoRow("Reference", ref)}
+        </table>
+
+        ${receivedDocs && receivedDocs.length > 0 ? `
+        <div style="margin-bottom:12px">
+          <div style="font-size:13px;font-weight:600;color:#065F46;margin-bottom:6px">✅ Documents Received</div>
+          <ul style="margin:0;padding-left:18px;color:#065F46;font-size:13px;line-height:1.8">${receivedList}</ul>
+        </div>` : ""}
+
+        ${missingDocs && missingDocs.length > 0 ? `
+        <div style="padding:14px 16px;background:#FFFBEB;border:1px solid #FDE68A;border-radius:8px;margin-bottom:20px">
+          <div style="font-size:13px;font-weight:600;color:#92400E;margin-bottom:6px">⚠ Documents Still Required</div>
+          <ul style="margin:0;padding-left:18px;color:#78350F;font-size:13px;line-height:1.8">${missingList}</ul>
+        </div>` : ""}
+
+        <p style="font-size:14px;color:#475569;line-height:1.7;margin:0 0 12px">
+          You can upload additional documents directly through our portal:
+        </p>
+        <div style="margin-bottom:8px">
+          <a href="https://sms.advex.ac.th" style="display:inline-block;padding:12px 28px;background:#1E2D5A;color:#fff;text-decoration:none;border-radius:8px;font-size:14px;font-weight:600">
+            Upload Documents →
+          </a>
+        </div>
+        <ol style="font-size:13px;color:#64748B;line-height:2;margin:8px 0 0;padding-left:18px">
+          <li>Click <strong>"Upload Documents"</strong></li>
+          <li>Enter your Reference Number: <strong>${ref}</strong></li>
+          <li>Enter your email address</li>
+          <li>Upload your documents</li>
+        </ol>
+
+        <div style="margin-top:24px;padding-top:16px;border-top:1px solid #E2E8F0;font-size:13px;color:#64748B">
+          Questions? Contact us at <a href="mailto:admission@advex.ac.th" style="color:#3B82F6">admission@advex.ac.th</a>
+        </div>
       </div>
       ${footer}
     </div>`;

@@ -697,27 +697,43 @@ const sendEmail = async (type, application, data, extra = {}) => {
 
     const recipients = [...new Set([...toAlways, ...applicantEmail, ...staffEmails, ...partnerEmails, ...subEmails])];
 
-    // Build missing docs list from award body
+    // Build missing & received docs list from award body
     const awardBody = data.awardBodies?.find(a => a.id === application.awardBodyId);
     const requiredDocs = awardBody?.requiredDocs?.filter(d => d.required) || [];
     const uploadedDocIds = Object.keys(application.docs || {});
     const missingDocs = requiredDocs
       .filter(d => !uploadedDocIds.includes(d.id))
       .map(d => d.label);
+    const receivedDocs = requiredDocs
+      .filter(d => uploadedDocIds.includes(d.id))
+      .map(d => d.label);
 
-    await fetch("/api/send-email", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        type,
-        application,
-        recipients,
-        staffEmails,
-        partnerEmails,
-        missingDocs,
-        reviewNote: extra.reviewNote || "",
-      }),
-    });
+    if (type === "new_application") {
+      // Internal notification → staff + agents only (no student)
+      const internalRecipients = [...new Set([...toAlways, ...staffEmails, ...partnerEmails, ...subEmails])];
+      if (internalRecipients.length > 0) {
+        await fetch("/api/send-email", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ type, application, recipients: internalRecipients, staffEmails, partnerEmails, missingDocs, receivedDocs, reviewNote: "" }),
+        });
+      }
+      // Student confirmation → applicant only
+      if (application.email) {
+        await fetch("/api/send-email", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ type: "application_confirmation", application, recipients: [application.email], staffEmails: [], partnerEmails: [], missingDocs, receivedDocs, reviewNote: "" }),
+        });
+      }
+    } else {
+      // All other types → everyone including student
+      await fetch("/api/send-email", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ type, application, recipients, staffEmails, partnerEmails, missingDocs, receivedDocs, reviewNote: extra.reviewNote || "" }),
+      });
+    }
   } catch (e) {
     console.warn("Email send failed (non-fatal):", e.message);
   }
