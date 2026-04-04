@@ -1,153 +1,372 @@
-import { useState } from "react";
-import * as Auth from "./services/auth.js";
-import { LOGO_BLUE } from "./logos.js";
-import StudentApplicationForm from "./StudentApplicationForm.jsx";
-import { Icon } from "./components.jsx";
-import ErrorBoundary from "./ErrorBoundary.jsx";
+import { useState, useEffect } from "react";
+import { LOGO_B64 } from "./logos";
 
-const DEFAULT_PASSWORD = "Advex@d204";
+// ── Google Fonts (Playfair Display + DM Sans) ──────────────────────────────
+const FONTS_URL =
+  "https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=DM+Sans:wght@300;400;500;600&display=swap";
 
-const LoginPage = ({ onLogin, onPasswordLogin, loading, programs, awardBodies, billingEntities }) => {
-  const [error, setError] = useState("");
-  const [signing, setSigning] = useState(false);
-  const [showApply, setShowApply] = useState(false);
-  const [mode, setMode] = useState("google"); // "google" | "password"
-  const [pwEmail, setPwEmail] = useState("");
-  const [pwPass, setPwPass] = useState("");
-  const [pwLoading, setPwLoading] = useState(false);
-  const [showPw, setShowPw] = useState(false);
-  const configured = Auth.isConfigured();
+// ── Design tokens matching landing page ────────────────────────────────────
+const C = {
+  gold:        "#B8943E",
+  goldDark:    "#9A7A2E",
+  goldLight:   "#D4B060",
+  cream:       "#FAF8F3",
+  warmBg:      "#F5F0E8",
+  navy:        "#1A2A48",
+  navy2:       "#243550",
+  textPrimary: "#1A1A2E",
+  textBody:    "#3D3D56",
+  textMuted:   "#6B6B80",
+  borderLight: "rgba(0,0,0,.08)",
+  borderGold:  "rgba(184,148,62,.25)",
+  shadow:      "0 8px 30px rgba(0,0,0,.08)",
+  shadowGold:  "0 4px 20px rgba(184,148,62,.25)",
+};
 
-  const handleGoogleSignIn = async () => {
-    setSigning(true);
-    setError("");
-    try {
-      const token = await Auth.signIn();
-      if (!token) { setError("Sign-in was cancelled"); setSigning(false); return; }
-      const userInfo = await Auth.getUserInfo(token);
-      if (!userInfo) { setError("Could not retrieve user info"); setSigning(false); return; }
-      onLogin(token, userInfo);
-    } catch (e) {
-      setError(e.message || "Sign-in failed");
-    }
-    setSigning(false);
-  };
+// ── Helpers ────────────────────────────────────────────────────────────────
+const input = (extra = {}) => ({
+  width: "100%",
+  padding: ".8rem 1rem",
+  border: `1.5px solid ${C.borderLight}`,
+  borderRadius: 10,
+  fontSize: ".95rem",
+  fontFamily: "'DM Sans',sans-serif",
+  background: "#fff",
+  color: C.textPrimary,
+  outline: "none",
+  boxSizing: "border-box",
+  transition: "border .2s",
+  ...extra,
+});
 
-  const handlePasswordSignIn = async () => {
-    if (!pwEmail.trim() || !pwPass.trim()) { setError("Please enter email and password"); return; }
-    setPwLoading(true);
-    setError("");
-    try {
-      await onPasswordLogin(pwEmail.trim().toLowerCase(), pwPass);
-    } catch (e) {
-      setError(e.message || "Sign-in failed");
-    }
-    setPwLoading(false);
-  };
+const label = {
+  display: "block",
+  marginBottom: 6,
+  fontSize: ".85rem",
+  fontWeight: 500,
+  color: C.textBody,
+};
 
-  if (showApply) return (
-    <ErrorBoundary>
-      <StudentApplicationForm
-        programs={programs || []}
-        awardBodies={awardBodies || []}
-        billingEntities={billingEntities || []}
-        onClose={() => setShowApply(false)}
-      />
-    </ErrorBoundary>
+// ── Google SVG icon ────────────────────────────────────────────────────────
+function GoogleIcon() {
+  return (
+    <svg width={20} height={20} viewBox="0 0 48 48">
+      <path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3c-1.6 4.7-6 8-11.3 8-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 8 3l5.7-5.7C34 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.7-.4-3.9z"/>
+      <path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 8 3l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/>
+      <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/>
+      <path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C36.9 39.2 44 34 44 24c0-1.3-.1-2.7-.4-3.9z"/>
+    </svg>
   );
+}
+
+// ── Feature list ──────────────────────────────────────────────────────────
+const FEATURES = [
+  { icon: "📚", text: "Student & Program Management" },
+  { icon: "💰", text: "Finance & Accounting" },
+  { icon: "📋", text: "Application Processing" },
+  { icon: "🎓", text: "Moodle LMS Integration" },
+];
+
+// ── Main component ────────────────────────────────────────────────────────
+export default function LoginPage({ onLogin, onGoogleLogin }) {
+  const [email,    setEmail]    = useState("");
+  const [password, setPassword] = useState("");
+  const [error,    setError]    = useState("");
+  const [loading,  setLoading]  = useState(false);
+  const [narrow,   setNarrow]   = useState(window.innerWidth < 900);
+
+  // Google Fonts
+  useEffect(() => {
+    const link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.href = FONTS_URL;
+    document.head.appendChild(link);
+    return () => { try { document.head.removeChild(link); } catch (_) {} };
+  }, []);
+
+  // Responsive
+  useEffect(() => {
+    const handler = () => setNarrow(window.innerWidth < 900);
+    window.addEventListener("resize", handler);
+    return () => window.removeEventListener("resize", handler);
+  }, []);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setError("");
+    setLoading(true);
+    try {
+      await onLogin(email.trim(), password);
+    } catch (err) {
+      setError(err.message || "Login failed. Please check your credentials.");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
-    <div className="login-page">
-      <div className="login-card">
-        {/* Logo — use LOGO_BLUE on white background */}
-        <img src={LOGO_BLUE} alt="ADVEX Management School" style={{width:180,marginBottom:6}} />
-        <div style={{fontSize:12,color:"#94A3B8",marginBottom:28,letterSpacing:"0.05em",textTransform:"uppercase",fontWeight:500}}>School Management System (SMS)</div>
+    <div style={{
+      minHeight: "100vh",
+      display: "flex",
+      flexDirection: narrow ? "column" : "row",
+      fontFamily: "'DM Sans', sans-serif",
+      background: C.cream,
+    }}>
 
-        {/* ── Apply for Admission CTA — prominent ── */}
-        <div className="apply-cta-section">
-          <button className="apply-cta" onClick={() => setShowApply(true)}>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
-            <div>
-              <div>Apply for Admission</div>
-              <div className="apply-cta-label">No account needed · Takes 5 minutes</div>
+      {/* ─────────────── LEFT PANEL — Branding ─────────────── */}
+      <div style={{
+        flex: narrow ? "none" : "0 0 44%",
+        background: `linear-gradient(155deg, ${C.navy} 0%, ${C.navy2} 100%)`,
+        display: "flex",
+        flexDirection: "column",
+        justifyContent: "center",
+        alignItems: "center",
+        padding: narrow ? "2.5rem 2rem" : "3.5rem",
+        position: "relative",
+        overflow: "hidden",
+        minHeight: narrow ? 240 : "100vh",
+      }}>
+        {/* decorative glows */}
+        <div style={{
+          position:"absolute", width:500, height:500, borderRadius:"50%",
+          background:`radial-gradient(circle,rgba(184,148,62,.07),transparent 70%)`,
+          top:-120, right:-120, pointerEvents:"none",
+        }}/>
+        <div style={{
+          position:"absolute", width:360, height:360, borderRadius:"50%",
+          background:`radial-gradient(circle,rgba(46,196,182,.04),transparent 70%)`,
+          bottom:-80, left:-80, pointerEvents:"none",
+        }}/>
+        {/* dot pattern */}
+        <div style={{
+          position:"absolute", inset:0, opacity:.4,
+          backgroundImage:`radial-gradient(circle at 1px 1px,rgba(184,148,62,.08) 1px,transparent 0)`,
+          backgroundSize:"36px 36px", pointerEvents:"none",
+        }}/>
+
+        <div style={{ position:"relative", zIndex:2, textAlign:"center", maxWidth:380 }}>
+          {/* Logo */}
+          <img
+            src={`data:image/png;base64,${LOGO_B64}`}
+            alt="ADVEX Management School"
+            style={{
+              height: 56, marginBottom:"1.8rem", objectFit:"contain",
+              filter:"brightness(0) invert(1)",
+            }}
+          />
+
+          {/* Badge */}
+          <div style={{
+            display:"inline-flex", alignItems:"center", gap:8,
+            background:"rgba(184,148,62,.15)", border:`1px solid rgba(184,148,62,.3)`,
+            padding:".4rem 1rem", borderRadius:50, marginBottom:"1.4rem",
+          }}>
+            <span style={{
+              width:6, height:6, borderRadius:"50%",
+              background:C.gold, display:"inline-block",
+              animation:"pulse 2s infinite",
+            }}/>
+            <span style={{
+              fontSize:".7rem", color:C.goldLight,
+              textTransform:"uppercase", letterSpacing:2, fontWeight:600,
+            }}>
+              School Management System
+            </span>
+          </div>
+
+          {/* Headline */}
+          {!narrow && (
+            <h1 style={{
+              fontFamily:"'Playfair Display',serif",
+              fontSize:"2.4rem", fontWeight:700,
+              color:"#fff", lineHeight:1.18,
+              marginBottom:"1rem",
+            }}>
+              ADVEX&nbsp;
+              <em style={{ fontStyle:"normal", color:C.goldLight }}>SMS</em>
+            </h1>
+          )}
+
+          {/* Subtitle */}
+          {!narrow && (
+            <p style={{
+              color:"rgba(255,255,255,.6)", fontSize:".95rem",
+              lineHeight:1.7, marginBottom:"2rem",
+            }}>
+              Secure staff portal for student management, finance, applications and academic records.
+            </p>
+          )}
+
+          {/* Features */}
+          {!narrow && FEATURES.map((f) => (
+            <div key={f.text} style={{
+              display:"flex", alignItems:"center", gap:12,
+              marginBottom:10, textAlign:"left",
+              background:"rgba(255,255,255,.05)",
+              border:"1px solid rgba(255,255,255,.06)",
+              borderRadius:10, padding:".65rem 1.1rem",
+            }}>
+              <span style={{ fontSize:"1.1rem" }}>{f.icon}</span>
+              <span style={{ color:"rgba(255,255,255,.75)", fontSize:".88rem" }}>
+                {f.text}
+              </span>
             </div>
-          </button>
-          <div className="apply-cta-tagline">Interested in joining ADVEX Management School?</div>
-        </div>
-
-        <hr className="login-divider" style={{margin:"24px 0 20px"}} />
-
-        {/* ── Staff login ── */}
-        <div style={{fontSize:11,color:"#94A3B8",fontWeight:600,textTransform:"uppercase",letterSpacing:"0.6px",marginBottom:14}}>Staff Sign-in</div>
-
-        {/* Mode toggle */}
-        <div className="login-mode-toggle">
-          {[["google","Google Account"],["password","Email & Password"]].map(([m,label]) => (
-            <button key={m} className={`login-mode-btn ${mode===m?"active":"inactive"}`} onClick={() => { setMode(m); setError(""); }}>
-              {label}
-            </button>
           ))}
         </div>
 
-        {error && <div className="login-error"><Icon name="alert" size={14} /> {error}</div>}
-
-        {mode === "google" && (
-          <>
-            {!configured ? (
-              <div style={{background:"#FFFBEB",border:"1px solid #FDE68A",borderRadius:8,padding:"12px 14px",marginBottom:14,textAlign:"left"}}>
-                <div style={{color:"#92400E",fontWeight:600,fontSize:13,marginBottom:4}}>Setup Required</div>
-                <div style={{color:"#78350F",fontSize:12,lineHeight:1.6}}>
-                  Set your Google OAuth Client ID in <code style={{background:"#FEF3C7",padding:"1px 5px",borderRadius:3,fontSize:11}}>index.html</code> to enable Sign-In.
-                </div>
-              </div>
-            ) : (
-              <button className="google-btn" onClick={handleGoogleSignIn} disabled={signing || loading}>
-                <Icon name="google" size={18} />
-                {signing ? "Signing in..." : loading ? "Loading..." : "Sign in with Google"}
-              </button>
-            )}
-          </>
-        )}
-
-        {mode === "password" && (
-          <div>
-            <label>Email</label>
-            <input
-              type="email"
-              value={pwEmail}
-              onChange={e => setPwEmail(e.target.value)}
-              onKeyDown={e => e.key === "Enter" && handlePasswordSignIn()}
-              placeholder="your@advex.ac.th"
-            />
-            <label>Password</label>
-            <div className="login-pw-field">
-              <input
-                type={showPw ? "text" : "password"}
-                value={pwPass}
-                onChange={e => setPwPass(e.target.value)}
-                onKeyDown={e => e.key === "Enter" && handlePasswordSignIn()}
-                placeholder="Enter password"
-              />
-              <button type="button" className="login-pw-toggle" onClick={() => setShowPw(v => !v)}>
-                <Icon name="eye" size={16} />
-              </button>
-            </div>
-            <button className="login-sign-in-btn" onClick={handlePasswordSignIn} disabled={pwLoading || loading}>
-              {pwLoading ? "Signing in..." : "Sign In"}
-            </button>
-            <div className="login-superadmin-note">Sign in with your staff account</div>
-          </div>
-        )}
-
-        <div className="login-hint" style={{fontSize:10}}>@advex.ac.th · @campus.advex.ac.th · @advex.com.hk · @lms.advex.ac.th · @geomatika.edu.my</div>
+        <style>{`@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}`}</style>
       </div>
 
-      <div className="login-footer">
-        Developed and maintained by <strong><a href="https://advex.ac.th" target="_blank" rel="noopener noreferrer">ADVEX EdTech</a></strong>
+      {/* ─────────────── RIGHT PANEL — Login form ─────────────── */}
+      <div style={{
+        flex:1,
+        display:"flex", flexDirection:"column",
+        justifyContent:"center", alignItems:"center",
+        padding: narrow ? "2rem 1.5rem 3rem" : "3rem",
+        background: C.cream,
+      }}>
+        <div style={{ width:"100%", maxWidth:420 }}>
+
+          {/* Header */}
+          <div style={{ marginBottom:"2.2rem", textAlign:"center" }}>
+            <h2 style={{
+              fontFamily:"'Playfair Display',serif",
+              fontSize:"2rem", fontWeight:700,
+              color:C.textPrimary, marginBottom:6, marginTop:0,
+            }}>
+              Welcome Back
+            </h2>
+            <p style={{ color:C.textMuted, fontSize:".95rem", margin:0 }}>
+              Sign in to your ADVEX SMS account
+            </p>
+          </div>
+
+          {/* Google login */}
+          {typeof onGoogleLogin === "function" && (
+            <>
+              <button
+                onClick={onGoogleLogin}
+                style={{
+                  width:"100%", padding:".85rem",
+                  marginBottom:"1.4rem",
+                  border:`1px solid ${C.borderLight}`,
+                  borderRadius:10,
+                  background:"#fff",
+                  cursor:"pointer",
+                  display:"flex", alignItems:"center", justifyContent:"center", gap:10,
+                  fontSize:".95rem", fontFamily:"'DM Sans',sans-serif",
+                  color:C.textBody, fontWeight:500,
+                  boxShadow:"0 2px 8px rgba(0,0,0,.06)",
+                  transition:"all .2s",
+                }}
+                onMouseOver={e => e.currentTarget.style.boxShadow = C.shadow}
+                onMouseOut ={e => e.currentTarget.style.boxShadow = "0 2px 8px rgba(0,0,0,.06)"}
+              >
+                <GoogleIcon />
+                Continue with Google
+              </button>
+
+              {/* Divider */}
+              <div style={{
+                display:"flex", alignItems:"center", gap:14,
+                marginBottom:"1.4rem",
+              }}>
+                <div style={{ flex:1, height:1, background:C.borderLight }}/>
+                <span style={{ color:C.textMuted, fontSize:".82rem", whiteSpace:"nowrap" }}>
+                  or sign in with email
+                </span>
+                <div style={{ flex:1, height:1, background:C.borderLight }}/>
+              </div>
+            </>
+          )}
+
+          {/* Form */}
+          <form onSubmit={handleSubmit} style={{ margin:0 }}>
+            {/* Email */}
+            <div style={{ marginBottom:"1rem" }}>
+              <label style={label}>Email Address</label>
+              <input
+                type="email"
+                value={email}
+                onChange={e => setEmail(e.target.value)}
+                placeholder="you@advex.ac.th"
+                required
+                style={input()}
+                onFocus={e => e.target.style.borderColor = C.gold}
+                onBlur ={e => e.target.style.borderColor = C.borderLight}
+              />
+            </div>
+
+            {/* Password */}
+            <div style={{ marginBottom:"1.5rem" }}>
+              <label style={label}>Password</label>
+              <input
+                type="password"
+                value={password}
+                onChange={e => setPassword(e.target.value)}
+                placeholder="••••••••"
+                required
+                style={input()}
+                onFocus={e => e.target.style.borderColor = C.gold}
+                onBlur ={e => e.target.style.borderColor = C.borderLight}
+              />
+            </div>
+
+            {/* Error */}
+            {error && (
+              <div style={{
+                background:"rgba(220,38,38,.07)",
+                border:"1px solid rgba(220,38,38,.18)",
+                borderRadius:8, padding:".7rem 1rem",
+                marginBottom:"1.1rem",
+                color:"#B91C1C", fontSize:".88rem", lineHeight:1.5,
+              }}>
+                {error}
+              </div>
+            )}
+
+            {/* Submit */}
+            <button
+              type="submit"
+              disabled={loading}
+              style={{
+                width:"100%", padding:".9rem",
+                background: loading ? C.textMuted : C.gold,
+                color:"#fff", border:"none", borderRadius:10,
+                fontSize:"1rem", fontWeight:600,
+                fontFamily:"'DM Sans',sans-serif",
+                cursor: loading ? "not-allowed" : "pointer",
+                boxShadow: loading ? "none" : C.shadowGold,
+                transition:"all .3s",
+                letterSpacing:".3px",
+              }}
+              onMouseOver={e => { if (!loading) e.currentTarget.style.background = C.goldDark; }}
+              onMouseOut ={e => { if (!loading) e.currentTarget.style.background = C.gold; }}
+            >
+              {loading ? "Signing in…" : "Sign In →"}
+            </button>
+          </form>
+
+          {/* Footer links */}
+          <div style={{
+            textAlign:"center", marginTop:"2rem",
+            color:C.textMuted, fontSize:".82rem", lineHeight:2,
+          }}>
+            <p style={{ margin:0 }}>ADVEX Management School · SMS v2026</p>
+            <p style={{ margin:0 }}>
+              <a href="https://www.advex.ac.th" target="_blank" rel="noreferrer"
+                 style={{ color:C.gold, textDecoration:"none" }}>
+                www.advex.ac.th
+              </a>
+              {"  ·  "}
+              <a href="https://lms.advex.ac.th" target="_blank" rel="noreferrer"
+                 style={{ color:C.gold, textDecoration:"none" }}>
+                LMS Platform
+              </a>
+            </p>
+          </div>
+        </div>
       </div>
     </div>
   );
-};
-
-
-export default LoginPage;
+}
