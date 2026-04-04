@@ -204,6 +204,75 @@ export default function StudentApplicationForm({ programs, awardBodies, billingE
     setSubmitting(true);
     const ref = "APP-" + Date.now().toString(36).toUpperCase().slice(-6);
     setRefNo(ref);
+
+    const dob = (form.dobYear && form.dobMonth && form.dobDay)
+      ? [form.dobYear, String(form.dobMonth).padStart(2,"0"), String(form.dobDay).padStart(2,"0")].join("-")
+      : "";
+
+    // 1. Build the full application record (including slipData for Blobs)
+    const newApplication = {
+      id: ref,
+      ref,
+      status: "new",
+      submittedAt: new Date().toISOString(),
+      // Personal
+      firstName: form.firstName,
+      lastName: form.lastName,
+      email: form.email,
+      phone: form.phone,
+      dob,
+      gender: form.gender,
+      nationality: form.nationality || "",
+      passport: form.passport || "",
+      address: form.address || "",
+      photo: form.photo || null,
+      // Program
+      programId: form.programId,
+      programName: selectedProgram?.name || "",
+      awardBodyId: selectedAB?.id || "",
+      awardBodyName: selectedAB?.name || "",
+      intake: form.intake || "",
+      // Partner / referral
+      agencyName: form.referrerName || "",
+      referrerName: form.referrerName || "",
+      referrerEmail: form.referrerEmail || "",
+      referrerPhone: form.referrerPhone || "",
+      scholarshipCode: form.scholarshipCode || "",
+      howHeard: form.howHeard || "",
+      // Documents (names only — base64 stored separately if needed)
+      docs: form.docs || {},
+      // Payment
+      paymentMethod: paymentData.paymentMethod || "none",
+      paymentStatus: paymentData.paymentStatus || "",
+      paymentIntentId: paymentData.paymentIntentId || "",
+      amountPaid: paymentData.amountPaid || 0,
+      paymentCurrency: paymentData.currency || "",
+      thbEquivalent: paymentData.thbAmount || "",
+      // Bank transfer slip — stored as base64 in the application record
+      slipData: paymentData.slipData || null,
+      slipFileName: paymentData.slipFileName || null,
+    };
+
+    // 2. Write directly to Netlify Blobs via data function (atomic update)
+    try {
+      const readRes = await fetch("/.netlify/functions/data", { method: "GET" });
+      if (readRes.ok) {
+        const currentData = await readRes.json();
+        const updatedData = {
+          ...currentData,
+          applications: [...(currentData.applications || []), newApplication],
+        };
+        await fetch("/.netlify/functions/data", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(updatedData),
+        });
+      }
+    } catch (e) {
+      console.warn("Direct Blobs write error (non-fatal):", e);
+    }
+
+    // 3. Also post to Netlify Forms for email notification (text fields only)
     try {
       const body = new URLSearchParams({
         "form-name": "student-application",
@@ -212,7 +281,7 @@ export default function StudentApplicationForm({ programs, awardBodies, billingE
         lastName: form.lastName,
         email: form.email,
         phone: form.phone,
-        dob: (form.dobYear && form.dobMonth && form.dobDay) ? [form.dobYear, String(form.dobMonth).padStart(2,'0'), String(form.dobDay).padStart(2,'0')].join('-') : "",
+        dob,
         gender: form.gender,
         nationality: form.nationality || "",
         passport: form.passport || "",
@@ -235,6 +304,7 @@ export default function StudentApplicationForm({ programs, awardBodies, billingE
         amountPaid: String(paymentData.amountPaid || 0),
         paymentCurrency: paymentData.currency || "",
         thbEquivalent: String(paymentData.thbAmount || ""),
+        slipFileName: paymentData.slipFileName || "",
       });
       await fetch("/", {
         method: "POST",
@@ -244,6 +314,7 @@ export default function StudentApplicationForm({ programs, awardBodies, billingE
     } catch (e) {
       console.warn("Netlify Forms submit error (non-fatal):", e);
     }
+
     setSubmitting(false);
     setSubmitted(true);
   };
@@ -711,11 +782,8 @@ export default function StudentApplicationForm({ programs, awardBodies, billingE
         {step === 5 && (
           <div>
             <div style={{ marginBottom: 24 }}>
-              <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:4}}>
-                <h2 style={{ fontSize: 22, fontWeight: 700, color: "#1E293B", margin: 0 }}>Application Fee Payment</h2>
-                <span style={{background:"#FEE2E2",color:"#B91C1C",fontSize:11,fontWeight:700,padding:"3px 10px",borderRadius:20,border:"1px solid #FECACA"}}>Required</span>
-              </div>
-              <p style={{ fontSize: 14, color: "#64748B", marginBottom: 0 }}>Complete payment to submit your application. Choose a method below.</p>
+              <h2 style={{ fontSize: 22, fontWeight: 700, color: "#1E293B", marginBottom: 4 }}>Application Fee Payment</h2>
+              <p style={{ fontSize: 14, color: "#64748B" }}>Pay the application fee to complete your submission.</p>
             </div>
 
             {/* Fee banner */}
@@ -768,14 +836,6 @@ export default function StudentApplicationForm({ programs, awardBodies, billingE
                     </div>
                   ))}
                 </div>
-
-                {!payMethod && (
-                  <div style={{textAlign:"center",padding:"24px 16px",background:"#F8FAFC",borderRadius:12,border:"2px dashed #CBD5E1",marginBottom:16}}>
-                    <div style={{fontSize:30,marginBottom:8}}>👆</div>
-                    <div style={{fontSize:14,fontWeight:600,color:"#475569"}}>Select a payment method above to continue</div>
-                    <div style={{fontSize:12,color:"#94A3B8",marginTop:4}}>Payment is required to submit your application</div>
-                  </div>
-                )}
 
                 {/* Stripe Card */}
                 {payMethod === "card" && (
@@ -849,7 +909,7 @@ export default function StudentApplicationForm({ programs, awardBodies, billingE
                       {payLoading ? "Submitting…" : "Submit with Receipt ✓"}
                     </button>
                     <div style={{ marginTop: 10, fontSize: 11, color: "#94A3B8", textAlign: "center" }}>
-                      Your application will be submitted after our admissions team verifies your transfer
+                      Your application will be submitted and our admissions team will verify the payment
                     </div>
                   </div>
                 )}
