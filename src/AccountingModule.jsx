@@ -55,6 +55,7 @@ const printReport = (title, subtitle, tableHtml) => {
 //  ENTITY / CURRENCY HELPERS
 // ═══════════════════════════════════════════════════
 const ENTITY_CURRENCIES = { TH: "THB", HK: "HKD" };
+const ENTITY_NAMES = { TH: "ADVEX Thailand", HK: "ADVEX Hong Kong" };
 const CURRENCY_SYMBOLS = { THB: "฿", HKD: "HK$" };
 const getEntityCurrency = (entityCode) => ENTITY_CURRENCIES[entityCode] || "THB";
 const getCurrencySymbol = (currency) => CURRENCY_SYMBOLS[currency] || "฿";
@@ -66,8 +67,8 @@ const formatEntityCurrency = (amount, currency) => {
 const EntitySelector = ({ entity, setEntity, billingEntities, consolidated }) => (
   <div style={{ display: "flex", gap: 4, alignItems: "center" }}>
     {[
-      { key: "TH", label: "🇹🇭 TH (THB)" },
-      { key: "HK", label: "🇭🇰 HK (HKD)" },
+      { key: "TH", label: "🇹🇭 ADVEX Thailand (THB)" },
+      { key: "HK", label: "🇭🇰 ADVEX Hong Kong (HKD)" },
       ...(consolidated ? [{ key: "consolidated", label: "📊 Consolidated" }] : []),
     ].map(e => (
       <button key={e.key} className={`btn btn-sm ${entity === e.key ? "btn-primary" : "btn-ghost"}`} onClick={() => setEntity(e.key)} style={{ fontSize: 12 }}>{e.label}</button>
@@ -228,7 +229,7 @@ const BalanceSheetTab = ({ data }) => {
       {/* Export buttons */}
       <div style={{ display: "flex", gap: 8, marginTop: 16, marginBottom: 8 }}>
         <button className="btn btn-sm btn-ghost" onClick={() => {
-          const entityLabel = entity === "consolidated" ? "Consolidated" : entity;
+          const entityLabel = entity === "consolidated" ? "Consolidated" : (ENTITY_NAMES[entity] || entity);
           downloadCSV(`BalanceSheet_${entityLabel}_${asOfDate}.csv`,
             ["Section", "Account", "Amount"],
             [["ASSETS", "Cash & Bank", sheet.cash.toFixed(2)], ["ASSETS", "Accounts Receivable", sheet.ar.toFixed(2)],
@@ -244,7 +245,7 @@ const BalanceSheetTab = ({ data }) => {
           );
         }}>📥 Export CSV</button>
         <button className="btn btn-sm btn-ghost" onClick={() => {
-          const entityLabel = entity === "consolidated" ? "Consolidated" : entity;
+          const entityLabel = entity === "consolidated" ? "Consolidated" : (ENTITY_NAMES[entity] || entity);
           const row = (label, amount, cls) => `<tr${cls ? ` class="${cls}"` : ""}><td>${label}</td><td class="text-right text-mono">${fmtC(amount)}</td></tr>`;
           printReport(`Balance Sheet — ${entityLabel}`, `As of: ${asOfDate} | Currency: ${activeCurrency}`,
             `<table><thead><tr><th>Account</th><th class="text-right">Amount</th></tr></thead><tbody>`
@@ -266,7 +267,7 @@ const BalanceSheetTab = ({ data }) => {
       </div>
 
       <div style={{ padding: "10px 14px", background: "rgba(59,130,246,0.08)", border: "1px solid rgba(59,130,246,0.2)", borderRadius: 8, fontSize: 12, color: "var(--text-secondary)" }}>
-        💡 Balances are computed from posted journal entries (double-entry). AR is from unpaid student fees. Functional currency: TH = THB, HK = HKD.
+        💡 Balances are computed from posted journal entries (double-entry). AR is from unpaid student fees. Functional currency: ADVEX Thailand = THB, ADVEX Hong Kong = HKD.
       </div>
     </div>
   );
@@ -494,7 +495,7 @@ const FinancialSummaryTab = ({ data }) => {
       {/* Export buttons */}
       <div style={{ display: "flex", gap: 8, marginTop: 16 }}>
         <button className="btn btn-sm btn-ghost" onClick={() => {
-          const entityLabel = entity === "consolidated" ? "Consolidated" : entity;
+          const entityLabel = entity === "consolidated" ? "Consolidated" : (ENTITY_NAMES[entity] || entity);
           const periodLabels = { month: "This Month", quarter: "This Quarter", year: "This Year", all: "All Time" };
           downloadCSV(`PL_${entityLabel}_${period}.csv`,
             ["Category", "Amount"],
@@ -510,7 +511,7 @@ const FinancialSummaryTab = ({ data }) => {
           );
         }}>📥 Export CSV</button>
         <button className="btn btn-sm btn-ghost" onClick={() => {
-          const entityLabel = entity === "consolidated" ? "Consolidated" : entity;
+          const entityLabel = entity === "consolidated" ? "Consolidated" : (ENTITY_NAMES[entity] || entity);
           const periodLabels = { month: "This Month", quarter: "This Quarter", year: "This Year", all: "All Time" };
           const row = (label, amount, cls) => `<tr${cls ? ` class="${cls}"` : ""}><td>${label}</td><td class="text-right text-mono">${fmtC(amount)}</td></tr>`;
           printReport(`Income Statement — ${entityLabel}`, `Period: ${periodLabels[period] || period} | Currency: ${activeCurrency}`,
@@ -659,7 +660,7 @@ const TrialBalanceTab = ({ data }) => {
       {/* Export buttons */}
       <div style={{ display: "flex", gap: 8, marginTop: 16, marginBottom: 8 }}>
         <button className="btn btn-sm btn-ghost" onClick={() => {
-          const entityLabel = entity === "consolidated" ? "Consolidated" : entity;
+          const entityLabel = entity === "consolidated" ? "Consolidated" : (ENTITY_NAMES[entity] || entity);
           downloadCSV(`TrialBalance_${entityLabel}_${fromDate}_${toDate}.csv`,
             ["Code", "Account", "Type", "Debit", "Credit", "Balance"],
             [...tb.rows.map(r => [r.code, r.name, r.type, r.debit.toFixed(2), r.credit.toFixed(2), r.balance.toFixed(2)]),
@@ -668,7 +669,7 @@ const TrialBalanceTab = ({ data }) => {
           );
         }}>📥 Export CSV</button>
         <button className="btn btn-sm btn-ghost" onClick={() => {
-          const entityLabel = entity === "consolidated" ? "Consolidated" : entity;
+          const entityLabel = entity === "consolidated" ? "Consolidated" : (ENTITY_NAMES[entity] || entity);
           printReport(`Trial Balance — ${entityLabel}`, `Period: ${fromDate} to ${toDate} | Currency: ${activeCurrency}`,
             `<table><thead><tr><th>Code</th><th>Account</th><th>Type</th><th class="text-right">Debit</th><th class="text-right">Credit</th><th class="text-right">Balance</th></tr></thead><tbody>`
             + tb.rows.map(r => `<tr><td class="text-mono">${r.code}</td><td>${r.name}</td><td><span class="badge">${r.type}</span></td><td class="text-right text-mono">${fmtC(r.debit)}</td><td class="text-right text-mono">${fmtC(r.credit)}</td><td class="text-right text-mono">${r.balance < 0 ? '(' + fmtC(Math.abs(r.balance)) + ')' : fmtC(r.balance)}</td></tr>`).join("")
