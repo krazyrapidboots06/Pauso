@@ -833,7 +833,11 @@ export default function StudentApplicationForm({ programs, awardBodies, billingE
                 <div style={{ fontSize: 13, fontWeight: 700, color: "#1E293B", marginBottom: 12 }}>Select Payment Method</div>
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 24 }}>
                   {[
-                        { key: "card", icon: "💳", label: "Pay by Card", sub: "Visa, Mastercard via Stripe" },
+                        ...(appGateway === "airwallex" ? [
+                          { key: "airwallex", icon: "🌐", label: "Pay Online", sub: "Card, Apple Pay, Google Pay via Airwallex" },
+                        ] : [
+                          { key: "card", icon: "💳", label: "Pay by Card", sub: "Visa, Mastercard via Stripe" },
+                        ]),
                         { key: "slip", icon: "🏦", label: "Bank Transfer", sub: "Upload your bank transfer receipt" },
                   ].map(opt => (
                     <div key={opt.key} onClick={() => { setPayMethod(opt.key); setCardError(""); setSlipPreview(null); }}
@@ -865,7 +869,26 @@ export default function StudentApplicationForm({ programs, awardBodies, billingE
                   </div>
                 )}
 
-                {/* Slip Upload */}
+                {/* Airwallex Online Payment */}
+                {payMethod === "airwallex" && (
+                  <div style={{ background: "#fff", border: "1.5px solid #E2E8F0", borderRadius: 14, padding: "22px", marginBottom: 16 }}>
+                    <div style={{ fontSize: 13, fontWeight: 700, color: "#1E293B", marginBottom: 12, display: "flex", alignItems: "center", gap: 6 }}>
+                      🌐 Online Payment via Airwallex
+                    </div>
+                    <div style={{ fontSize: 13, color: "#64748B", marginBottom: 16, lineHeight: 1.6 }}>
+                      You will be redirected to a secure Airwallex checkout page where you can pay with <strong>Credit/Debit Card, Apple Pay, or Google Pay</strong>.
+                    </div>
+                    <button onClick={payByAirwallex} disabled={payLoading}
+                      style={{ width: "100%", padding: "14px", background: payLoading ? "#94A3B8" : "linear-gradient(135deg,#6366F1,#4F46E5)", border: "none", borderRadius: 10, color: "#fff", fontSize: 15, fontWeight: 700, cursor: payLoading ? "not-allowed" : "pointer", fontFamily: "var(--font-body)", display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
+                      {payLoading ? "Redirecting…" : `🔒 Pay ${feeCurrency} ${appSurcharge > 0 ? (appFee * (1 + appSurcharge / 100)).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2}) : appFee.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}`}
+                    </button>
+                    <div style={{ marginTop: 10, fontSize: 11, color: "#94A3B8", textAlign: "center" }}>
+                      {appSurcharge > 0 ? `Includes ${appSurcharge}% processing fee · ` : ""}Secured by Airwallex — card details never stored on our servers
+                    </div>
+                  </div>
+                )}
+
+                                {/* Slip Upload */}
                 {payMethod === "slip" && (
                   <div style={{ background: "#fff", border: "1.5px solid #E2E8F0", borderRadius: 14, padding: "22px", marginBottom: 16 }}>
                     <div style={{ fontSize: 13, fontWeight: 700, color: "#1E293B", marginBottom: 4 }}>🏦 Bank Transfer Receipt</div>

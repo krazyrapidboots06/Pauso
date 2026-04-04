@@ -226,6 +226,11 @@ const BillingEntitiesModule = ({ data, setData, onLog }) => {
               🔑 <strong>Stripe key</strong> is set in Finance → Settings → Stripe Publishable Key.
             </div>
           )}
+          {form.gateway === "airwallex" && (
+            <div style={{marginTop:12,padding:"10px 14px",background:"#EEF2FF",border:"1px solid #C7D2FE",borderRadius:6,fontSize:12,color:"#3730A3"}}>
+              🌐 <strong>Airwallex</strong> credentials are configured via Netlify env vars (AIRWALLEX_CLIENT_ID, AIRWALLEX_API_KEY). Students will be redirected to Airwallex hosted checkout — supports Card, Apple Pay, Google Pay.
+            </div>
+          )}
         </Modal>
       )}
 

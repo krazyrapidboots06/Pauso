@@ -150,7 +150,7 @@ const defaultData = () => ({
     { id: "COA-012", code: "5400", name: "Agency Commission Expense", type: "Expense", subtype: "Cost of Revenue", entity: "all", system: true, description: "Commission paid to recruitment agencies", status: "Active" },
     { id: "COA-026", code: "5450", name: "Internal Staff Commission", type: "Expense", subtype: "Operating", entity: "all", system: false, description: "Commission/bonus paid to internal staff for student recruitment", status: "Active" },
     { id: "COA-011", code: "5500", name: "Marketing & Advertising", type: "Expense", subtype: "Operating", entity: "all", system: false, description: "Advertising and promotional costs", status: "Active" },
-    { id: "COA-023", code: "5600", name: "Payment Gateway Fees (Stripe)", type: "Expense", subtype: "Operating", entity: "all", system: false, description: "Transaction fees from Stripe", status: "Active" },
+    { id: "COA-023", code: "5600", name: "Payment Gateway Fees (Stripe/Airwallex)", type: "Expense", subtype: "Operating", entity: "all", system: false, description: "Transaction fees from Stripe and Airwallex", status: "Active" },
     { id: "COA-018", code: "5700", name: "Office Supplies & Miscellaneous", type: "Expense", subtype: "Operating", entity: "all", system: false, description: "General office supplies", status: "Active" },
     { id: "COA-019", code: "5800", name: "Depreciation Expense", type: "Expense", subtype: "Non-operating", entity: "all", system: false, description: "Monthly depreciation of fixed assets", status: "Active" },
     { id: "COA-021", code: "5900", name: "Other Expense", type: "Expense", subtype: "Non-operating", entity: "all", system: false, description: "Miscellaneous expenses", status: "Active" },
@@ -176,7 +176,7 @@ const defaultData = () => ({
   activityLog: [],
   billingEntities: [
     { id: "BE-001", name: "ADVEX Management School (Thailand)", country: "TH", currency: "THB", gateway: "stripe_th", taxId: "", address: "Bangkok, Thailand", active: true },
-    { id: "BE-002", name: "ADVEX Management School (Hong Kong)", country: "HK", currency: "HKD", gateway: "stripe", taxId: "", address: "Hong Kong", active: false },
+    { id: "BE-002", name: "ADVEX Management School (Hong Kong)", country: "HK", currency: "HKD", gateway: "airwallex", taxId: "", address: "Hong Kong", active: false },
   ],
   users: [
     { id: "USR-001", email: "alex@advex.ac.th", role: "admin", name: "Alex", domain: "advex.ac.th", passwordHash: null, passwordIsDefault: true },
