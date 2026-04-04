@@ -1,91 +1,95 @@
-// netlify/functions/get-fx-rate.mjs
-// Returns a live FX rate between two currencies.
-// Uses frankfurter.app (free, no API key, ECB data, updated ~16:00 CET daily)
-//
-// GET /.netlify/functions/get-fx-rate?from=THB&to=USD
-// Response: { from, to, rate, source, timestamp }
+// Airwallex FX Rate — get live exchange rates
+// Env vars: AIRWALLEX_CLIENT_ID, AIRWALLEX_API_KEY
+// Optional: AIRWALLEX_ENV = "demo" (default) or "prod"
+
+const getBaseUrl = () => {
+  const env = process.env.AIRWALLEX_ENV || "demo";
+  return env === "prod"
+    ? "https://api.airwallex.com"
+    : "https://api-demo.airwallex.com";
+};
+
+const getAccessToken = async () => {
+  const base = getBaseUrl();
+  const res = await fetch(`${base}/api/v1/authentication/login`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-client-id": process.env.AIRWALLEX_CLIENT_ID,
+      "x-api-key": process.env.AIRWALLEX_API_KEY,
+    },
+  });
+
+  if (!res.ok) {
+    const err = await res.text();
+    throw new Error(`Auth failed (${res.status}): ${err}`);
+  }
+
+  const data = await res.json();
+  return data.token;
+};
 
 export const handler = async (event) => {
   const headers = {
     "Content-Type": "application/json",
     "Access-Control-Allow-Origin": "*",
-    "Cache-Control": "public, max-age=3600", // cache 1 hour client-side
+    "Access-Control-Allow-Headers": "Content-Type",
+    "Access-Control-Allow-Methods": "GET, OPTIONS",
   };
 
-  const from = (event.queryStringParameters?.from || "THB").toUpperCase();
-  const to   = (event.queryStringParameters?.to   || "USD").toUpperCase();
-
-  if (from === to) {
-    return { statusCode: 200, headers, body: JSON.stringify({ from, to, rate: 1, source: "identity", timestamp: new Date().toISOString() }) };
-  }
-
-  // Validate supported currencies (frankfurter.app supports ~30 major currencies)
-  const SUPPORTED = ["AUD","BGN","BRL","CAD","CHF","CNY","CZK","DKK","EUR","GBP",
-                     "HKD","HUF","IDR","ILS","INR","ISK","JPY","KRW","MXN","MYR",
-                     "NOK","NZD","PHP","PLN","RON","SEK","SGD","THB","TRY","USD","ZAR"];
-
-  if (!SUPPORTED.includes(from) || !SUPPORTED.includes(to)) {
-    return { statusCode: 400, headers, body: JSON.stringify({ error: `Unsupported currency. Supported: ${SUPPORTED.join(", ")}` }) };
+  if (event.httpMethod === "OPTIONS") {
+    return { statusCode: 204, headers, body: "" };
   }
 
   try {
-    // frankfurter.app: base currency → rates
-    const url = `https://api.frankfurter.app/latest?from=${from}&to=${to}`;
-    const res = await fetch(url);
+    const params = event.queryStringParameters || {};
+    const sell_currency = (params.from || "HKD").toUpperCase();
+    const buy_currency = (params.to || "THB").toUpperCase();
+    const sell_amount = params.amount ? Number(params.amount) : 100;
+
+    // Authenticate
+    const token = await getAccessToken();
+    const base = getBaseUrl();
+
+    // Get FX rate
+    const url = new URL(`${base}/api/v1/fx/rates/current`);
+    url.searchParams.set("buy_currency", buy_currency);
+    url.searchParams.set("sell_currency", sell_currency);
+    url.searchParams.set("sell_amount", String(sell_amount));
+
+    const res = await fetch(url.toString(), {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    });
+
+    const result = await res.json();
 
     if (!res.ok) {
-      throw new Error(`Frankfurter API error: ${res.status}`);
+      console.error("[FX Rate] Error:", JSON.stringify(result));
+      return {
+        statusCode: res.status,
+        headers,
+        body: JSON.stringify({ error: result.message || "FX rate fetch failed" }),
+      };
     }
 
-    const data = await res.json();
-    const rate = data.rates?.[to];
-
-    if (!rate) {
-      throw new Error(`Rate not found for ${from}→${to}`);
-    }
+    console.log(`[FX Rate] ${sell_currency}→${buy_currency}: ${result.rate}`);
 
     return {
       statusCode: 200,
       headers,
       body: JSON.stringify({
-        from,
-        to,
-        rate,
-        date: data.date,
-        source: "frankfurter.app (ECB)",
-        timestamp: new Date().toISOString(),
+        from: sell_currency,
+        to: buy_currency,
+        rate: result.rate,
+        sellAmount: sell_amount,
+        buyAmount: result.rate_details?.[0]?.buy_amount || (sell_amount * result.rate),
+        timestamp: result.created_at,
       }),
     };
   } catch (err) {
-    console.error("get-fx-rate error:", err.message);
-
-    // Fallback hardcoded rates (approximate, updated 2026-04)
-    const FALLBACK = {
-      "THB_USD": 0.0278, "THB_HKD": 0.2175, "THB_GBP": 0.0220, "THB_MYR": 0.1309,
-      "HKD_USD": 0.1282, "HKD_THB": 4.597,  "HKD_GBP": 0.1010, "HKD_MYR": 0.5990,
-      "USD_THB": 35.96,  "USD_HKD": 7.800,   "USD_GBP": 0.7900, "USD_MYR": 4.680,
-      "GBP_THB": 45.50,  "GBP_HKD": 9.860,   "GBP_USD": 1.2660, "GBP_MYR": 5.920,
-      "MYR_THB": 7.639,  "MYR_HKD": 1.669,   "MYR_USD": 0.2137, "MYR_GBP": 0.1689,
-    };
-
-    const fallbackRate = FALLBACK[`${from}_${to}`];
-    if (fallbackRate) {
-      return {
-        statusCode: 200,
-        headers,
-        body: JSON.stringify({
-          from, to, rate: fallbackRate,
-          source: "fallback (approximate)",
-          warning: "Live rate unavailable — using approximate fallback",
-          timestamp: new Date().toISOString(),
-        }),
-      };
-    }
-
-    return {
-      statusCode: 502,
-      headers,
-      body: JSON.stringify({ error: "FX rate unavailable", detail: err.message }),
-    };
+    console.error("[FX Rate] Unexpected error:", err.message);
+    return { statusCode: 500, headers, body: JSON.stringify({ error: err.message }) };
   }
 };
