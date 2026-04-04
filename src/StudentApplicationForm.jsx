@@ -196,8 +196,12 @@ export default function StudentApplicationForm({ programs, awardBodies, billingE
   const handleFileSelect = (docId, file) => {
     if (!file) return;
     if (file.size > 10 * 1024 * 1024) { alert(file.name + " exceeds 10MB"); return; }
-    setUploadedFiles(u => ({ ...u, [docId]: { name: file.name, size: file.size, note: "Will be requested by admissions team" } }));
-    set("docs", { ...form.docs, [docId]: { name: file.name, size: file.size } });
+    setUploadedFiles(u => ({ ...u, [docId]: { name: file.name, size: file.size } }));
+    const reader = new FileReader();
+    reader.onload = ev => {
+      set("docs", { ...form.docs, [docId]: { name: file.name, size: file.size, data: ev.target.result, uploadedAt: new Date().toISOString() } });
+    };
+    reader.readAsDataURL(file);
   };
 
   const submitWithPayment = async (paymentData = {}) => {
@@ -691,8 +695,12 @@ export default function StudentApplicationForm({ programs, awardBodies, billingE
                       const file = e.target.files[0];
                       if (!file || !otherDocName.trim()) return;
                       const docId = "other_" + Date.now();
-                      setUploadedFiles(u => ({ ...u, [docId]: { name: file.name, size: file.size, note: "Custom document" } }));
-                      set("docs", { ...form.docs, [docId]: { name: file.name, size: file.size, label: otherDocName.trim() } });
+                      const rdr = new FileReader();
+                      rdr.onload = ev => {
+                        setUploadedFiles(u => ({ ...u, [docId]: { name: file.name, size: file.size } }));
+                        set("docs", { ...form.docs, [docId]: { name: file.name, size: file.size, data: ev.target.result, label: otherDocName.trim(), uploadedAt: new Date().toISOString() } });
+                      };
+                      rdr.readAsDataURL(file);
                       setOtherDocName("");
                       e.target.value = "";
                     }} />

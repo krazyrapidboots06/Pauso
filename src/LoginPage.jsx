@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { LOGO_BLUE, LOGO_WHITE } from "./logos.js";
 import * as Auth from "./services/auth.js";
 import StudentApplicationForm from "./StudentApplicationForm.jsx";
+import SupplementaryDocsPortal from "./SupplementaryDocsPortal.jsx";
 
 const FONT_URL =
   "https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=DM+Sans:wght@300;400;500;600&display=swap";
@@ -26,6 +27,11 @@ const PUBLIC_LINKS = [
     icon: "🎓", label: "Apply Now",
     sub: "Start your application",
     color: "#34D399", action: "apply",
+  },
+  {
+    icon: "📂", label: "Upload Documents",
+    sub: "Submit missing application docs",
+    color: "#FCD34D", action: "docs",
   },
   {
     icon: "💳", label: "Pay Tuition Fee",
@@ -83,6 +89,7 @@ export default function LoginPage({ onLogin, onPasswordLogin, loading,
   const [narrow,    setNarrow]    = useState(window.innerWidth < 860);
   const [lineQR,    setLineQR]    = useState(false);
   const [showApply, setShowApply] = useState(false);
+  const [showDocs,  setShowDocs]  = useState(false);
 
   useEffect(() => {
     const link = document.createElement("link");
@@ -124,11 +131,17 @@ export default function LoginPage({ onLogin, onPasswordLogin, loading,
   const handleLinkClick = (l) => {
     if (l.disabled) return;
     if (l.action === "apply") { setShowApply(true); return; }
+    if (l.action === "docs")  { setShowDocs(true);  return; }
     if (l.href) window.open(l.href, "_blank");
   };
 
   const logoSrc    = LOGO_WHITE || LOGO_BLUE;
   const logoFilter = LOGO_WHITE ? "none" : "brightness(0) invert(1)";
+
+  // ── Supplementary Docs full-screen ────────────────────────────────────
+  if (showDocs) {
+    return <SupplementaryDocsPortal onClose={() => setShowDocs(false)} />;
+  }
 
   // ── Student Application full-screen ────────────────────────────────────
   if (showApply) {
