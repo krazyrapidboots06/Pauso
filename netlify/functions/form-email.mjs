@@ -14,7 +14,7 @@
 
 const OTP_STORE = "sms-otp";
 const OTP_EXPIRY_MS = 10 * 60 * 1000; // 10 minutes
-const FROM = "ADVEX SMS <noreply@lms.advex.ac.th>";
+const FROM = "ADVEX SMS <noreply@updates.advex.com.hk>";
 const SUPPORT_CC = "support@advex.ac.th";
 
 // ── Blobs helper ──
