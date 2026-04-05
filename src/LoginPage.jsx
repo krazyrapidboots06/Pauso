@@ -31,7 +31,6 @@ const FORM_SECTIONS = [
     items: [
       { id: "student-application", icon: "🎓", label: "Student Application", sub: "Start your enrollment", accent: "rgba(52,211,153,.08)", border: "rgba(52,211,153,.2)", action: "apply" },
       { id: "supporting-docs", icon: "📂", label: "Submit Supporting Documents", sub: "Add docs to your application", accent: "rgba(252,211,77,.06)", border: "rgba(252,211,77,.18)", action: "docs" },
-      { id: "pay-tuition", icon: "💳", label: "Pay Tuition Fee", sub: "Pay by card or bank transfer", accent: "rgba(99,102,241,.08)", border: "rgba(99,102,241,.22)", action: "pay" },
       { id: "instructor-application", icon: "👨‍🏫", label: "Instructor Application", sub: "Join our teaching team" },
       { id: "partner-application", icon: "🤝", label: "Partner Application", sub: "Become a partner" },
     ],
