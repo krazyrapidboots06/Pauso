@@ -613,7 +613,8 @@ export default function PaymentPortal({ logoSrc }) {
                   <div>Account Name: <strong>Advanced Education Management Center (HK) Limited</strong></div>
                   <div>Account No: <strong style={{ fontFamily: "monospace" }}>795030075</strong></div>
                   <div>Bank Code: <strong style={{ fontFamily: "monospace" }}>016</strong> · Branch: <strong style={{ fontFamily: "monospace" }}>478</strong></div>
-                  <div>SWIFT: <strong style={{ fontFamily: "monospace" }}>DHBKHKHH</strong> · Currency: <strong>HKD</strong></div>
+                  <div>SWIFT: <strong style={{ fontFamily: "monospace" }}>DHBKHKHH</strong></div>
+                  <div style={{ marginTop: 6 }}>Accepted Currencies: <strong>HKD, CNY, USD, EUR, AUD, CAD, CHF, GBP, JPY, NZD, SGD</strong></div>
                   <div style={{ fontSize: 11, color: C.muted, marginTop: 4 }}>Ground Floor, The Center, 99 Queen's Road Central, Hong Kong SAR</div>
                 </div>
               ) : (
