@@ -167,7 +167,6 @@ export const FORM_CONFIGS = [
       {
         title: "Student Information",
         fields: [
-          { name: "studentId", label: "Student ID", type: "text", required: true },
           { name: "fullName", label: "Full Name", type: "text", required: true },
           { name: "email", label: "Email", type: "email", required: true },
           { name: "programName", label: "Program", type: "text", required: true },
@@ -202,7 +201,6 @@ export const FORM_CONFIGS = [
       {
         title: "Student Information",
         fields: [
-          { name: "studentId", label: "Student ID", type: "text", required: true },
           { name: "fullName", label: "Full Name", type: "text", required: true },
           { name: "email", label: "Email", type: "email", required: true },
           { name: "programName", label: "Program", type: "text", required: true },
@@ -265,7 +263,6 @@ export const FORM_CONFIGS = [
       {
         title: "Student Information",
         fields: [
-          { name: "studentId", label: "Student ID", type: "text", required: true },
           { name: "fullName", label: "Full Name", type: "text", required: true },
           { name: "currentProgram", label: "Current Program", type: "text", required: true },
         ]
@@ -325,7 +322,6 @@ export const FORM_CONFIGS = [
       {
         title: "Student Information",
         fields: [
-          { name: "studentId", label: "Student ID", type: "text", required: true },
           { name: "fullName", label: "Full Name", type: "text", required: true },
         ]
       },
@@ -359,7 +355,6 @@ export const FORM_CONFIGS = [
       {
         title: "Current Information",
         fields: [
-          { name: "studentId", label: "Student ID", type: "text", required: true },
           { name: "fullName", label: "Full Name", type: "text", required: true },
           { name: "email", label: "Email", type: "email", required: true },
         ]
@@ -392,7 +387,6 @@ export const FORM_CONFIGS = [
       {
         title: "Student Information",
         fields: [
-          { name: "studentId", label: "Student ID", type: "text", required: true },
           { name: "fullName", label: "Full Name", type: "text", required: true },
           { name: "programName", label: "Program", type: "text", required: true },
         ]
@@ -425,7 +419,6 @@ export const FORM_CONFIGS = [
       {
         title: "Student Information",
         fields: [
-          { name: "studentId", label: "Student ID", type: "text", required: true },
           { name: "fullName", label: "Full Name", type: "text", required: true },
           { name: "programName", label: "Previous Program", type: "text", required: true },
         ]
@@ -459,7 +452,6 @@ export const FORM_CONFIGS = [
       {
         title: "Student Information",
         fields: [
-          { name: "studentId", label: "Student ID", type: "text", required: true },
           { name: "fullName", label: "Full Name", type: "text", required: true },
         ]
       },
