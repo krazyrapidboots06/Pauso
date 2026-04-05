@@ -47,7 +47,7 @@ export const handler = async (event) => {
   }
 
   try {
-    const { amount, currency = "HKD", title, description, reference, studentEmail } =
+    const { amount, currency = "HKD", title, description, reference, studentEmail, studentId, feeIds } =
       JSON.parse(event.body || "{}");
 
     if (!amount || !currency) {
@@ -68,9 +68,13 @@ export const handler = async (event) => {
 
     if (description) linkBody.description = description;
     if (reference) linkBody.reference = reference;
-    if (studentEmail) {
-      linkBody.metadata = { student_email: studentEmail };
-    }
+
+    // Metadata — critical for webhook to identify which fees to mark paid
+    const metadata = {};
+    if (studentEmail) metadata.student_email = studentEmail;
+    if (studentId)    metadata.studentId     = studentId;
+    if (Array.isArray(feeIds) && feeIds.length > 0) metadata.feeIds = feeIds.join(",");
+    if (Object.keys(metadata).length > 0) linkBody.metadata = metadata;
 
     console.log(`[Airwallex] Creating payment link: ${amount} ${currency}`);
 

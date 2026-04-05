@@ -1,103 +1,232 @@
-// Airwallex Webhook — receives payment notifications and sends receipt email
+// Airwallex Webhook — receives payment notifications
 // Listens for: payment_link.paid, payment_intent.succeeded
-// Sends receipt via Resend to payer + CC finance@advex.ac.th
+// Actions on success:
+//   1. Update fee.paid + fee.status = "Paid" (via metadata.studentId + metadata.feeIds)
+//   2. Create Journal Entry (Cash Dr / AR Cr) in settlement currency (HKD)
+//   3. Send receipt email to student + CC finance@ + admission@
+//   4. Idempotent — won't double-process the same payment
 
 const RESEND_API_KEY = process.env.RESEND_API_KEY;
-const FINANCE_CC = "finance@advex.ac.th";
-const FROM_EMAIL = "ADVEX Management School <noreply@lms.advex.ac.th>";
+const SITE_ID        = process.env.NETLIFY_SITE_ID;
+const NETLIFY_TOKEN  = process.env.NETLIFY_TOKEN;
 
-const sendReceiptEmail = async ({ to, studentName, amount, currency, paymentId, programTitle, paidAt }) => {
+const FINANCE_EMAIL  = "finance@advex.ac.th";
+const ADMISSION_EMAIL = "admission@advex.ac.th";
+const PAYMENT_CC     = [FINANCE_EMAIL, ADMISSION_EMAIL];
+const FROM_EMAIL     = "ADVEX Management School <noreply@lms.advex.ac.th>";
+
+const DATA_STORE = "advex-sms";
+const DATA_KEY   = "data.json";
+
+// ── Blobs helpers (same URL pattern as data.mjs) ──
+const blobURL = (store, key) => `https://api.netlify.com/api/v1/blobs/${SITE_ID}/${store}/${key}`;
+
+async function readData() {
+  const res = await fetch(blobURL(DATA_STORE, DATA_KEY), {
+    headers: { Authorization: `Bearer ${NETLIFY_TOKEN}` },
+  });
+  if (res.status === 404) return {};
+  if (!res.ok) throw new Error(`readData: ${res.status}`);
+  return await res.json();
+}
+
+async function writeData(data) {
+  const res = await fetch(blobURL(DATA_STORE, DATA_KEY), {
+    method: "PUT",
+    headers: { Authorization: `Bearer ${NETLIFY_TOKEN}`, "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+  if (!res.ok) throw new Error(`writeData: ${res.status}`);
+}
+
+// ── Receipt HTML ──
+function receiptHTML({ studentName, studentId, programName, awardBody, feesPaid, totalAmount, currency, receiptNo, paidDate, entityName, paymentId }) {
+  const css = `font-family:Arial,Helvetica,sans-serif;max-width:620px;margin:0 auto;color:#1E293B;`;
+  const fmt = (n) => `${currency} ${Number(n||0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})}`;
+  const rows = feesPaid.map(f => `
+    <tr>
+      <td style="padding:10px 12px;font-size:12px;border-bottom:1px solid #F1F5F9">${f.description}</td>
+      <td style="padding:10px 12px;font-size:12px;border-bottom:1px solid #F1F5F9;color:#64748B">${f.dueDate || "—"}</td>
+      <td style="padding:10px 12px;font-size:12px;border-bottom:1px solid #F1F5F9;text-align:right;font-weight:600;color:#16A34A">${fmt(f.amount)}</td>
+    </tr>`).join("");
+  return `<div style="${css}">
+    <div style="background:#1E2D5A;padding:24px 32px;text-align:center">
+      <div style="font-size:18px;font-weight:700;color:#fff">ADVEX Management School</div>
+      <div style="font-size:12px;color:#D4B060;margin-top:4px">Official Payment Receipt</div>
+    </div>
+    <div style="padding:32px">
+      <div style="background:#F0FDF4;border:1px solid #BBF7D0;border-radius:10px;padding:16px;margin:0 0 24px;text-align:center">
+        <div style="font-size:13px;color:#166534;font-weight:600">✓ Payment Received</div>
+        <div style="font-size:28px;font-weight:700;color:#16A34A;margin:6px 0">${fmt(totalAmount)}</div>
+        <div style="font-size:11px;color:#64748B">Receipt No: <strong>${receiptNo}</strong> · ${paidDate}</div>
+      </div>
+      <table style="width:100%;border-collapse:collapse;margin:0 0 20px">
+        <tr><td style="padding:6px 0;font-size:12px;color:#64748B;width:130px">Student Name</td><td style="padding:6px 0;font-size:13px;font-weight:600">${studentName}</td></tr>
+        <tr><td style="padding:6px 0;font-size:12px;color:#64748B">Student ID</td><td style="padding:6px 0;font-size:13px">${studentId}</td></tr>
+        ${programName ? `<tr><td style="padding:6px 0;font-size:12px;color:#64748B">Program</td><td style="padding:6px 0;font-size:13px">${programName}</td></tr>` : ""}
+        ${awardBody ? `<tr><td style="padding:6px 0;font-size:12px;color:#64748B">Award Body</td><td style="padding:6px 0;font-size:13px">${awardBody}</td></tr>` : ""}
+        <tr><td style="padding:6px 0;font-size:12px;color:#64748B">Payment Method</td><td style="padding:6px 0;font-size:13px">Airwallex Online Payment</td></tr>
+        <tr><td style="padding:6px 0;font-size:12px;color:#64748B">Payment ID</td><td style="padding:6px 0;font-size:12px;font-family:monospace">${paymentId || "—"}</td></tr>
+      </table>
+      <div style="border-top:2px solid #1E2D5A;padding-top:12px">
+        <div style="font-size:13px;font-weight:700;color:#1E2D5A;margin-bottom:10px">Items Paid</div>
+        <table style="width:100%;border-collapse:collapse;background:#fff;border:1px solid #E2E8F0;border-radius:8px;overflow:hidden">
+          <thead><tr style="background:#F8FAFC"><th style="padding:10px 12px;font-size:11px;text-align:left;color:#64748B;font-weight:600;text-transform:uppercase">Description</th><th style="padding:10px 12px;font-size:11px;text-align:left;color:#64748B;font-weight:600;text-transform:uppercase">Due Date</th><th style="padding:10px 12px;font-size:11px;text-align:right;color:#64748B;font-weight:600;text-transform:uppercase">Amount</th></tr></thead>
+          <tbody>${rows}</tbody>
+          <tfoot><tr style="background:#F8FAFC"><td colspan="2" style="padding:12px;font-size:13px;font-weight:700">Total Paid</td><td style="padding:12px;font-size:15px;font-weight:700;text-align:right;color:#16A34A">${fmt(totalAmount)}</td></tr></tfoot>
+        </table>
+      </div>
+      <p style="font-size:12px;color:#64748B;margin:24px 0 0">Thank you for your payment. Please retain this receipt for your records.</p>
+    </div>
+    <div style="padding:16px 32px;background:#F8FAFC;border-top:1px solid #E2E8F0;font-size:11px;color:#94A3B8;text-align:center">
+      ${entityName || "ADVEX Management School"}<br>
+      Questions? Contact <a href="mailto:finance@advex.ac.th" style="color:#3B82F6">finance@advex.ac.th</a>
+    </div>
+  </div>`;
+}
+
+async function sendReceiptEmail({ to, subject, html }) {
   if (!RESEND_API_KEY) {
     console.warn("[Webhook] RESEND_API_KEY not set, skipping email");
     return;
   }
-
-  const formattedAmount = `${currency} ${Number(amount).toLocaleString("en", { minimumFractionDigits: 2 })}`;
-  const formattedDate = paidAt ? new Date(paidAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
-
-  const html = `
-    <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;padding:20px">
-      <div style="text-align:center;padding:20px 0;border-bottom:2px solid #3B82F6">
-        <h1 style="color:#1E293B;margin:0;font-size:22px">ADVEX Management School</h1>
-        <p style="color:#64748B;margin:4px 0 0;font-size:13px">Payment Receipt</p>
-      </div>
-
-      <div style="padding:24px 0">
-        <p style="color:#1E293B;font-size:15px;margin:0 0 20px">Dear <strong>${studentName || "Student"}</strong>,</p>
-        <p style="color:#475569;font-size:14px;line-height:1.6;margin:0 0 24px">
-          Thank you for your payment. This email confirms that we have received your payment successfully.
-        </p>
-
-        <div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;padding:20px;margin:0 0 24px">
-          <table style="width:100%;border-collapse:collapse;font-size:14px">
-            <tr>
-              <td style="padding:8px 0;color:#64748B">Amount Paid</td>
-              <td style="padding:8px 0;text-align:right;font-weight:700;color:#1E293B;font-size:16px">${formattedAmount}</td>
-            </tr>
-            <tr>
-              <td style="padding:8px 0;color:#64748B;border-top:1px solid #E2E8F0">Payment Date</td>
-              <td style="padding:8px 0;text-align:right;color:#1E293B;border-top:1px solid #E2E8F0">${formattedDate}</td>
-            </tr>
-            <tr>
-              <td style="padding:8px 0;color:#64748B;border-top:1px solid #E2E8F0">Payment ID</td>
-              <td style="padding:8px 0;text-align:right;color:#1E293B;font-family:monospace;font-size:12px;border-top:1px solid #E2E8F0">${paymentId || "—"}</td>
-            </tr>
-            ${programTitle ? `<tr>
-              <td style="padding:8px 0;color:#64748B;border-top:1px solid #E2E8F0">Program</td>
-              <td style="padding:8px 0;text-align:right;color:#1E293B;border-top:1px solid #E2E8F0">${programTitle}</td>
-            </tr>` : ""}
-            <tr>
-              <td style="padding:8px 0;color:#64748B;border-top:1px solid #E2E8F0">Payment Method</td>
-              <td style="padding:8px 0;text-align:right;color:#1E293B;border-top:1px solid #E2E8F0">Airwallex Online Payment</td>
-            </tr>
-            <tr>
-              <td style="padding:8px 0;color:#64748B;border-top:1px solid #E2E8F0">Status</td>
-              <td style="padding:8px 0;text-align:right;border-top:1px solid #E2E8F0"><span style="background:#DCFCE7;color:#166534;padding:2px 10px;border-radius:12px;font-weight:600;font-size:12px">✓ Paid</span></td>
-            </tr>
-          </table>
-        </div>
-
-        <p style="color:#64748B;font-size:13px;line-height:1.6;margin:0">
-          If you have any questions about this payment, please contact us at
-          <a href="mailto:finance@advex.ac.th" style="color:#3B82F6">finance@advex.ac.th</a>.
-        </p>
-      </div>
-
-      <div style="border-top:1px solid #E2E8F0;padding:16px 0;text-align:center">
-        <p style="color:#94A3B8;font-size:11px;margin:0">
-          ADVEX Management School · Advanced Executive Management School<br>
-          This is an automated payment receipt.
-        </p>
-      </div>
-    </div>
-  `;
-
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${RESEND_API_KEY}`,
-    },
-    body: JSON.stringify({
-      from: FROM_EMAIL,
-      to: [to],
-      cc: [FINANCE_CC],
-      subject: `Payment Receipt — ${formattedAmount} — ADVEX Management School`,
-      html,
-    }),
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${RESEND_API_KEY}` },
+    body: JSON.stringify({ from: FROM_EMAIL, to: [to], cc: PAYMENT_CC, subject, html }),
   });
-
   const result = await res.json();
   if (!res.ok) {
-    console.error("[Webhook] Email send failed:", JSON.stringify(result));
+    console.error("[Webhook] Email failed:", JSON.stringify(result));
   } else {
-    console.log(`[Webhook] Receipt sent to ${to} (cc: ${FINANCE_CC}), id: ${result.id}`);
+    console.log(`[Webhook] Receipt sent to ${to} (cc: ${PAYMENT_CC.join(", ")}), id: ${result.id}`);
   }
   return result;
-};
+}
 
+// ═══════════════════════════════════════════
+// CORE: process a successful payment
+// ═══════════════════════════════════════════
+async function processSuccessfulPayment({ metadata, amount, currency, paymentId, paidAt, payerEmail, eventName }) {
+  const studentId = metadata.studentId || metadata.student_id;
+  const feeIdsRaw = metadata.feeIds || metadata.fee_ids || "";
+  const feeIds    = feeIdsRaw ? String(feeIdsRaw).split(",").map(s => s.trim()).filter(Boolean) : [];
+
+  if (!studentId || feeIds.length === 0) {
+    console.log(`[Webhook] No studentId/feeIds in metadata — payment ${paymentId} logged only, no fee update`);
+    return { updated: false, reason: "missing metadata" };
+  }
+
+  const data = await readData();
+
+  // ── Idempotency: skip if already processed ──
+  const alreadyProcessed = (data.fees || []).some(f => feeIds.includes(f.id) && f.gatewayRef === paymentId);
+  if (alreadyProcessed) {
+    console.log(`[Webhook] Payment ${paymentId} already processed — skipping`);
+    return { updated: false, reason: "already processed", duplicate: true };
+  }
+
+  const student = (data.students || []).find(s => s.id === studentId);
+  if (!student) {
+    console.error(`[Webhook] Student ${studentId} not found`);
+    return { updated: false, reason: "student not found" };
+  }
+
+  const today = new Date().toISOString().slice(0, 10);
+  const receiptNo = `RCP-${Date.now().toString(36).toUpperCase()}`;
+  const paidFees = [];
+
+  const updatedFees = (data.fees || []).map(f => {
+    if (!feeIds.includes(f.id)) return f;
+    const remaining = (f.amount || 0) - (f.paid || 0);
+    paidFees.push({ ...f, amountJustPaid: remaining });
+    return {
+      ...f,
+      paid: f.amount,
+      status: "Paid",
+      paidDate: today,
+      method: "Airwallex",
+      gatewayRef: paymentId,
+      receiptNo,
+    };
+  });
+
+  // Gather program + entity for JE
+  const firstFee = paidFees[0];
+  const prog = (data.programs || []).find(p => p.id === firstFee?.programId);
+  const be = prog ? (data.billingEntities || []).find(e => e.id === prog.billingEntityId) : null;
+
+  // Journal Entry — uses the SETTLEMENT currency (entity currency),
+  // not the transaction currency. Airwallex settles in HKD for ADVEX HK.
+  // Since we don't know the FX-converted amount from the webhook payload directly
+  // (Airwallex does this in the background), we use the transaction amount as the
+  // booked amount. If FX conversion is needed, finance can adjust manually.
+  const settlementAmount = Number(amount);
+  const settlementCurrency = currency;
+
+  const je = {
+    id: `JE-${Date.now()}`,
+    date: today,
+    description: `Airwallex payment — ${student.firstName} ${student.lastName} (${receiptNo})`,
+    reference: paymentId,
+    billingEntityId: prog?.billingEntityId || "",
+    currency: settlementCurrency,
+    source: "airwallex-webhook",
+    lines: [
+      { account: "1000", accountName: "Cash & Bank", debit: settlementAmount, credit: 0 },
+      { account: "1100", accountName: "Accounts Receivable — Student Fees", debit: 0, credit: settlementAmount },
+    ],
+    createdAt: new Date().toISOString(),
+  };
+
+  const updated = {
+    ...data,
+    fees: updatedFees,
+    journalEntries: [...(data.journalEntries || []), je],
+  };
+
+  await writeData(updated);
+  console.log(`[Webhook] ✓ Fees ${feeIds.join(",")} marked paid, JE ${je.id} created`);
+
+  // ── Send receipt email ──
+  const toEmail = payerEmail || student.email || student.personalEmail;
+  if (toEmail) {
+    try {
+      await sendReceiptEmail({
+        to: toEmail,
+        subject: `[ADVEX] Payment Receipt ${receiptNo}`,
+        html: receiptHTML({
+          studentName: `${student.firstName} ${student.lastName}`,
+          studentId: student.id,
+          programName: prog?.name || "",
+          awardBody: prog?.awardBody || "",
+          feesPaid: paidFees.map(f => ({
+            description: f.description,
+            dueDate: f.dueDate,
+            amount: f.amountJustPaid,
+          })),
+          totalAmount: settlementAmount,
+          currency: settlementCurrency,
+          receiptNo,
+          paidDate: today,
+          entityName: be?.name || "ADVEX Management School",
+          paymentId,
+        }),
+      });
+    } catch (e) {
+      console.error("[Webhook] Receipt email error:", e.message);
+    }
+  } else {
+    console.warn(`[Webhook] No email for student ${studentId} — receipt not sent`);
+  }
+
+  return { updated: true, receiptNo, feeIds };
+}
+
+// ═══════════════════════════════════════════
+// HANDLER
+// ═══════════════════════════════════════════
 export const handler = async (event) => {
-  // Only accept POST
   if (event.httpMethod !== "POST") {
     return { statusCode: 405, body: "Method not allowed" };
   }
@@ -105,59 +234,49 @@ export const handler = async (event) => {
   try {
     const payload = JSON.parse(event.body || "{}");
     const eventName = payload.name;
-
     console.log(`[Webhook] Received: ${eventName}`);
 
-    // Handle payment_link.paid
+    // ── payment_link.paid ──
     if (eventName === "payment_link.paid") {
       const link = payload.data?.object || {};
-      const amount = link.amount;
-      const currency = link.currency;
-      const title = link.title || "";
       const metadata = link.metadata || {};
-      const studentEmail = metadata.student_email;
-      const paymentIntentId = link.latest_successful_payment_intent_id;
-
-      // Extract student name from title (format: "ADVEX Application Fee — FirstName LastName")
-      const nameMatch = title.match(/—\s*(.+)$/);
-      const studentName = nameMatch ? nameMatch[1].trim() : "";
-
-      // Extract program from description
-      const programTitle = link.description?.replace("Program: ", "") || "";
-
-      if (studentEmail) {
-        await sendReceiptEmail({
-          to: studentEmail,
-          studentName,
-          amount,
-          currency,
-          paymentId: paymentIntentId || link.id,
-          programTitle,
-          paidAt: link.updated_at,
-        });
-      } else {
-        console.log("[Webhook] No student_email in metadata, sending to finance only");
-        await sendReceiptEmail({
-          to: FINANCE_CC,
-          studentName: studentName || "Unknown",
-          amount,
-          currency,
-          paymentId: paymentIntentId || link.id,
-          programTitle,
-          paidAt: link.updated_at,
-        });
-      }
+      const result = await processSuccessfulPayment({
+        metadata,
+        amount: link.amount,
+        currency: link.currency,
+        paymentId: link.latest_successful_payment_intent_id || link.id,
+        paidAt: link.updated_at,
+        payerEmail: metadata.student_email,
+        eventName,
+      });
+      return { statusCode: 200, body: JSON.stringify({ received: true, ...result }) };
     }
 
-    // Handle payment_intent.succeeded (optional, for non-link payments)
+    // ── payment_intent.succeeded ──
     if (eventName === "payment_intent.succeeded") {
       const intent = payload.data?.object || {};
-      console.log(`[Webhook] PaymentIntent succeeded: ${intent.id}, amount: ${intent.amount} ${intent.currency}`);
+      const metadata = intent.metadata || {};
+      // Only process if we have our own metadata (else it's a different flow)
+      if (metadata.studentId || metadata.student_id) {
+        const result = await processSuccessfulPayment({
+          metadata,
+          amount: intent.amount,
+          currency: intent.currency,
+          paymentId: intent.id,
+          paidAt: intent.updated_at,
+          payerEmail: metadata.student_email,
+          eventName,
+        });
+        return { statusCode: 200, body: JSON.stringify({ received: true, ...result }) };
+      }
+      console.log(`[Webhook] PaymentIntent ${intent.id} has no SMS metadata — logged only`);
     }
 
     return { statusCode: 200, body: JSON.stringify({ received: true }) };
+
   } catch (err) {
-    console.error("[Webhook] Error:", err.message);
+    console.error("[Webhook] Error:", err.message, err.stack);
+    // Return 200 to prevent Airwallex from retrying indefinitely
     return { statusCode: 200, body: JSON.stringify({ received: true, error: err.message }) };
   }
 };

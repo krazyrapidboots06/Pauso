@@ -223,6 +223,8 @@ export default function PaymentPortal({ logoSrc }) {
             description,
             reference: `${student.id}-${selectedFeeIds.join("_")}`,
             studentEmail: email,
+            studentId: student.id,
+            feeIds: selectedFeeIds,
           }),
         });
         const data = await res.json();
