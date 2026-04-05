@@ -7,6 +7,7 @@ import { useState, useEffect, useRef } from "react";
 const FORM_EMAIL_URL       = "/api/form-email";
 const PAYMENT_PORTAL_URL   = "/.netlify/functions/payment-portal";
 const CHECKOUT_URL         = "/.netlify/functions/create-payment-checkout";
+const AIRWALLEX_URL        = "/.netlify/functions/create-airwallex-payment";
 const SESSION_STORAGE_KEY  = "advex-pay-pending";
 
 // ── Palette (matches ADVEX brand) ──
@@ -197,7 +198,40 @@ export default function PaymentPortal({ logoSrc }) {
   const payByCard = async () => {
     setBusy(true); setError("");
     try {
-      // Save context for return-from-Stripe handling
+      const description = selectedFees.length === 1
+        ? `${selectedFees[0].description} — ${student.firstName} ${student.lastName}`
+        : `Tuition Payment (${selectedFees.length} items) — ${student.firstName} ${student.lastName}`;
+
+      // ── Airwallex route (ADVEX HK — multi-currency, FX auto-settled to HKD) ──
+      if (selectedGateway === "airwallex") {
+        sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({
+          email,
+          sessionToken,
+          studentId: student.id,
+          studentName: `${student.firstName} ${student.lastName}`,
+          feeIds: selectedFeeIds,
+          gateway: "airwallex",
+        }));
+
+        const res = await fetch(AIRWALLEX_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            amount: selectedTotal,
+            currency: selectedCurrency, // student pays in this currency (e.g. THB)
+            title: "ADVEX Management School — Tuition Fee",
+            description,
+            reference: `${student.id}-${selectedFeeIds.join("_")}`,
+            studentEmail: email,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok || data.error) throw new Error(data.error || "Airwallex checkout failed");
+        window.location.href = data.paymentUrl;
+        return;
+      }
+
+      // ── Stripe Checkout route (ADVEX Thailand) ──
       sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({
         email,
         sessionToken,
@@ -205,11 +239,8 @@ export default function PaymentPortal({ logoSrc }) {
         studentName: `${student.firstName} ${student.lastName}`,
         feeIds: selectedFeeIds,
         isTH: selectedCurrency === "THB",
+        gateway: "stripe",
       }));
-
-      const description = selectedFees.length === 1
-        ? `${selectedFees[0].description} — ${student.firstName} ${student.lastName}`
-        : `Tuition Payment (${selectedFees.length} items) — ${student.firstName} ${student.lastName}`;
 
       const res = await fetch(CHECKOUT_URL, {
         method: "POST",
@@ -534,6 +565,7 @@ export default function PaymentPortal({ logoSrc }) {
                   <div style={{ fontSize: 12, color: C.muted }}>
                     {busy ? "Redirecting to secure payment..." :
                      selectedGateway === "manual" ? "Not available for this program" :
+                     selectedGateway === "airwallex" ? "Visa, Mastercard, UnionPay, Amex, Alipay · multi-currency supported" :
                      selectedCurrency === "THB" ? "Visa, Mastercard, JCB · PromptPay supported" :
                      "Visa, Mastercard, UnionPay, Amex"}
                   </div>

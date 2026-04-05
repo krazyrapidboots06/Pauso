@@ -201,7 +201,7 @@ const FeesModule = ({ data, setData, onLog, embedded }) => {
                 const sid = e.target.value;
                 const be = getStudentBillingEntity(sid);
                 if (be) fetchFxRate(be.currency, "USD");
-                setForm(f=>({...f, studentId:sid, billingEntityId:be?.id||"", currency:be?.currency||"THB"}));
+                setForm(f=>({...f, studentId:sid, billingEntityId:be?.id||"", currency: f.currency || "THB"}));
               }}>
                 <option value="">Select student...</option>
                 {filteredStudents.map(s=><option key={s.id} value={s.id}>{s.id} — {s.firstName} {s.lastName}</option>)}
@@ -214,14 +214,22 @@ const FeesModule = ({ data, setData, onLog, embedded }) => {
                 <select value={form.billingEntityId||""} onChange={e=>{
                   const be = (data.billingEntities||[]).find(b=>b.id===e.target.value);
                   if (be) fetchFxRate(be.currency,"USD");
-                  setForm(f=>({...f,billingEntityId:e.target.value,currency:be?.currency||f.currency}));
+                  setForm(f=>({...f,billingEntityId:e.target.value}));
                 }} style={{flex:2,minWidth:200,padding:"8px 10px",background:"var(--bg-input)",border:"1px solid var(--border)",borderRadius:"var(--radius-sm)",fontSize:13,color:"var(--text-primary)"}}>
                   <option value="">— Not assigned —</option>
                   {(data.billingEntities||[]).filter(be=>be.active).map(be=><option key={be.id} value={be.id}>{be.name} ({be.currency})</option>)}
                 </select>
                 <div style={{display:"flex",alignItems:"center",gap:6,flex:1}}>
                   <span style={{fontSize:12,color:"var(--text-muted)"}}>Currency:</span>
-                  <span style={{fontWeight:700,fontSize:14,color:"var(--text-primary)"}}>{form.currency||"THB"}</span>
+                  <select value={form.currency||"THB"} onChange={e=>setForm(f=>({...f,currency:e.target.value}))} style={{padding:"4px 8px",background:"var(--bg-input)",border:"1px solid var(--border)",borderRadius:6,fontSize:13,fontWeight:700,color:"var(--text-primary)"}}>
+                    <option value="THB">THB 🇹🇭</option>
+                    <option value="HKD">HKD 🇭🇰</option>
+                    <option value="USD">USD 🇺🇸</option>
+                    <option value="GBP">GBP 🇬🇧</option>
+                    <option value="EUR">EUR 🇪🇺</option>
+                    <option value="SGD">SGD 🇸🇬</option>
+                    <option value="MYR">MYR 🇲🇾</option>
+                  </select>
                   {form.billingEntityId && (()=>{ const be=(data.billingEntities||[]).find(b=>b.id===form.billingEntityId); return be ? <span style={{fontSize:11,padding:"2px 8px",background:"rgba(16,185,129,0.1)",color:"var(--accent-emerald)",borderRadius:10,fontWeight:600,marginLeft:4}}>{be.gateway==="stripe_th"?"💳 Stripe TH":be.gateway==="ksher"?"🔗 PromptPay":be.gateway==="stripe"?"💳 Stripe":be.gateway==="airwallex"?"🌐 Airwallex":"🏦 Manual"}</span> : null; })()}
                 </div>
               </div>
@@ -277,7 +285,7 @@ const FeesModule = ({ data, setData, onLog, embedded }) => {
                 const sid = e.target.value;
                 const be = getStudentBillingEntity(sid);
                 if (be) fetchFxRate(be.currency, "USD");
-                setForm(f=>({...f, studentId:sid, billingEntityId:be?.id||"", currency:be?.currency||"THB"}));
+                setForm(f=>({...f, studentId:sid, billingEntityId:be?.id||"", currency: f.currency || "THB"}));
               }}>
                 <option value="">Select student...</option>
                 {filteredStudents.map(s=><option key={s.id} value={s.id}>{s.id} — {s.firstName} {s.lastName}</option>)}
@@ -290,14 +298,22 @@ const FeesModule = ({ data, setData, onLog, embedded }) => {
                 <select value={form.billingEntityId||""} onChange={e=>{
                   const be = (data.billingEntities||[]).find(b=>b.id===e.target.value);
                   if (be) fetchFxRate(be.currency,"USD");
-                  setForm(f=>({...f,billingEntityId:e.target.value,currency:be?.currency||f.currency}));
+                  setForm(f=>({...f,billingEntityId:e.target.value}));
                 }} style={{flex:2,minWidth:200,padding:"8px 10px",background:"var(--bg-input)",border:"1px solid var(--border)",borderRadius:"var(--radius-sm)",fontSize:13,color:"var(--text-primary)"}}>
                   <option value="">— Not assigned —</option>
                   {(data.billingEntities||[]).filter(be=>be.active).map(be=><option key={be.id} value={be.id}>{be.name} ({be.currency})</option>)}
                 </select>
                 <div style={{display:"flex",alignItems:"center",gap:6,flex:1}}>
                   <span style={{fontSize:12,color:"var(--text-muted)"}}>Currency:</span>
-                  <span style={{fontWeight:700,fontSize:14,color:"var(--text-primary)"}}>{form.currency||"THB"}</span>
+                  <select value={form.currency||"THB"} onChange={e=>setForm(f=>({...f,currency:e.target.value}))} style={{padding:"4px 8px",background:"var(--bg-input)",border:"1px solid var(--border)",borderRadius:6,fontSize:13,fontWeight:700,color:"var(--text-primary)"}}>
+                    <option value="THB">THB 🇹🇭</option>
+                    <option value="HKD">HKD 🇭🇰</option>
+                    <option value="USD">USD 🇺🇸</option>
+                    <option value="GBP">GBP 🇬🇧</option>
+                    <option value="EUR">EUR 🇪🇺</option>
+                    <option value="SGD">SGD 🇸🇬</option>
+                    <option value="MYR">MYR 🇲🇾</option>
+                  </select>
                   {form.billingEntityId && (()=>{ const be=(data.billingEntities||[]).find(b=>b.id===form.billingEntityId); return be ? <span style={{fontSize:11,padding:"2px 8px",background:"rgba(16,185,129,0.1)",color:"var(--accent-emerald)",borderRadius:10,fontWeight:600,marginLeft:4}}>{be.gateway==="stripe_th"?"💳 Stripe TH":be.gateway==="ksher"?"🔗 PromptPay":be.gateway==="stripe"?"💳 Stripe":be.gateway==="airwallex"?"🌐 Airwallex":"🏦 Manual"}</span> : null; })()}
                 </div>
               </div>

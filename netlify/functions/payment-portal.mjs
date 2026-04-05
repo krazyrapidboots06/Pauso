@@ -252,8 +252,9 @@ export const handler = async (event) => {
             awardBody: prog?.awardBody || "",
             billingEntityId: prog?.billingEntityId || "",
             billingEntityName: be?.name || "",
-            currency: be?.currency || "THB",
-            gateway: be?.gateway || "manual",
+            currency: f.currency || "THB",           // ← fee-level currency (what student pays)
+            settlementCurrency: be?.currency || "THB", // ← what the school books (Airwallex FX)
+            gateway: be?.gateway || "manual",         // ← routing determined by entity
           };
         })
         .sort((a, b) => String(a.dueDate || "").localeCompare(String(b.dueDate || "")));
