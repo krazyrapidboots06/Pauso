@@ -158,7 +158,7 @@ export default async (req) => {
 
     // ── VERIFY OTP ──
     if (action === "verify-otp") {
-      const { email, code } = body;
+      const { email, code, purpose } = body;
       if (!email || !code) return new Response(JSON.stringify({ error: "Email and code required" }), { status: 400 });
       const stored = await getOTP(email);
       if (!stored) return Response.json({ ok: false, error: "No OTP found. Please request a new code." });
@@ -170,7 +170,36 @@ export default async (req) => {
         return Response.json({ ok: false, error: "Invalid code. Please try again." });
       }
       await deleteOTP(email);
+
+      // If purpose is "payment", issue a 30-min session token for payment-portal API
+      if (purpose === "payment") {
+        const token = `pst-${Math.random().toString(36).slice(2)}-${Date.now().toString(36)}`;
+        const sessionKey = `paysession-${Buffer.from(email.toLowerCase()).toString("base64url")}`;
+        const sessionData = JSON.stringify({ token, email: email.toLowerCase(), expiresAt: Date.now() + 30 * 60 * 1000 });
+        const { base, token: blobsToken } = getBlobsConfig();
+        await fetch(`${base}/${sessionKey}`, {
+          method: "PUT",
+          headers: { Authorization: `Bearer ${blobsToken}`, "Content-Type": "application/json" },
+          body: sessionData,
+        });
+        return Response.json({ ok: true, verified: true, sessionToken: token, expiresIn: 30 * 60 });
+      }
+
       return Response.json({ ok: true, verified: true });
+    }
+
+    // ── SEND RECEIPT ── (called by FinanceModule after staff approves bank transfer)
+    if (action === "send-receipt") {
+      const { email, receiptHtml, subject } = body;
+      if (!email || !receiptHtml) return new Response(JSON.stringify({ error: "email and receiptHtml required" }), { status: 400 });
+      await sendEmail(
+        RESEND_API_KEY,
+        email,
+        subject || "[ADVEX] Payment Receipt",
+        receiptHtml,
+        [SUPPORT_CC],
+      );
+      return Response.json({ ok: true, message: "Receipt sent" });
     }
 
     // ── SEND CONFIRMATION ──

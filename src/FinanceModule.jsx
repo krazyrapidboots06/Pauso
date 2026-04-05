@@ -342,9 +342,20 @@ This will create a counter-entry to cancel this transaction.`)) return;
 
       <div className="toolbar" style={{ marginBottom: 20 }}>
         <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
-          {[["transactions","Transactions"],["ar","Receivables (AR)"],["ap","Payables (AP)"],["pl","P&L Statement"],["reports","Reports"],["settings","⚙ Settings"]].map(([k,label]) => (
-            <button key={k} className={`btn btn-sm ${tab===k?"btn-primary":"btn-ghost"}`} onClick={()=>setTab(k)}>{label}</button>
-          ))}
+          {(() => {
+            const pendingCount = (data.pendingPayments || []).filter(p => p.status === "Pending").length;
+            return [
+              ["transactions","Transactions"],
+              ["ar","Receivables (AR)"],
+              ["ap","Payables (AP)"],
+              ["pl","P&L Statement"],
+              ["reports","Reports"],
+              ["approvals", pendingCount > 0 ? `🔔 Approvals (${pendingCount})` : "Payment Approvals"],
+              ["settings","⚙ Settings"],
+            ].map(([k,label]) => (
+              <button key={k} className={`btn btn-sm ${tab===k?"btn-primary":"btn-ghost"}`} onClick={()=>setTab(k)} style={k==="approvals" && pendingCount>0 ? {background:tab===k?undefined:"rgba(251,191,36,.12)",color:tab===k?undefined:"var(--accent-amber)",fontWeight:600} : undefined}>{label}</button>
+            ));
+          })()}
         </div>
       </div>
 
@@ -571,6 +582,11 @@ This will create a counter-entry to cancel this transaction.`)) return;
         </div>
       )}
 
+      {/* ── Payment Approvals ── */}
+      {tab === "approvals" && (
+        <PaymentApprovalsPanel data={data} setData={setData} fmtCur={fmtCur} />
+      )}
+
       {/* ── Settings ── */}
       {tab === "settings" && (
         <div>
@@ -608,6 +624,323 @@ This will create a counter-entry to cancel this transaction.`)) return;
               <FileUpload files={form.attachment?[form.attachment]:[]} onChange={files=>setForm(f=>({...f,attachment:files[0]||null}))} accept=".pdf,.jpg,.jpeg,.png,.xlsx,.csv" multiple={false} label="Attachment / Receipt (optional)" hint="Invoice, receipt, or supporting document — max 5MB"/>
             </div>
           </div>
+        </PagePanel>
+      )}
+    </div>
+  );
+}
+
+
+// ── Payment Approvals Panel ── (top-level component, never nested, to preserve input focus)
+function PaymentApprovalsPanel({ data, setData, fmtCur }) {
+  const [filter, setFilter] = useState("Pending"); // Pending | Approved | Rejected | All
+  const [viewing, setViewing] = useState(null); // pending payment currently being viewed
+  const [rejectNote, setRejectNote] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const pendingPayments = data.pendingPayments || [];
+  const filtered = pendingPayments
+    .filter(p => filter === "All" || p.status === filter)
+    .sort((a, b) => (b.submittedAt || "").localeCompare(a.submittedAt || ""));
+
+  const counts = {
+    Pending: pendingPayments.filter(p => p.status === "Pending").length,
+    Approved: pendingPayments.filter(p => p.status === "Approved").length,
+    Rejected: pendingPayments.filter(p => p.status === "Rejected").length,
+  };
+
+  const buildReceiptHTML = (pay, student, prog, be, receiptNo) => {
+    const css = `font-family:Arial,Helvetica,sans-serif;max-width:620px;margin:0 auto;color:#1E293B;`;
+    const currency = pay.currency || "THB";
+    const fmt = (n) => `${currency} ${Number(n||0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})}`;
+    const feeRows = (pay.feeIds || []).map(fid => {
+      const f = (data.fees || []).find(x => x.id === fid);
+      if (!f) return "";
+      return `<tr><td style="padding:10px 12px;font-size:12px;border-bottom:1px solid #F1F5F9">${f.description}</td><td style="padding:10px 12px;font-size:12px;border-bottom:1px solid #F1F5F9;color:#64748B">${f.dueDate||"—"}</td><td style="padding:10px 12px;font-size:12px;border-bottom:1px solid #F1F5F9;text-align:right;font-weight:600;color:#16A34A">${fmt(f.amount - (f.paid||0))}</td></tr>`;
+    }).join("");
+    return `<div style="${css}">
+      <div style="background:#1E2D5A;padding:24px 32px;text-align:center">
+        <div style="font-size:18px;font-weight:700;color:#fff">ADVEX Management School</div>
+        <div style="font-size:12px;color:#D4B060;margin-top:4px">Official Payment Receipt</div>
+      </div>
+      <div style="padding:32px">
+        <div style="background:#F0FDF4;border:1px solid #BBF7D0;border-radius:10px;padding:16px;margin:0 0 24px;text-align:center">
+          <div style="font-size:13px;color:#166534;font-weight:600">✓ Payment Verified</div>
+          <div style="font-size:28px;font-weight:700;color:#16A34A;margin:6px 0">${fmt(pay.amount)}</div>
+          <div style="font-size:11px;color:#64748B">Receipt No: <strong>${receiptNo}</strong> · ${new Date().toISOString().slice(0,10)}</div>
+        </div>
+        <table style="width:100%;border-collapse:collapse;margin:0 0 20px">
+          <tr><td style="padding:6px 0;font-size:12px;color:#64748B;width:130px">Student Name</td><td style="padding:6px 0;font-size:13px;font-weight:600">${student.firstName} ${student.lastName}</td></tr>
+          <tr><td style="padding:6px 0;font-size:12px;color:#64748B">Student ID</td><td style="padding:6px 0;font-size:13px">${student.id}</td></tr>
+          <tr><td style="padding:6px 0;font-size:12px;color:#64748B">Program</td><td style="padding:6px 0;font-size:13px">${prog?.name||"—"}</td></tr>
+          ${prog?.awardBody?`<tr><td style="padding:6px 0;font-size:12px;color:#64748B">Award Body</td><td style="padding:6px 0;font-size:13px">${prog.awardBody}</td></tr>`:""}
+          <tr><td style="padding:6px 0;font-size:12px;color:#64748B">Payment Method</td><td style="padding:6px 0;font-size:13px">Bank Transfer</td></tr>
+          <tr><td style="padding:6px 0;font-size:12px;color:#64748B">Bank Reference</td><td style="padding:6px 0;font-size:13px;font-family:monospace">${pay.bankRef||"—"}</td></tr>
+          <tr><td style="padding:6px 0;font-size:12px;color:#64748B">Payment Date</td><td style="padding:6px 0;font-size:13px">${pay.paymentDate||"—"}</td></tr>
+        </table>
+        <div style="border-top:2px solid #1E2D5A;padding-top:12px">
+          <div style="font-size:13px;font-weight:700;color:#1E2D5A;margin-bottom:10px">Items Paid</div>
+          <table style="width:100%;border-collapse:collapse;background:#fff;border:1px solid #E2E8F0;border-radius:8px;overflow:hidden">
+            <thead><tr style="background:#F8FAFC"><th style="padding:10px 12px;font-size:11px;text-align:left;color:#64748B;font-weight:600;text-transform:uppercase">Description</th><th style="padding:10px 12px;font-size:11px;text-align:left;color:#64748B;font-weight:600;text-transform:uppercase">Due Date</th><th style="padding:10px 12px;font-size:11px;text-align:right;color:#64748B;font-weight:600;text-transform:uppercase">Amount</th></tr></thead>
+            <tbody>${feeRows}</tbody>
+            <tfoot><tr style="background:#F8FAFC"><td colspan="2" style="padding:12px;font-size:13px;font-weight:700">Total Paid</td><td style="padding:12px;font-size:15px;font-weight:700;text-align:right;color:#16A34A">${fmt(pay.amount)}</td></tr></tfoot>
+          </table>
+        </div>
+        <p style="font-size:12px;color:#64748B;margin:24px 0 0">Thank you for your payment.</p>
+      </div>
+      <div style="padding:16px 32px;background:#F8FAFC;border-top:1px solid #E2E8F0;font-size:11px;color:#94A3B8;text-align:center">${be?.name||"ADVEX Management School"}<br>Questions? Contact support@advex.ac.th</div>
+    </div>`;
+  };
+
+  const approve = async (pay) => {
+    if (!window.confirm(`Approve payment of ${fmtCur(pay.amount)} from ${pay.studentName}?\n\nThis will mark all associated fees as PAID and email a receipt.`)) return;
+    setBusy(true);
+    try {
+      const today = new Date().toISOString().slice(0, 10);
+      const receiptNo = `RCP-${Date.now().toString(36).toUpperCase()}`;
+
+      // Update fees
+      const updatedFees = (data.fees || []).map(f => {
+        if (!pay.feeIds.includes(f.id)) return f;
+        return { ...f, paid: f.amount, status: "Paid", paidDate: today, method: "Bank Transfer", gatewayRef: pay.bankRef, receiptNo };
+      });
+
+      // Gather program/entity for journal entry
+      const firstFee = (data.fees || []).find(f => pay.feeIds.includes(f.id));
+      const prog = (data.programs || []).find(p => p.id === firstFee?.programId);
+      const be = prog ? (data.billingEntities || []).find(e => e.id === prog.billingEntityId) : null;
+      const student = (data.students || []).find(s => s.id === pay.studentId);
+
+      // Journal entry (Cash Dr / AR Cr)
+      const je = {
+        id: `JE-${Date.now()}`,
+        date: today,
+        description: `Bank transfer payment — ${pay.studentName} (${receiptNo})`,
+        reference: pay.bankRef || pay.id,
+        billingEntityId: prog?.billingEntityId || "",
+        currency: pay.currency || "THB",
+        source: "payment-approval",
+        lines: [
+          { account: "1000", accountName: "Cash & Bank", debit: pay.amount, credit: 0 },
+          { account: "1100", accountName: "Accounts Receivable — Student Fees", debit: 0, credit: pay.amount },
+        ],
+        createdAt: new Date().toISOString(),
+      };
+
+      // Update pending record
+      const updatedPending = pendingPayments.map(p =>
+        p.id === pay.id ? { ...p, status: "Approved", approvedAt: new Date().toISOString(), approvedBy: "staff", receiptNo } : p
+      );
+
+      setData(d => ({
+        ...d,
+        fees: updatedFees,
+        journalEntries: [...(d.journalEntries || []), je],
+        pendingPayments: updatedPending,
+      }));
+
+      // Send receipt email via form-email function
+      if (student && pay.studentEmail) {
+        try {
+          await fetch("/api/form-email", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              action: "send-receipt",
+              email: pay.studentEmail,
+              subject: `[ADVEX] Payment Receipt ${receiptNo}`,
+              receiptHtml: buildReceiptHTML(pay, student, prog, be, receiptNo),
+            }),
+          });
+        } catch (e) {
+          console.error("Receipt email failed:", e);
+          alert("Payment approved, but receipt email failed to send. Student can be notified manually.");
+        }
+      }
+
+      setViewing(null);
+      alert(`✓ Payment approved. Receipt ${receiptNo} sent to ${pay.studentEmail}`);
+    } catch (e) {
+      alert("Error: " + e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const reject = async (pay) => {
+    if (!rejectNote.trim()) { alert("Please provide a reason for rejection."); return; }
+    if (!window.confirm(`Reject this payment?\n\nReason: ${rejectNote}`)) return;
+    setBusy(true);
+    try {
+      const updatedPending = pendingPayments.map(p =>
+        p.id === pay.id ? { ...p, status: "Rejected", rejectedAt: new Date().toISOString(), rejectionNote: rejectNote } : p
+      );
+      setData(d => ({ ...d, pendingPayments: updatedPending }));
+      setViewing(null);
+      setRejectNote("");
+      alert("Payment rejected. Please notify the student manually with the reason.");
+    } catch (e) {
+      alert("Error: " + e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div>
+      <div className="stat-grid" style={{ marginBottom: 20 }}>
+        <div className="stat-card stat-amber"><div className="label">Pending</div><div className="value">{counts.Pending}</div><div className="sub">Awaiting verification</div></div>
+        <div className="stat-card stat-emerald"><div className="label">Approved</div><div className="value">{counts.Approved}</div><div className="sub">Total processed</div></div>
+        <div className="stat-card stat-rose"><div className="label">Rejected</div><div className="value">{counts.Rejected}</div><div className="sub">Declined submissions</div></div>
+        <div className="stat-card stat-blue"><div className="label">Total Pending Amount</div><div className="value">{fmtCur(pendingPayments.filter(p=>p.status==="Pending").reduce((s,p)=>s+(p.amount||0),0))}</div></div>
+      </div>
+
+      <div className="toolbar" style={{ marginBottom: 16 }}>
+        <div style={{ display: "flex", gap: 4 }}>
+          {["Pending", "Approved", "Rejected", "All"].map(s => (
+            <button key={s} className={`btn btn-sm ${filter === s ? "btn-primary" : "btn-ghost"}`} onClick={() => setFilter(s)}>
+              {s} {s !== "All" && counts[s] > 0 ? `(${counts[s]})` : ""}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="card">
+        <div className="card-header"><h3>Bank Transfer Verifications</h3></div>
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Submitted</th>
+                <th>Student</th>
+                <th className="text-right">Amount</th>
+                <th>Bank Ref</th>
+                <th>Payment Date</th>
+                <th>Status</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.length === 0 ? (
+                <tr><td colSpan={7} className="empty-state">No {filter.toLowerCase()} payments</td></tr>
+              ) : filtered.map(p => (
+                <tr key={p.id}>
+                  <td style={{ fontSize: 11, color: "var(--text-muted)" }}>{p.submittedAt ? new Date(p.submittedAt).toLocaleString("en-GB", { dateStyle: "short", timeStyle: "short" }) : "—"}</td>
+                  <td>
+                    <div style={{ fontWeight: 600 }}>{p.studentName}</div>
+                    <div style={{ fontSize: 11, color: "var(--text-muted)" }}>{p.studentEmail}</div>
+                  </td>
+                  <td className="text-right" style={{ fontWeight: 600 }}>{p.currency || "THB"} {Number(p.amount).toLocaleString()}</td>
+                  <td style={{ fontSize: 12, fontFamily: "monospace" }}>{p.bankRef || "—"}</td>
+                  <td style={{ fontSize: 12 }}>{p.paymentDate || "—"}</td>
+                  <td>
+                    <Badge type={p.status === "Approved" ? "paid" : p.status === "Rejected" ? "overdue" : "pending"}>{p.status}</Badge>
+                  </td>
+                  <td>
+                    <button className="btn btn-sm btn-primary" onClick={() => { setViewing(p); setRejectNote(""); }}>Review</button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Review Modal */}
+      {viewing && (
+        <PagePanel
+          title={`Payment Review — ${viewing.studentName}`}
+          onClose={() => { setViewing(null); setRejectNote(""); }}
+          footer={
+            viewing.status === "Pending" ? (
+              <>
+                <button className="btn btn-ghost" onClick={() => { setViewing(null); setRejectNote(""); }}>Close</button>
+                <button className="btn" style={{ background: "var(--accent-rose)", color: "#fff" }} onClick={() => reject(viewing)} disabled={busy}>Reject</button>
+                <button className="btn btn-primary" onClick={() => approve(viewing)} disabled={busy}>{busy ? "Processing..." : "✓ Approve & Send Receipt"}</button>
+              </>
+            ) : (
+              <button className="btn btn-ghost" onClick={() => setViewing(null)}>Close</button>
+            )
+          }
+        >
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20, marginBottom: 20 }}>
+            <div>
+              <div style={{ fontSize: 11, color: "var(--text-muted)", textTransform: "uppercase", fontWeight: 600, marginBottom: 4 }}>Student</div>
+              <div style={{ fontSize: 14, fontWeight: 600 }}>{viewing.studentName}</div>
+              <div style={{ fontSize: 12, color: "var(--text-muted)" }}>{viewing.studentEmail}</div>
+            </div>
+            <div>
+              <div style={{ fontSize: 11, color: "var(--text-muted)", textTransform: "uppercase", fontWeight: 600, marginBottom: 4 }}>Amount</div>
+              <div style={{ fontSize: 20, fontWeight: 700, color: "var(--accent-emerald)" }}>{viewing.currency || "THB"} {Number(viewing.amount).toLocaleString()}</div>
+            </div>
+            <div>
+              <div style={{ fontSize: 11, color: "var(--text-muted)", textTransform: "uppercase", fontWeight: 600, marginBottom: 4 }}>Bank Reference</div>
+              <div style={{ fontSize: 13, fontFamily: "monospace" }}>{viewing.bankRef || "—"}</div>
+            </div>
+            <div>
+              <div style={{ fontSize: 11, color: "var(--text-muted)", textTransform: "uppercase", fontWeight: 600, marginBottom: 4 }}>Payment Date</div>
+              <div style={{ fontSize: 13 }}>{viewing.paymentDate || "—"}</div>
+            </div>
+          </div>
+
+          {/* Fees being paid */}
+          <div style={{ marginBottom: 20 }}>
+            <div style={{ fontSize: 11, color: "var(--text-muted)", textTransform: "uppercase", fontWeight: 600, marginBottom: 8 }}>Items Being Paid</div>
+            <div style={{ background: "var(--bg-panel)", border: "1px solid var(--border)", borderRadius: 8, overflow: "hidden" }}>
+              <table style={{ width: "100%", fontSize: 13 }}>
+                <thead><tr style={{ background: "var(--bg-card)" }}><th style={{ padding: "8px 12px", textAlign: "left" }}>Description</th><th style={{ padding: "8px 12px", textAlign: "left" }}>Due</th><th style={{ padding: "8px 12px", textAlign: "right" }}>Amount</th></tr></thead>
+                <tbody>
+                  {(viewing.feeIds || []).map(fid => {
+                    const f = (data.fees || []).find(x => x.id === fid);
+                    if (!f) return <tr key={fid}><td colSpan={3} style={{ padding: 10, color: "var(--accent-rose)" }}>Fee {fid} not found</td></tr>;
+                    return <tr key={fid}><td style={{ padding: "8px 12px" }}>{f.description}</td><td style={{ padding: "8px 12px", color: "var(--text-muted)" }}>{f.dueDate}</td><td style={{ padding: "8px 12px", textAlign: "right", fontWeight: 600 }}>{fmtCur(f.amount - (f.paid || 0))}</td></tr>;
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {viewing.note && (
+            <div style={{ marginBottom: 20 }}>
+              <div style={{ fontSize: 11, color: "var(--text-muted)", textTransform: "uppercase", fontWeight: 600, marginBottom: 4 }}>Student Note</div>
+              <div style={{ fontSize: 13, padding: 10, background: "var(--bg-panel)", borderRadius: 6 }}>{viewing.note}</div>
+            </div>
+          )}
+
+          {/* Slip */}
+          <div style={{ marginBottom: 20 }}>
+            <div style={{ fontSize: 11, color: "var(--text-muted)", textTransform: "uppercase", fontWeight: 600, marginBottom: 8 }}>Payment Slip</div>
+            {viewing.slip ? (
+              viewing.slip.startsWith("data:application/pdf") ? (
+                <a href={viewing.slip} target="_blank" rel="noreferrer" className="btn btn-ghost" style={{ textDecoration: "none" }}>📄 Open PDF Slip in New Tab</a>
+              ) : (
+                <img src={viewing.slip} alt="Payment slip" style={{ maxWidth: "100%", maxHeight: 500, border: "1px solid var(--border)", borderRadius: 8 }} />
+              )
+            ) : (
+              <div style={{ fontSize: 12, color: "var(--text-muted)" }}>No slip attached</div>
+            )}
+          </div>
+
+          {viewing.status === "Pending" && (
+            <div>
+              <div style={{ fontSize: 11, color: "var(--text-muted)", textTransform: "uppercase", fontWeight: 600, marginBottom: 4 }}>Rejection Reason (only required if rejecting)</div>
+              <textarea value={rejectNote} onChange={e => setRejectNote(e.target.value)} rows={2} placeholder="e.g., Slip is unclear, amount doesn't match, wrong account..." style={{ width: "100%", padding: 10, border: "1px solid var(--border)", borderRadius: 6, fontSize: 13, fontFamily: "inherit", background: "var(--bg-input)", color: "var(--text-primary)", resize: "vertical", boxSizing: "border-box" }} />
+            </div>
+          )}
+
+          {viewing.status === "Rejected" && viewing.rejectionNote && (
+            <div style={{ background: "#FEE2E2", border: "1px solid #FCA5A5", borderRadius: 8, padding: 12 }}>
+              <div style={{ fontSize: 11, color: "var(--accent-rose)", fontWeight: 700, textTransform: "uppercase", marginBottom: 4 }}>Rejection Reason</div>
+              <div style={{ fontSize: 13, color: "#991B1B" }}>{viewing.rejectionNote}</div>
+            </div>
+          )}
+
+          {viewing.status === "Approved" && viewing.receiptNo && (
+            <div style={{ background: "#DCFCE7", border: "1px solid #86EFAC", borderRadius: 8, padding: 12 }}>
+              <div style={{ fontSize: 11, color: "var(--accent-emerald)", fontWeight: 700, textTransform: "uppercase", marginBottom: 4 }}>Approved</div>
+              <div style={{ fontSize: 13, color: "#166534" }}>Receipt <strong>{viewing.receiptNo}</strong> · {new Date(viewing.approvedAt).toLocaleString()}</div>
+            </div>
+          )}
         </PagePanel>
       )}
     </div>

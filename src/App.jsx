@@ -25,6 +25,7 @@ import ChangePasswordModal from "./ChangePasswordModal.jsx";
 import BillingEntitiesModule from "./BillingEntitiesModule.jsx";
 import FormsModule, { getFormsBadgeCount } from "./FormsModule.jsx";
 import FormPublicPage from "./FormPublicPage.jsx";
+import PaymentPortal from "./PaymentPortal.jsx";
 
 
 /* ─────────────────────── STORAGE HELPERS ─────────────────────── */
@@ -985,6 +986,7 @@ export default function App() {
   const [cardSize, setCardSize] = useState(() => Number(localStorage.getItem("cardSize") || 240));
   const [partnerPortalMode, setPartnerPortalMode] = useState(null); // { agencyId } — standalone URL mode
   const [publicFormMode, setPublicFormMode] = useState(null); // form ID — standalone public form mode
+  const [paymentPortalMode, setPaymentPortalMode] = useState(false); // ?pay=1 — standalone payment portal
   const saveRef = useRef(null);
 
   // Initialize Google Auth
@@ -996,6 +998,7 @@ export default function App() {
     if (pid) setPartnerPortalMode({ agencyId: pid });
     const formParam = params.get("form");
     if (formParam) setPublicFormMode(formParam);
+    if (params.get("pay") === "1") setPaymentPortalMode(true);
     // Pre-load Blobs data so the public Application Form shows current programs/award bodies
     // Also migrate frameworks if missing from stored data
     const DEFAULT_FW = [
@@ -1252,6 +1255,16 @@ export default function App() {
       <ErrorBoundary>
         <style>{CSS}</style>
         <FormPublicPage formId={publicFormMode} logoSrc={LOGO_BLUE} />
+      </ErrorBoundary>
+    );
+  }
+
+  // ── Payment Portal ── (?pay=1 in URL, no login needed) ──
+  if (paymentPortalMode) {
+    return (
+      <ErrorBoundary>
+        <style>{CSS}</style>
+        <PaymentPortal logoSrc={LOGO_BLUE} />
       </ErrorBoundary>
     );
   }
