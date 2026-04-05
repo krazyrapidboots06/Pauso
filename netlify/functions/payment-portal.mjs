@@ -205,7 +205,7 @@ export const handler = async (event) => {
   const { action } = body;
 
   try {
-    // ═══ 1. LOOKUP — validate session + name, return student's fees ═══
+    // ═══ 1. LOOKUP — validate session, find student by email only ═══
     if (action === "lookup") {
       const { email, sessionToken, firstName, lastName } = body;
       if (!email || !sessionToken) {
@@ -218,21 +218,17 @@ export const handler = async (event) => {
 
       const data = await readData();
       const emailLc = String(email).toLowerCase();
-      const fn = normName(firstName);
-      const ln = normName(lastName);
 
-      // Find student matching BOTH email AND name (defense against email-only enumeration)
-      const candidates = (data.students || []).filter(s => {
+      // Match by email only — name is display-only (used on receipt)
+      const student = (data.students || []).find(s => {
         const emails = [s.email, s.personalEmail, s.schoolEmail].filter(Boolean).map(e => String(e).toLowerCase());
         return emails.includes(emailLc);
       });
 
-      const student = candidates.find(s => normName(s.firstName) === fn && normName(s.lastName) === ln);
-
       if (!student) {
         return {
           statusCode: 404,
-          body: JSON.stringify({ error: "No student record found matching this email and name. Please verify your details or contact support@advex.ac.th" }),
+          body: JSON.stringify({ error: "No student record found for this email. Please contact support@advex.ac.th" }),
         };
       }
 
