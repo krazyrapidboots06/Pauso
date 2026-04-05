@@ -181,10 +181,10 @@ const defaultData = () => ({
     { id: "BE-002", name: "ADVEX Management School (Hong Kong)", country: "HK", currency: "HKD", gateway: "airwallex", taxId: "", address: "Hong Kong", active: false },
   ],
   users: [
-    { id: "USR-001", email: "alex@advex.ac.th", role: "admin", name: "Alex", domain: "advex.ac.th", passwordHash: null, passwordIsDefault: true },
-    { id: "USR-002", email: "tommy@advex.ac.th", role: "admin", name: "Tommy", domain: "advex.ac.th", passwordHash: null, passwordIsDefault: true },
-    { id: "USR-003", email: "technology@campus.advex.ac.th", role: "admin", name: "Technology", domain: "campus.advex.ac.th", passwordHash: null, passwordIsDefault: true },
-    { id: "USR-004", email: "willy@advex.ac.th", role: "admin", name: "Willy", domain: "advex.ac.th", passwordHash: null, passwordIsDefault: true },
+    { id: "USR-001", email: "alex@advex.ac.th", role: "admin", name: "Alex", domain: "advex.ac.th", passwordHash: null },
+    { id: "USR-002", email: "tommy@advex.ac.th", role: "admin", name: "Tommy", domain: "advex.ac.th", passwordHash: null },
+    { id: "USR-003", email: "technology@campus.advex.ac.th", role: "admin", name: "Technology", domain: "campus.advex.ac.th", passwordHash: null },
+    { id: "USR-004", email: "willy@advex.ac.th", role: "admin", name: "Willy", domain: "advex.ac.th", passwordHash: null },
   ],
 });
 
@@ -1192,16 +1192,12 @@ export default function App() {
         picture: null,
         role: userRecord.role,
         roles: userRecord.roles || [userRecord.role],
-        passwordIsDefault: userRecord.passwordIsDefault || false,
         assignedAgencyIds: userRecord.assignedAgencyIds || [],
       });
       setPage(startPages[userRecord.role] || "dashboard");
       setSyncStatus("synced");
       try { await Netlify.writeData(loggedData2); } catch {}
 
-      if (userRecord.passwordIsDefault) {
-        setTimeout(() => setShowChangePassword(true), 800);
-      }
     } catch (e) {
       setLoading(false);
       throw e;
@@ -1426,10 +1422,10 @@ export default function App() {
             const currentHash = await hashPassword(currentPw);
             if (currentHash !== userRecord.passwordHash) throw new Error("Current password is incorrect");
             const newHash = await hashPassword(newPw);
-            const updated = { ...stored, users: stored.users.map(u => u.email === user.email ? { ...u, passwordHash: newHash, passwordIsDefault: false } : u) };
+            const updated = { ...stored, users: stored.users.map(u => u.email === user.email ? { ...u, passwordHash: newHash } : u) };
             await Netlify.writeData(updated);
             setData(updated);
-            setUser(u => ({ ...u, passwordIsDefault: false }));
+            setUser(u => ({ ...u }));
             setShowChangePassword(false);
           }}
         />

@@ -458,12 +458,6 @@ export default function LoginPage({ onLogin, onPasswordLogin, loading, programs,
               onMouseOut ={e=>{if(!busy&&!loading)e.currentTarget.style.background=C.gold;}}>
               {busy ? "Signing in…" : "Sign In →"}
             </button>
-
-            <p style={{textAlign:"center",fontSize:".7rem",
-              color:C.muted,marginTop:8,marginBottom:0}}>
-              Default password:&nbsp;
-              <strong style={{color:C.textBody,fontFamily:"monospace"}}>Advex@d204</strong>
-            </p>
           </form>
 
           {/* Footer */}
