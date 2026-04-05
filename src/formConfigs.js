@@ -279,77 +279,6 @@ export const FORM_CONFIGS = [
   },
 
   // ──────────────────────────────────────────
-  // 7. CERTIFICATE REQUEST (requires login)
-  // ──────────────────────────────────────────
-  {
-    id: "certificate-request",
-    title: "Certificate / Document Request",
-    category: "request",
-    icon: "📄",
-    requiresAuth: false,
-    verifyIdentity: true, // email + ref number verification
-    workflow: "approval",
-    sections: [
-      {
-        title: "Student Information",
-        fields: [
-          { name: "studentId", label: "Student ID", type: "text", required: true, verifyField: "studentId" },
-          { name: "fullName", label: "Full Name", type: "text", required: true, verifyField: "name" },
-          { name: "email", label: "Email", type: "email", required: true, verifyField: "email" },
-        ]
-      },
-      {
-        title: "Document Request",
-        fields: [
-          { name: "documentType", label: "Document Type", type: "select", options: ["Enrollment Certification", "Transcript", "Letter of Good Standing", "Completion Certificate", "Other"], required: true },
-          { name: "copies", label: "Number of Copies", type: "number", required: true, min: 1, max: 10 },
-          { name: "language", label: "Language", type: "select", options: ["English", "Thai", "Both"], required: true },
-          { name: "purpose", label: "Purpose", type: "text", required: false },
-          { name: "deliveryMethod", label: "Delivery Method", type: "radio", options: ["Pick up at office", "Mail to address", "Email (digital copy)"], required: true },
-          { name: "mailingAddress", label: "Mailing Address (if applicable)", type: "textarea", required: false, rows: 2, showIf: { field: "deliveryMethod", value: "Mail to address" } },
-        ]
-      }
-    ]
-  },
-
-  // ──────────────────────────────────────────
-  // 8. REFUND REQUEST (requires login)
-  // ──────────────────────────────────────────
-  {
-    id: "refund-request",
-    emailVerify: true, // OTP verification via email before submit
-    title: "Refund Request",
-    category: "request",
-    icon: "💰",
-    requiresAuth: false,
-    verifyIdentity: true, // email + ref number verification
-    workflow: "approval",
-    sections: [
-      {
-        title: "Student Information",
-        fields: [
-          { name: "studentId", label: "Student ID", type: "text", required: true, verifyField: "studentId" },
-          { name: "fullName", label: "Full Name", type: "text", required: true, verifyField: "name" },
-          { name: "email", label: "Email", type: "email", required: true, verifyField: "email" },
-        ]
-      },
-      {
-        title: "Refund Details",
-        fields: [
-          { name: "refundType", label: "Refund Type", type: "select", options: ["Tuition Fee", "Application Fee", "Material Fee", "Other"], required: true },
-          { name: "amount", label: "Amount Requested", type: "text", required: true, placeholder: "e.g., 15,000 THB" },
-          { name: "paymentDate", label: "Original Payment Date", type: "date", required: true },
-          { name: "reason", label: "Reason for Refund", type: "textarea", required: true, rows: 4 },
-          { name: "bankName", label: "Bank Name", type: "text", required: true },
-          { name: "bankAccount", label: "Account Number", type: "text", required: true },
-          { name: "accountName", label: "Account Holder Name", type: "text", required: true },
-          { name: "receipt", label: "Payment Receipt", type: "file", accept: "image/*,.pdf", maxSizeMB: 2, required: false },
-        ]
-      }
-    ]
-  },
-
-  // ──────────────────────────────────────────
   // 9. COMPLAINT / FEEDBACK (requires login)
   // ──────────────────────────────────────────
   {
@@ -413,11 +342,11 @@ export const FORM_CONFIGS = [
   // 11. NAME CHANGE REQUEST (requires login)
   // ──────────────────────────────────────────
   {
-    id: "name-change",
+    id: "update-information",
     emailVerify: true, // OTP verification via email before submit
-    title: "Name Change Request",
+    title: "Update Personal Information",
     category: "request",
-    icon: "✏️",
+    icon: "📝",
     requiresAuth: false,
     verifyIdentity: true, // email + ref number verification
     workflow: "approval",
@@ -426,16 +355,17 @@ export const FORM_CONFIGS = [
         title: "Current Information",
         fields: [
           { name: "studentId", label: "Student ID", type: "text", required: true, verifyField: "studentId" },
-          { name: "currentName", label: "Current Name", type: "text", required: true, verifyField: "name" },
+          { name: "fullName", label: "Full Name", type: "text", required: true, verifyField: "name" },
+          { name: "email", label: "Email", type: "email", required: true, verifyField: "email" },
         ]
       },
       {
-        title: "New Name",
+        title: "Information to Update",
         fields: [
-          { name: "newNameEn", label: "New Name (English)", type: "text", required: true },
-          { name: "newNameTh", label: "New Name (Thai)", type: "text", required: false },
-          { name: "reason", label: "Reason for Name Change", type: "select", options: ["Marriage", "Divorce", "Legal Name Change", "Correction", "Other"], required: true },
-          { name: "legalDoc", label: "Legal Document (e.g., marriage certificate)", type: "file", accept: "image/*,.pdf", maxSizeMB: 2, required: true },
+          { name: "updateType", label: "What would you like to update?", type: "select", options: ["Phone Number", "Email Address", "Mailing Address", "Emergency Contact", "Name (legal change)", "Other"], required: true },
+          { name: "newValue", label: "New Information", type: "textarea", required: true, rows: 3, placeholder: "Enter the updated information here" },
+          { name: "reason", label: "Reason for Update", type: "text", required: false },
+          { name: "supportingDoc", label: "Supporting Document (if applicable)", type: "file", accept: "image/*,.pdf", maxSizeMB: 2, required: false },
         ]
       }
     ]

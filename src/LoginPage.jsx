@@ -1,7 +1,6 @@
 import { useState, useEffect } from "react";
 import { LOGO_BLUE, LOGO_WHITE } from "./logos.js";
 import * as Auth from "./services/auth.js";
-import StudentApplicationForm from "./StudentApplicationForm.jsx";
 import SupplementaryDocsPortal from "./SupplementaryDocsPortal.jsx";
 
 const FONT_URL =
@@ -22,26 +21,50 @@ const C = {
   shadowGold: "0 4px 20px rgba(184,148,62,.28)",
 };
 
-const PUBLIC_LINKS = [
+// ── Form directory data ──
+const FORM_SECTIONS = [
   {
-    icon: "🎓", label: "Apply Now",
-    sub: "Start your application",
-    color: "#34D399", action: "apply",
+    category: "Applications",
+    color: "#D4B060",
+    cols: 2,
+    items: [
+      { id: "student-application", icon: "🎓", label: "Student Application", sub: "Start your enrollment", accent: "rgba(52,211,153,.08)", border: "rgba(52,211,153,.2)" },
+      { id: "supporting-docs", icon: "📂", label: "Submit Supporting Documents", sub: "Add docs to your application", accent: "rgba(252,211,77,.06)", border: "rgba(252,211,77,.18)", action: "docs" },
+      { id: "instructor-application", icon: "👨‍🏫", label: "Instructor Application", sub: "Join our teaching team" },
+      { id: "partner-application", icon: "🤝", label: "Partner Application", sub: "Become a partner" },
+    ],
   },
   {
-    icon: "📂", label: "Upload Documents",
-    sub: "Submit missing application docs",
-    color: "#FCD34D", action: "docs",
+    category: "Academic",
+    color: "#5DCAA5",
+    cols: 3,
+    items: [
+      { id: "graduation-request", icon: "🎓", label: "Graduation Request" },
+      { id: "change-program", icon: "🔄", label: "Change Program" },
+      { id: "extension-request", icon: "⏰", label: "Extension Request" },
+    ],
   },
   {
-    icon: "💳", label: "Pay Tuition Fee",
-    sub: "Payment portal — coming soon",
-    color: "rgba(255,255,255,.45)", disabled: true,
+    category: "Requests",
+    color: "#AFA9EC",
+    cols: 3,
+    items: [
+      { id: "leave-of-absence", icon: "🏖️", label: "Leave of Absence" },
+      { id: "graduation-request", icon: "🎓", label: "Graduation Request" },
+      { id: "update-information", icon: "📝", label: "Update Information" },
+      { id: "withdrawal", icon: "🚪", label: "Withdrawal" },
+      { id: "re-enrollment", icon: "🔙", label: "Re-enrollment" },
+    ],
   },
   {
-    icon: "💻", label: "Learning Portal",
-    sub: "lms.advex.ac.th",
-    color: "#93C5FD", href: "https://lms.advex.ac.th", external: true,
+    category: "Support",
+    color: "#F09595",
+    cols: 3,
+    items: [
+      { id: "helpdesk", icon: "🛠️", label: "Helpdesk" },
+      { id: "complaint", icon: "💬", label: "Feedback" },
+      { id: "accommodation-request", icon: "♿", label: "Accommodation" },
+    ],
   },
 ];
 
@@ -78,18 +101,15 @@ const inp = (extra = {}) => ({
 });
 
 // ══════════════════════════════════════════════════════════════════════════
-export default function LoginPage({ onLogin, onPasswordLogin, loading,
-  programs=[], awardBodies=[], billingEntities=[] }) {
-
-  const [email,     setEmail]     = useState("");
-  const [pw,        setPw]        = useState("");
-  const [showPw,    setShowPw]    = useState(false);
-  const [err,       setErr]       = useState("");
-  const [busy,      setBusy]      = useState(false);
-  const [narrow,    setNarrow]    = useState(window.innerWidth < 860);
-  const [lineQR,    setLineQR]    = useState(false);
-  const [showApply, setShowApply] = useState(false);
-  const [showDocs,  setShowDocs]  = useState(false);
+export default function LoginPage({ onLogin, onPasswordLogin, loading }) {
+  const [email, setEmail]     = useState("");
+  const [pw, setPw]           = useState("");
+  const [showPw, setShowPw]   = useState(false);
+  const [err, setErr]         = useState("");
+  const [busy, setBusy]       = useState(false);
+  const [narrow, setNarrow]   = useState(window.innerWidth < 900);
+  const [lineQR, setLineQR]   = useState(false);
+  const [showDocs, setShowDocs] = useState(false);
 
   useEffect(() => {
     const link = document.createElement("link");
@@ -99,12 +119,11 @@ export default function LoginPage({ onLogin, onPasswordLogin, loading,
   }, []);
 
   useEffect(() => {
-    const fn = () => setNarrow(window.innerWidth < 860);
+    const fn = () => setNarrow(window.innerWidth < 900);
     window.addEventListener("resize", fn);
     return () => window.removeEventListener("resize", fn);
   }, []);
 
-  // ── Google login ───────────────────────────────────────────────────────
   const handleGoogleLogin = async () => {
     if (loading) return;
     setErr(""); setBusy(true);
@@ -117,7 +136,6 @@ export default function LoginPage({ onLogin, onPasswordLogin, loading,
     } finally { setBusy(false); }
   };
 
-  // ── Email/password login ───────────────────────────────────────────────
   const handleEmailSubmit = async (e) => {
     e.preventDefault();
     setErr(""); setBusy(true);
@@ -128,227 +146,176 @@ export default function LoginPage({ onLogin, onPasswordLogin, loading,
     } finally { setBusy(false); }
   };
 
-  const handleLinkClick = (l) => {
-    if (l.disabled) return;
-    if (l.action === "apply") { setShowApply(true); return; }
-    if (l.action === "docs")  { setShowDocs(true);  return; }
-    if (l.href) window.open(l.href, "_blank");
+  const handleFormClick = (item) => {
+    if (item.action === "docs") { setShowDocs(true); return; }
+    if (item.disabled) return;
+    if (item.href) { window.open(item.href, "_blank"); return; }
+    window.location.href = `/?form=${item.id}`;
   };
 
   const logoSrc    = LOGO_WHITE || LOGO_BLUE;
   const logoFilter = LOGO_WHITE ? "none" : "brightness(0) invert(1)";
 
-  // ── Supplementary Docs full-screen ────────────────────────────────────
+  // ── Supplementary Docs full-screen ──
   if (showDocs) {
     return <SupplementaryDocsPortal onClose={() => setShowDocs(false)} />;
   }
 
-  // ── Student Application full-screen ────────────────────────────────────
-  if (showApply) {
-    return (
-      <div style={{minHeight:"100vh",background:"#F0F4FF",display:"flex",flexDirection:"column"}}>
-        {/* Back bar */}
-        <div style={{
-          position:"sticky",top:0,zIndex:100,
-          background:C.navy,
-          display:"flex",alignItems:"center",gap:14,
-          padding:".9rem 1.5rem",
-          boxShadow:"0 2px 12px rgba(0,0,0,.25)",
-        }}>
-          <button onClick={()=>setShowApply(false)}
-            style={{
-              display:"flex",alignItems:"center",gap:8,
-              background:"rgba(255,255,255,.12)",
-              border:"1px solid rgba(255,255,255,.2)",
-              borderRadius:8,padding:".45rem 1rem",
-              color:"#fff",fontSize:".88rem",fontWeight:600,
-              fontFamily:"'DM Sans',sans-serif",cursor:"pointer",
-              transition:"background .2s",
-            }}
-            onMouseOver={e=>e.currentTarget.style.background="rgba(255,255,255,.2)"}
-            onMouseOut ={e=>e.currentTarget.style.background="rgba(255,255,255,.12)"}>
-            ← Back to Login
-          </button>
-          <div style={{display:"flex",alignItems:"center",gap:10}}>
-            <img src={logoSrc} alt="ADVEX"
-              style={{height:30,objectFit:"contain",filter:logoFilter}}/>
-            <span style={{color:"rgba(255,255,255,.75)",fontSize:".85rem",fontWeight:500}}>
-              Student Application Form
-            </span>
-          </div>
-        </div>
-
-        {/* Form content */}
-        <div style={{flex:1,display:"flex",justifyContent:"center",
-          padding:"2rem 1rem 4rem",overflowY:"auto"}}>
-          <StudentApplicationForm
-            programs={programs}
-            awardBodies={awardBodies}
-            billingEntities={billingEntities}
-            onClose={()=>setShowApply(false)}
-          />
-        </div>
-      </div>
-    );
-  }
-
-  // ── Main login layout ──────────────────────────────────────────────────
+  // ══════════════════════════════════════════════════════════════
+  // MAIN LAYOUT
+  // ══════════════════════════════════════════════════════════════
   return (
     <div style={{
-      minHeight:"100vh",display:"flex",
+      minHeight:"100vh", display:"flex",
       flexDirection: narrow ? "column" : "row",
       fontFamily:"'DM Sans',sans-serif",
-      background:C.cream,
+      background: C.cream,
     }}>
 
-      {/* ══ LEFT PANEL — Public Area ══ */}
+      {/* ══ LEFT PANEL — Public Forms Directory (60%) ══ */}
       <div style={{
-        flex: narrow ? "none" : "0 0 42%",
+        flex: narrow ? "none" : "0 0 60%",
         background:`linear-gradient(155deg, ${C.navy} 0%, ${C.navy2} 100%)`,
-        display:"flex",flexDirection:"column",
-        justifyContent:"center",alignItems:"center",
-        padding: narrow ? "2rem 1.5rem" : "3.5rem 3rem",
-        position:"relative",overflow:"hidden",
+        display:"flex", flexDirection:"column",
+        padding: narrow ? "2rem 1.2rem" : "2rem 2.2rem",
+        position:"relative", overflow:"hidden",
         minHeight: narrow ? "auto" : "100vh",
       }}>
-        {/* Decorative glows */}
+        {/* Decorative */}
         <div style={{position:"absolute",width:500,height:500,borderRadius:"50%",
-          background:"radial-gradient(circle,rgba(184,148,62,.08),transparent 70%)",
+          background:"radial-gradient(circle,rgba(184,148,62,.06),transparent 70%)",
           top:-130,right:-130,pointerEvents:"none"}}/>
-        <div style={{position:"absolute",width:360,height:360,borderRadius:"50%",
-          background:"radial-gradient(circle,rgba(46,196,182,.05),transparent 70%)",
-          bottom:-90,left:-90,pointerEvents:"none"}}/>
-        <div style={{position:"absolute",inset:0,opacity:.35,
-          backgroundImage:"radial-gradient(circle at 1px 1px,rgba(184,148,62,.1) 1px,transparent 0)",
+        <div style={{position:"absolute",inset:0,opacity:.3,
+          backgroundImage:"radial-gradient(circle at 1px 1px,rgba(184,148,62,.08) 1px,transparent 0)",
           backgroundSize:"32px 32px",pointerEvents:"none"}}/>
 
-        <div style={{position:"relative",zIndex:2,width:"100%",maxWidth:380}}>
-          {/* Logo */}
-          <div style={{textAlign:"center",marginBottom:"1.4rem"}}>
-            <img src={logoSrc} alt="ADVEX Management School"
-              style={{height:50,objectFit:"contain",filter:logoFilter}}/>
+        <div style={{position:"relative",zIndex:2,flex:1,display:"flex",flexDirection:"column"}}>
+          {/* Logo + Title */}
+          <div style={{display:"flex",alignItems:"center",gap:12,marginBottom:20}}>
+            <img src={logoSrc} alt="ADVEX" style={{height:38,objectFit:"contain",filter:logoFilter}}/>
+            <div>
+              <div style={{color:"#fff",fontWeight:600,fontSize:"1rem"}}>ADVEX Management School</div>
+              <div style={{color:"rgba(255,255,255,.4)",fontSize:".72rem"}}>Online Forms & Services</div>
+            </div>
           </div>
 
-          {/* "Public Area" badge */}
-          <div style={{textAlign:"center",marginBottom:"1.2rem"}}>
-            <span style={{display:"inline-flex",alignItems:"center",gap:7,
-              background:"rgba(184,148,62,.18)",border:`1px solid ${C.borderGold}`,
-              padding:".35rem 1rem",borderRadius:50}}>
-              <span style={{width:5,height:5,borderRadius:"50%",background:C.gold,
-                display:"inline-block",animation:"lpulse 2s infinite"}}/>
-              <span style={{fontSize:".7rem",color:C.goldLight,
-                textTransform:"uppercase",letterSpacing:2,fontWeight:600}}>
-                Public Area
-              </span>
-            </span>
+          {/* ── Pay Tuition Hero ── */}
+          <div
+            onClick={()=>{ /* payment portal link here */ }}
+            style={{
+              background:"linear-gradient(135deg, rgba(184,148,62,.2), rgba(184,148,62,.08))",
+              border:`1px solid ${C.borderGold}`,
+              borderRadius:11, padding:"14px 18px", marginBottom:18,
+              cursor:"pointer", display:"flex", alignItems:"center", gap:14,
+              transition:"background .2s",
+            }}
+            onMouseOver={e=>e.currentTarget.style.background="linear-gradient(135deg, rgba(184,148,62,.3), rgba(184,148,62,.12))"}
+            onMouseOut={e=>e.currentTarget.style.background="linear-gradient(135deg, rgba(184,148,62,.2), rgba(184,148,62,.08))"}>
+            <span style={{fontSize:"1.6rem"}}>💳</span>
+            <div style={{flex:1}}>
+              <div style={{color:C.goldLight,fontSize:".95rem",fontWeight:600}}>Pay Tuition Fee</div>
+              <div style={{color:"rgba(255,255,255,.4)",fontSize:".72rem",marginTop:2}}>Secure online payment portal</div>
+            </div>
+            <span style={{color:C.goldLight,fontSize:"1.1rem"}}>→</span>
           </div>
 
-          {/* Title — show on desktop only */}
-          {!narrow && (
-            <h1 style={{fontFamily:"'Playfair Display',serif",
-              fontSize:"2rem",fontWeight:700,color:"#fff",
-              lineHeight:1.15,margin:"0 0 1.2rem",textAlign:"center"}}>
-              ADVEX&nbsp;<em style={{fontStyle:"normal",color:C.goldLight}}>SMS</em>
-            </h1>
-          )}
-
-          {/* Public quick links — always visible (desktop + mobile) */}
-          <div style={{marginBottom:"1rem"}}>
-            {PUBLIC_LINKS.map(l => (
-              <button key={l.label} onClick={()=>handleLinkClick(l)}
-                disabled={l.disabled}
-                style={{
-                  display:"flex",alignItems:"center",gap:12,width:"100%",
-                  background:"rgba(255,255,255,.07)",
-                  border:"1px solid rgba(255,255,255,.12)",
-                  borderRadius:11,padding:".7rem 1rem",marginBottom:8,
-                  textAlign:"left",cursor:l.disabled?"default":"pointer",
-                  opacity:l.disabled?.5:1,transition:"background .2s",
-                }}
-                onMouseOver={e=>{if(!l.disabled)e.currentTarget.style.background="rgba(255,255,255,.14)";}}
-                onMouseOut ={e=>{e.currentTarget.style.background="rgba(255,255,255,.07)";}}>
-                <span style={{fontSize:"1.15rem",lineHeight:1}}>{l.icon}</span>
-                <div style={{flex:1}}>
-                  <div style={{color:"#fff",fontWeight:600,fontSize:".9rem",lineHeight:1.2}}>
-                    {l.label}
-                  </div>
-                  <div style={{color:"rgba(255,255,255,.5)",fontSize:".72rem",marginTop:2}}>
-                    {l.sub}
-                  </div>
-                </div>
-                {!l.disabled && (
-                  <span style={{color:"rgba(255,255,255,.4)",fontSize:".9rem"}}>→</span>
-                )}
-              </button>
-            ))}
-
-            {/* LINE */}
-            <div style={{
-              background:"rgba(255,255,255,.07)",
-              border:"1px solid rgba(255,255,255,.12)",
-              borderRadius:11,padding:".7rem 1rem",
-            }}>
-              <div style={{display:"flex",alignItems:"center",gap:12}}>
-                <span style={{fontSize:"1.15rem",lineHeight:1}}>💬</span>
-                <div style={{flex:1}}>
-                  <div style={{color:"#fff",fontWeight:600,fontSize:".9rem"}}>Add LINE Official</div>
-                  <div style={{color:"rgba(255,255,255,.5)",fontSize:".72rem",marginTop:2}}>
-                    @advex · Ask admissions questions
-                  </div>
-                </div>
-                <div style={{display:"flex",gap:6,flexShrink:0}}>
-                  <button onClick={()=>setLineQR(v=>!v)}
-                    style={{background:"rgba(61,208,104,.18)",
-                      border:"1px solid rgba(61,208,104,.35)",
-                      color:"#4ADE80",borderRadius:7,padding:"4px 10px",
-                      fontSize:".72rem",fontWeight:600,cursor:"pointer",
-                      fontFamily:"'DM Sans',sans-serif",whiteSpace:"nowrap"}}>
-                    {lineQR?"Hide":"QR"}
-                  </button>
-                  <a href="https://lin.ee/QN7W8Ic" target="_blank" rel="noreferrer"
-                    style={{background:"#06C755",color:"#fff",borderRadius:7,
-                      padding:"4px 10px",fontSize:".72rem",fontWeight:600,
-                      textDecoration:"none",display:"inline-block",whiteSpace:"nowrap"}}>
-                    Add →
-                  </a>
-                </div>
+          {/* ── Form Sections ── */}
+          {FORM_SECTIONS.map(sec => (
+            <div key={sec.category} style={{marginBottom:14}}>
+              <div style={{fontSize:".65rem",color:sec.color,textTransform:"uppercase",
+                letterSpacing:1.5,fontWeight:600,marginBottom:6,paddingLeft:2}}>
+                {sec.category}
               </div>
+              <div style={{display:"grid",gridTemplateColumns:`repeat(${sec.cols}, 1fr)`,gap:5}}>
+                {sec.items.map(item => (
+                  <button key={item.id + item.label} onClick={()=>handleFormClick(item)}
+                    style={{
+                      background: item.accent || "rgba(255,255,255,.06)",
+                      border:`1px solid ${item.border || "rgba(255,255,255,.1)"}`,
+                      borderRadius:9, padding: sec.cols === 2 ? "11px 12px" : "8px 10px",
+                      textAlign:"left", cursor:"pointer",
+                      transition:"background .15s",
+                      fontFamily:"'DM Sans',sans-serif",
+                    }}
+                    onMouseOver={e=>e.currentTarget.style.background="rgba(255,255,255,.14)"}
+                    onMouseOut={e=>e.currentTarget.style.background=item.accent||"rgba(255,255,255,.06)"}>
+                    {sec.cols === 2 ? (
+                      <>
+                        <div style={{fontSize:"1.1rem",marginBottom:3}}>{item.icon}</div>
+                        <div style={{color:"#fff",fontSize:".8rem",fontWeight:500,lineHeight:1.3}}>{item.label}</div>
+                        {item.sub && <div style={{color:"rgba(255,255,255,.35)",fontSize:".65rem",marginTop:2}}>{item.sub}</div>}
+                      </>
+                    ) : (
+                      <div style={{color:"#fff",fontSize:".72rem",fontWeight:500}}>
+                        {item.icon} {item.label}
+                      </div>
+                    )}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
+
+          {/* ── Quick Links Footer ── */}
+          <div style={{display:"flex",gap:6,marginTop:"auto",paddingTop:10,
+            borderTop:"1px solid rgba(255,255,255,.08)"}}>
+            <a href="https://lms.advex.ac.th" target="_blank" rel="noreferrer"
+              style={{flex:1,textAlign:"center",fontSize:".7rem",color:"#93C5FD",
+                background:"rgba(255,255,255,.05)",padding:"7px 6px",borderRadius:6,
+                textDecoration:"none",border:"1px solid rgba(255,255,255,.08)"}}>
+              💻 Learning Portal
+            </a>
+            <div style={{flex:1,position:"relative"}}>
+              <button onClick={()=>setLineQR(v=>!v)}
+                style={{width:"100%",textAlign:"center",fontSize:".7rem",color:"#4ADE80",
+                  background:"rgba(255,255,255,.05)",padding:"7px 6px",borderRadius:6,
+                  border:"1px solid rgba(255,255,255,.08)",cursor:"pointer",
+                  fontFamily:"'DM Sans',sans-serif"}}>
+                💬 LINE @advex
+              </button>
               {lineQR && (
-                <div style={{textAlign:"center",marginTop:10,paddingTop:10,
-                  borderTop:"1px solid rgba(255,255,255,.1)"}}>
-                  <img
-                    src="https://qr-official.line.me/gs/M_618qmszx_GW.png?oat_content=qr"
-                    alt="LINE QR Code"
-                    style={{width:120,height:120,borderRadius:10,
-                      background:"#fff",padding:6,boxSizing:"border-box"}}/>
-                  <p style={{color:"rgba(255,255,255,.5)",fontSize:".7rem",margin:"6px 0 0"}}>
-                    Scan with LINE app to add
-                  </p>
+                <div style={{position:"absolute",bottom:"calc(100% + 8px)",left:"50%",
+                  transform:"translateX(-50%)",background:"#fff",borderRadius:12,
+                  padding:12,boxShadow:"0 8px 30px rgba(0,0,0,.25)",zIndex:10,textAlign:"center"}}>
+                  <img src="https://qr-official.line.me/gs/M_618qmszx_GW.png?oat_content=qr"
+                    alt="LINE QR" style={{width:110,height:110,borderRadius:8}}/>
+                  <div style={{fontSize:".65rem",color:C.muted,marginTop:4}}>Scan with LINE app</div>
+                  <a href="https://lin.ee/QN7W8Ic" target="_blank" rel="noreferrer"
+                    style={{display:"inline-block",marginTop:6,background:"#06C755",color:"#fff",
+                      borderRadius:6,padding:"4px 14px",fontSize:".7rem",fontWeight:600,
+                      textDecoration:"none"}}>
+                    Add Friend →
+                  </a>
                 </div>
               )}
             </div>
           </div>
         </div>
+
         <style>{`@keyframes lpulse{0%,100%{opacity:1}50%{opacity:.3}}`}</style>
       </div>
 
-      {/* ══ RIGHT PANEL — Login ══ */}
-      <div style={{flex:1,display:"flex",flexDirection:"column",
-        justifyContent:"center",alignItems:"center",
-        padding: narrow ? "2rem 1.2rem 3rem" : "3rem",
-        background:C.cream}}>
+      {/* ══ RIGHT PANEL — Staff & Partner Login (40%) ══ */}
+      <div style={{
+        flex:1, display:"flex", flexDirection:"column",
+        justifyContent:"center", alignItems:"center",
+        padding: narrow ? "2rem 1.2rem 3rem" : "2.5rem 2rem",
+        background:C.cream,
+      }}>
+        <div style={{width:"100%",maxWidth:360}}>
 
-        <div style={{width:"100%",maxWidth:400}}>
-
-          {/* Header — Staff & Partner Login as main title */}
+          {/* Header */}
           <div style={{marginBottom:"2rem",textAlign:"center"}}>
+            {!narrow && (
+              <img src={LOGO_BLUE} alt="ADVEX" style={{height:36,marginBottom:12}}/>
+            )}
             <h2 style={{fontFamily:"'Playfair Display',serif",
-              fontSize:"1.9rem",fontWeight:700,color:C.text,
+              fontSize:"1.6rem",fontWeight:700,color:C.text,
               margin:"0 0 6px"}}>
               Staff &amp; Partner Login
             </h2>
-            <p style={{color:C.muted,fontSize:".88rem",margin:0}}>
-              Sign in to access the SMS portal
+            <p style={{color:C.muted,fontSize:".82rem",margin:0}}>
+              Authorized personnel only
             </p>
           </div>
 
@@ -358,12 +325,12 @@ export default function LoginPage({ onLogin, onPasswordLogin, loading,
               onClick={handleGoogleLogin}
               disabled={busy||loading}
               style={{
-                width:"100%",padding:".85rem",
+                width:"100%",padding:".8rem",
                 border:`1px solid ${C.border}`,borderRadius:10,
                 background:"#fff",
                 cursor:(busy||loading)?"not-allowed":"pointer",
                 display:"flex",alignItems:"center",justifyContent:"center",gap:10,
-                fontSize:".95rem",fontFamily:"'DM Sans',sans-serif",
+                fontSize:".9rem",fontFamily:"'DM Sans',sans-serif",
                 color:"#3c4043",fontWeight:500,
                 boxShadow:"0 1px 4px rgba(0,0,0,.07)",
                 opacity:(busy||loading)?.7:1,
@@ -377,20 +344,17 @@ export default function LoginPage({ onLogin, onPasswordLogin, loading,
           </div>
 
           {/* Divider */}
-          <div style={{display:"flex",alignItems:"center",gap:12,margin:"1.1rem 0"}}>
+          <div style={{display:"flex",alignItems:"center",gap:12,margin:"1rem 0"}}>
             <div style={{flex:1,height:1,background:C.border}}/>
-            <span style={{color:C.muted,fontSize:".78rem",whiteSpace:"nowrap"}}>
-              or sign in with email
-            </span>
+            <span style={{color:C.muted,fontSize:".75rem",whiteSpace:"nowrap"}}>or email</span>
             <div style={{flex:1,height:1,background:C.border}}/>
           </div>
 
           {/* Email/password form */}
           <form onSubmit={handleEmailSubmit} style={{margin:0}}>
-            <div style={{marginBottom:".9rem"}}>
-              <label style={{display:"block",marginBottom:5,fontSize:".78rem",
-                fontWeight:600,color:C.muted,
-                textTransform:"uppercase",letterSpacing:".5px"}}>
+            <div style={{marginBottom:".8rem"}}>
+              <label style={{display:"block",marginBottom:4,fontSize:".72rem",
+                fontWeight:600,color:C.muted,textTransform:"uppercase",letterSpacing:".5px"}}>
                 Email Address
               </label>
               <input type="email" value={email}
@@ -401,10 +365,9 @@ export default function LoginPage({ onLogin, onPasswordLogin, loading,
                 onBlur ={e=>e.target.style.borderColor=C.border}/>
             </div>
 
-            <div style={{marginBottom:"1.2rem"}}>
-              <label style={{display:"block",marginBottom:5,fontSize:".78rem",
-                fontWeight:600,color:C.muted,
-                textTransform:"uppercase",letterSpacing:".5px"}}>
+            <div style={{marginBottom:"1rem"}}>
+              <label style={{display:"block",marginBottom:4,fontSize:".72rem",
+                fontWeight:600,color:C.muted,textTransform:"uppercase",letterSpacing:".5px"}}>
                 Password
               </label>
               <div style={{position:"relative"}}>
@@ -427,17 +390,17 @@ export default function LoginPage({ onLogin, onPasswordLogin, loading,
             {err && (
               <div style={{background:"rgba(220,38,38,.07)",
                 border:"1px solid rgba(220,38,38,.2)",borderRadius:8,
-                padding:".65rem 1rem",marginBottom:"1rem",
-                color:"#B91C1C",fontSize:".85rem",lineHeight:1.5}}>
+                padding:".6rem .9rem",marginBottom:".9rem",
+                color:"#B91C1C",fontSize:".82rem",lineHeight:1.5}}>
                 ⚠️ {err}
               </div>
             )}
 
             <button type="submit" disabled={busy||loading}
-              style={{width:"100%",padding:".85rem",
+              style={{width:"100%",padding:".8rem",
                 background:(busy||loading)?C.muted:C.gold,
                 color:"#fff",border:"none",borderRadius:10,
-                fontSize:".95rem",fontWeight:600,
+                fontSize:".9rem",fontWeight:600,
                 fontFamily:"'DM Sans',sans-serif",
                 cursor:(busy||loading)?"not-allowed":"pointer",
                 boxShadow:(busy||loading)?"none":C.shadowGold,
@@ -446,11 +409,17 @@ export default function LoginPage({ onLogin, onPasswordLogin, loading,
               onMouseOut ={e=>{if(!busy&&!loading)e.currentTarget.style.background=C.gold;}}>
               {busy ? "Signing in…" : "Sign In →"}
             </button>
+
+            <p style={{textAlign:"center",fontSize:".7rem",
+              color:C.muted,marginTop:8,marginBottom:0}}>
+              Default password:&nbsp;
+              <strong style={{color:C.textBody,fontFamily:"monospace"}}>Advex@d204</strong>
+            </p>
           </form>
 
           {/* Footer */}
           <p style={{textAlign:"center",marginTop:"1.8rem",
-            color:C.muted,fontSize:".73rem",lineHeight:1.9,margin:"1.8rem 0 0"}}>
+            color:C.muted,fontSize:".7rem",lineHeight:1.9,margin:"1.8rem 0 0"}}>
             ADVEX Management School · SMS v2026<br/>
             <a href="https://www.advex.ac.th" target="_blank" rel="noreferrer"
               style={{color:C.gold,textDecoration:"none"}}>www.advex.ac.th</a>
