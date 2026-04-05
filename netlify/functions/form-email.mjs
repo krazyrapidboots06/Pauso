@@ -174,14 +174,26 @@ export default async (req) => {
       // If purpose is "payment", issue a 30-min session token for payment-portal API
       if (purpose === "payment") {
         const token = `pst-${Math.random().toString(36).slice(2)}-${Date.now().toString(36)}`;
-        const sessionKey = `paysession-${Buffer.from(email.toLowerCase()).toString("base64url")}`;
-        const sessionData = JSON.stringify({ token, email: email.toLowerCase(), expiresAt: Date.now() + 30 * 60 * 1000 });
-        const { base, token: blobsToken } = getBlobsConfig();
-        await fetch(`${base}/${sessionKey}`, {
-          method: "PUT",
-          headers: { Authorization: `Bearer ${blobsToken}`, "Content-Type": "application/json" },
-          body: sessionData,
-        });
+        const sessionKeyName = `paysession-${Buffer.from(email.toLowerCase()).toString("base64url")}`;
+        const sessionData = { token, email: email.toLowerCase(), expiresAt: Date.now() + 30 * 60 * 1000 };
+        try {
+          const { getStore } = await import("@netlify/blobs");
+          let store;
+          try {
+            store = getStore(OTP_STORE);
+          } catch {
+            store = getStore({
+              name: OTP_STORE,
+              siteID: Netlify.env.get("NETLIFY_SITE_ID"),
+              token: Netlify.env.get("NETLIFY_TOKEN"),
+            });
+          }
+          await store.setJSON(sessionKeyName, sessionData);
+          console.log(`[session] written key=${sessionKeyName} token=${token}`);
+        } catch (e) {
+          console.error("[session write failed]", e.message);
+          return new Response(JSON.stringify({ error: "Session creation failed: " + e.message }), { status: 500 });
+        }
         return Response.json({ ok: true, verified: true, sessionToken: token, expiresIn: 30 * 60 });
       }
 

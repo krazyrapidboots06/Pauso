@@ -23,44 +23,49 @@ const RESEND_API_KEY   = process.env.RESEND_API_KEY;
 const FROM_EMAIL       = "ADVEX SMS <noreply@updates.advex.com.hk>";
 const SUPPORT_EMAIL    = "support@advex.ac.th";
 
-// ── Blobs helpers (uses NETLIFY_BLOBS_CONTEXT when available, falls back to API) ──
-function blobsCfg(store) {
-  const ctx = process.env.NETLIFY_BLOBS_CONTEXT;
-  if (ctx) {
-    const { token, siteID, edgeURL } = JSON.parse(Buffer.from(ctx, "base64").toString("utf-8"));
-    return {
-      base: edgeURL ? `${edgeURL}/${siteID}/${store}` : `https://api.netlify.com/api/v1/sites/${siteID}/blobs/${store}`,
-      token,
-    };
+// ── Blobs helpers (use @netlify/blobs package — auto-handles edge vs lambda runtime) ──
+import { getStore } from "@netlify/blobs";
+
+function getBlobStore(storeName) {
+  // Prefer auto-context (NETLIFY_BLOBS_CONTEXT); fall back to explicit siteID + token
+  try {
+    return getStore(storeName);
+  } catch {
+    return getStore({
+      name: storeName,
+      siteID: process.env.NETLIFY_SITE_ID,
+      token: process.env.NETLIFY_TOKEN,
+    });
   }
-  return {
-    base: `https://api.netlify.com/api/v1/sites/${process.env.NETLIFY_SITE_ID}/blobs/${store}`,
-    token: process.env.NETLIFY_TOKEN,
-  };
 }
 
 async function readBlob(store, key) {
-  const { base, token } = blobsCfg(store);
-  const res = await fetch(`${base}/${key}`, { headers: { Authorization: `Bearer ${token}` } });
-  if (!res.ok) return null;
-  const txt = await res.text();
-  try { return JSON.parse(txt); } catch { return txt; }
+  try {
+    const s = getBlobStore(store);
+    const val = await s.get(key, { type: "json" });
+    return val || null;
+  } catch (e) {
+    console.error(`[readBlob] ${store}/${key}:`, e.message);
+    return null;
+  }
 }
 
 async function writeBlob(store, key, value) {
-  const { base, token } = blobsCfg(store);
-  const body = typeof value === "string" ? value : JSON.stringify(value);
-  const res = await fetch(`${base}/${key}`, {
-    method: "PUT",
-    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-    body,
-  });
-  if (!res.ok) throw new Error(`Blob write failed: ${res.status}`);
+  const s = getBlobStore(store);
+  if (typeof value === "string") {
+    await s.set(key, value);
+  } else {
+    await s.setJSON(key, value);
+  }
 }
 
 async function deleteBlob(store, key) {
-  const { base, token } = blobsCfg(store);
-  await fetch(`${base}/${key}`, { method: "DELETE", headers: { Authorization: `Bearer ${token}` } });
+  try {
+    const s = getBlobStore(store);
+    await s.delete(key);
+  } catch (e) {
+    console.error(`[deleteBlob] ${store}/${key}:`, e.message);
+  }
 }
 
 // ── Session token helpers ──
@@ -69,12 +74,17 @@ function sessionKey(email) {
 }
 
 async function validateSession(email, token) {
-  if (!email || !token) return false;
-  const s = await readBlob(SESSION_STORE, sessionKey(email));
+  if (!email || !token) {
+    console.log("[validateSession] Missing email or token");
+    return false;
+  }
+  const key = sessionKey(email);
+  const s = await readBlob(SESSION_STORE, key);
+  console.log(`[validateSession] key=${key} found=${!!s} tokenMatch=${s?.token === token} expired=${s ? Date.now() > s.expiresAt : "n/a"}`);
   if (!s || !s.token) return false;
   if (s.token !== token) return false;
   if (Date.now() > s.expiresAt) {
-    await deleteBlob(SESSION_STORE, sessionKey(email)).catch(() => {});
+    await deleteBlob(SESSION_STORE, key).catch(() => {});
     return false;
   }
   return true;
