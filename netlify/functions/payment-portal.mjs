@@ -23,27 +23,24 @@ const RESEND_API_KEY   = process.env.RESEND_API_KEY;
 const FROM_EMAIL       = "ADVEX SMS <noreply@updates.advex.com.hk>";
 const SUPPORT_EMAIL    = "support@advex.ac.th";
 
-// ── Blobs helpers (use @netlify/blobs package — auto-handles edge vs lambda runtime) ──
-import { getStore } from "@netlify/blobs";
+const SITE_ID = process.env.NETLIFY_SITE_ID;
+const TOKEN   = process.env.NETLIFY_TOKEN;
 
-function getBlobStore(storeName) {
-  // Prefer auto-context (NETLIFY_BLOBS_CONTEXT); fall back to explicit siteID + token
-  try {
-    return getStore(storeName);
-  } catch {
-    return getStore({
-      name: storeName,
-      siteID: process.env.NETLIFY_SITE_ID,
-      token: process.env.NETLIFY_TOKEN,
-    });
-  }
+// ── Blobs helpers — uses same URL pattern as data.mjs (api.netlify.com/api/v1/blobs/{site}/{store}/{key}) ──
+function blobURL(store, key) {
+  return `https://api.netlify.com/api/v1/blobs/${SITE_ID}/${store}/${key}`;
 }
 
 async function readBlob(store, key) {
   try {
-    const s = getBlobStore(store);
-    const val = await s.get(key, { type: "json" });
-    return val || null;
+    const res = await fetch(blobURL(store, key), { headers: { Authorization: `Bearer ${TOKEN}` } });
+    if (res.status === 404) return null;
+    if (!res.ok) {
+      console.error(`[readBlob] ${store}/${key} → ${res.status}`);
+      return null;
+    }
+    const txt = await res.text();
+    try { return JSON.parse(txt); } catch { return txt; }
   } catch (e) {
     console.error(`[readBlob] ${store}/${key}:`, e.message);
     return null;
@@ -51,18 +48,18 @@ async function readBlob(store, key) {
 }
 
 async function writeBlob(store, key, value) {
-  const s = getBlobStore(store);
-  if (typeof value === "string") {
-    await s.set(key, value);
-  } else {
-    await s.setJSON(key, value);
-  }
+  const body = typeof value === "string" ? value : JSON.stringify(value);
+  const res = await fetch(blobURL(store, key), {
+    method: "PUT",
+    headers: { Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json" },
+    body,
+  });
+  if (!res.ok) throw new Error(`Blob write failed: ${res.status}`);
 }
 
 async function deleteBlob(store, key) {
   try {
-    const s = getBlobStore(store);
-    await s.delete(key);
+    await fetch(blobURL(store, key), { method: "DELETE", headers: { Authorization: `Bearer ${TOKEN}` } });
   } catch (e) {
     console.error(`[deleteBlob] ${store}/${key}:`, e.message);
   }

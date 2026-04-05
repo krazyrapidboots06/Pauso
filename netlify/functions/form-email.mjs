@@ -175,20 +175,19 @@ export default async (req) => {
       if (purpose === "payment") {
         const token = `pst-${Math.random().toString(36).slice(2)}-${Date.now().toString(36)}`;
         const sessionKeyName = `paysession-${Buffer.from(email.toLowerCase()).toString("base64url")}`;
-        const sessionData = { token, email: email.toLowerCase(), expiresAt: Date.now() + 30 * 60 * 1000 };
+        const sessionData = JSON.stringify({ token, email: email.toLowerCase(), expiresAt: Date.now() + 30 * 60 * 1000 });
         try {
-          const { getStore } = await import("@netlify/blobs");
-          let store;
-          try {
-            store = getStore(OTP_STORE);
-          } catch {
-            store = getStore({
-              name: OTP_STORE,
-              siteID: Netlify.env.get("NETLIFY_SITE_ID"),
-              token: Netlify.env.get("NETLIFY_TOKEN"),
-            });
-          }
-          await store.setJSON(sessionKeyName, sessionData);
+          // Use same URL pattern as data.mjs (known-working)
+          const siteId = Netlify.env.get("NETLIFY_SITE_ID");
+          const apiToken = Netlify.env.get("NETLIFY_TOKEN");
+          if (!siteId || !apiToken) throw new Error("NETLIFY_SITE_ID or NETLIFY_TOKEN not set");
+          const url = `https://api.netlify.com/api/v1/blobs/${siteId}/${OTP_STORE}/${sessionKeyName}`;
+          const res = await fetch(url, {
+            method: "PUT",
+            headers: { Authorization: `Bearer ${apiToken}`, "Content-Type": "application/json" },
+            body: sessionData,
+          });
+          if (!res.ok) throw new Error(`Blob PUT ${res.status}`);
           console.log(`[session] written key=${sessionKeyName} token=${token}`);
         } catch (e) {
           console.error("[session write failed]", e.message);
