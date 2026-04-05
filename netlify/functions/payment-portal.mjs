@@ -21,7 +21,9 @@ const STRIPE_TH_SECRET = process.env.STRIPE_TH_SECRET;
 const STRIPE_HK_SECRET = process.env.SMSStripe;
 const RESEND_API_KEY   = process.env.RESEND_API_KEY;
 const FROM_EMAIL       = "ADVEX SMS <noreply@updates.advex.com.hk>";
-const SUPPORT_EMAIL    = "support@advex.ac.th";
+const FINANCE_EMAIL    = "finance@advex.ac.th";
+const ADMISSION_EMAIL  = "admission@advex.ac.th";
+const PAYMENT_CC       = [FINANCE_EMAIL, ADMISSION_EMAIL];
 
 const SITE_ID = process.env.NETLIFY_SITE_ID;
 const TOKEN   = process.env.NETLIFY_TOKEN;
@@ -116,7 +118,7 @@ async function sendEmail(to, subject, html, cc) {
 function receiptHTML({ studentName, studentId, programName, awardBody, feesPaid, totalAmount, currency, method, receiptNo, paidDate, entityName }) {
   const css = `font-family:Arial,Helvetica,sans-serif;max-width:620px;margin:0 auto;color:#1E293B;`;
   const header = `<div style="background:#1E2D5A;padding:24px 32px;text-align:center"><div style="font-size:18px;font-weight:700;color:#fff">ADVEX Management School</div><div style="font-size:12px;color:#D4B060;margin-top:4px">Official Payment Receipt</div></div>`;
-  const footer = `<div style="padding:16px 32px;background:#F8FAFC;border-top:1px solid #E2E8F0;font-size:11px;color:#94A3B8;text-align:center">${entityName || "ADVEX Management School"}<br>This is an automated receipt — please retain for your records.<br>Questions? Contact support@advex.ac.th</div>`;
+  const footer = `<div style="padding:16px 32px;background:#F8FAFC;border-top:1px solid #E2E8F0;font-size:11px;color:#94A3B8;text-align:center">${entityName || "ADVEX Management School"}<br>This is an automated receipt — please retain for your records.<br>Questions? Contact finance@advex.ac.th</div>`;
   const rows = feesPaid.map(f => `
     <tr>
       <td style="padding:10px 12px;font-size:12px;border-bottom:1px solid #F1F5F9">${f.description}</td>
@@ -228,7 +230,7 @@ export const handler = async (event) => {
       if (!student) {
         return {
           statusCode: 404,
-          body: JSON.stringify({ error: "No student record found for this email. Please contact support@advex.ac.th" }),
+          body: JSON.stringify({ error: "No student record found for this email. Please contact admission@advex.ac.th" }),
         };
       }
 
@@ -320,7 +322,7 @@ export const handler = async (event) => {
       const prog = (data.programs || []).find(p => (data.fees || []).find(f => feeIds.includes(f.id) && f.programId === p.id));
       try {
         await sendEmail(
-          SUPPORT_EMAIL,
+          FINANCE_EMAIL,
           `[ADVEX SMS] Payment Pending Verification — ${student.firstName} ${student.lastName}`,
           bankTransferNotifyHTML({
             studentName: `${student.firstName} ${student.lastName}`,
@@ -437,7 +439,7 @@ export const handler = async (event) => {
             paidDate: today,
             entityName: be?.name,
           }),
-          [SUPPORT_EMAIL],
+          PAYMENT_CC,
         );
       } catch (e) {
         console.error("Receipt email failed:", e.message);

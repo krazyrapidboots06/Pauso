@@ -688,7 +688,7 @@ function PaymentApprovalsPanel({ data, setData, fmtCur }) {
         </div>
         <p style="font-size:12px;color:#64748B;margin:24px 0 0">Thank you for your payment.</p>
       </div>
-      <div style="padding:16px 32px;background:#F8FAFC;border-top:1px solid #E2E8F0;font-size:11px;color:#94A3B8;text-align:center">${be?.name||"ADVEX Management School"}<br>Questions? Contact support@advex.ac.th</div>
+      <div style="padding:16px 32px;background:#F8FAFC;border-top:1px solid #E2E8F0;font-size:11px;color:#94A3B8;text-align:center">${be?.name||"ADVEX Management School"}<br>Questions? Contact finance@advex.ac.th</div>
     </div>`;
   };
 
