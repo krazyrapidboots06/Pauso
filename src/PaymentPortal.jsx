@@ -342,7 +342,7 @@ export default function PaymentPortal({ logoSrc }) {
       {/* Header */}
       <div style={header}>
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-          {logoSrc && <img src={logoSrc} alt="ADVEX" style={{ height: 36, filter: "brightness(0) invert(1)" }} />}
+          {logoSrc && <img src={logoSrc} alt="ADVEX" style={{ height: 40 }} />}
           <div>
             <div style={{ fontSize: 14, fontWeight: 700, color: "#fff" }}>ADVEX Management School</div>
             <div style={{ fontSize: 11, color: "rgba(255,255,255,.6)" }}>Secure Tuition Payment Portal</div>

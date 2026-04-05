@@ -3,7 +3,7 @@ import * as Auth from "./services/auth.js";
 import * as Netlify from "./services/netlify.js";
 
 
-import { LOGO_BLUE } from "./logos.js";
+import { LOGO_BLUE, LOGO_WHITE } from "./logos.js";
 import { genId, formatCurrency } from "./utils.js";
 import ApplicationsModule from "./ApplicationsModule.jsx";
 import ProgramsModule from "./ProgramsModule.jsx";
@@ -1264,7 +1264,7 @@ export default function App() {
     return (
       <ErrorBoundary>
         <style>{CSS}</style>
-        <PaymentPortal logoSrc={LOGO_BLUE} />
+        <PaymentPortal logoSrc={LOGO_WHITE || LOGO_BLUE} />
       </ErrorBoundary>
     );
   }
