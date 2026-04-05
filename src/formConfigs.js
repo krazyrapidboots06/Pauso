@@ -42,6 +42,7 @@ export const FORM_CONFIGS = [
   // ──────────────────────────────────────────
   {
     id: "student-application",
+    emailVerify: true,
     title: "Student Application",
     category: "application",
     icon: "🎓",
@@ -98,6 +99,7 @@ export const FORM_CONFIGS = [
   // ──────────────────────────────────────────
   {
     id: "instructor-application",
+    emailVerify: true,
     title: "Instructor Application",
     category: "application",
     icon: "👨‍🏫",
@@ -152,12 +154,12 @@ export const FORM_CONFIGS = [
   // ──────────────────────────────────────────
   {
     id: "graduation-request",
-    emailVerify: true, // OTP verification via email before submit
+    emailVerify: true,
+    emailMustExist: true,
     title: "Graduation Request",
     category: "academic",
     icon: "🎓",
     requiresAuth: false,
-    verifyIdentity: true,
     workflow: "approval",
     notifyEmail: "admin@advex.ac.th",
     successMessage: "Your graduation request has been submitted for review.",
@@ -165,10 +167,10 @@ export const FORM_CONFIGS = [
       {
         title: "Student Information",
         fields: [
-          { name: "studentId", label: "Student ID", type: "text", required: true, verifyField: "studentId" },
-          { name: "fullName", label: "Full Name", type: "text", required: true, verifyField: "name" },
-          { name: "email", label: "Email", type: "email", required: true, verifyField: "email" },
-          { name: "programName", label: "Program", type: "text", required: true, verifyField: "program" },
+          { name: "studentId", label: "Student ID", type: "text", required: true },
+          { name: "fullName", label: "Full Name", type: "text", required: true },
+          { name: "email", label: "Email", type: "email", required: true },
+          { name: "programName", label: "Program", type: "text", required: true },
         ]
       },
       {
@@ -189,21 +191,21 @@ export const FORM_CONFIGS = [
   // ──────────────────────────────────────────
   {
     id: "leave-of-absence",
-    emailVerify: true, // OTP verification via email before submit
+    emailVerify: true,
+    emailMustExist: true,
     title: "Leave of Absence Request",
     category: "request",
     icon: "🏖️",
     requiresAuth: false,
-    verifyIdentity: true, // email + ref number verification
     workflow: "approval",
     sections: [
       {
         title: "Student Information",
         fields: [
-          { name: "studentId", label: "Student ID", type: "text", required: true, verifyField: "studentId" },
-          { name: "fullName", label: "Full Name", type: "text", required: true, verifyField: "name" },
-          { name: "email", label: "Email", type: "email", required: true, verifyField: "email" },
-          { name: "programName", label: "Program", type: "text", required: true, verifyField: "program" },
+          { name: "studentId", label: "Student ID", type: "text", required: true },
+          { name: "fullName", label: "Full Name", type: "text", required: true },
+          { name: "email", label: "Email", type: "email", required: true },
+          { name: "programName", label: "Program", type: "text", required: true },
         ]
       },
       {
@@ -224,18 +226,19 @@ export const FORM_CONFIGS = [
   // ──────────────────────────────────────────
   {
     id: "helpdesk",
+    emailVerify: true,
+    emailMustExist: true,
     title: "Helpdesk / General Request",
     category: "support",
     icon: "🛠️",
     requiresAuth: false,
-    verifyIdentity: true,
     workflow: "notify",
     sections: [
       {
         title: "Request Details",
         fields: [
-          { name: "fullName", label: "Your Name", type: "text", required: true, verifyField: "name" },
-          { name: "email", label: "Email", type: "email", required: true, verifyField: "email" },
+          { name: "fullName", label: "Your Name", type: "text", required: true },
+          { name: "email", label: "Email", type: "email", required: true },
           { name: "category", label: "Category", type: "select", options: ["IT Support", "Account Issue", "Payment Issue", "Academic Query", "Facility", "Other"], required: true },
           { name: "priority", label: "Priority", type: "radio", options: ["Low", "Medium", "High", "Urgent"], required: true },
           { name: "subject", label: "Subject", type: "text", required: true },
@@ -251,20 +254,20 @@ export const FORM_CONFIGS = [
   // ──────────────────────────────────────────
   {
     id: "change-program",
-    emailVerify: true, // OTP verification via email before submit
+    emailVerify: true,
+    emailMustExist: true,
     title: "Change of Program Request",
     category: "academic",
     icon: "🔄",
     requiresAuth: false,
-    verifyIdentity: true, // email + ref number verification
     workflow: "approval",
     sections: [
       {
         title: "Student Information",
         fields: [
-          { name: "studentId", label: "Student ID", type: "text", required: true, verifyField: "studentId" },
-          { name: "fullName", label: "Full Name", type: "text", required: true, verifyField: "name" },
-          { name: "currentProgram", label: "Current Program", type: "text", required: true, verifyField: "program" },
+          { name: "studentId", label: "Student ID", type: "text", required: true },
+          { name: "fullName", label: "Full Name", type: "text", required: true },
+          { name: "currentProgram", label: "Current Program", type: "text", required: true },
         ]
       },
       {
@@ -283,18 +286,19 @@ export const FORM_CONFIGS = [
   // ──────────────────────────────────────────
   {
     id: "complaint",
+    emailVerify: true,
+    emailMustExist: true,
     title: "Complaint / Feedback",
     category: "support",
     icon: "💬",
     requiresAuth: false,
-    verifyIdentity: true,
     workflow: "notify",
     sections: [
       {
         title: "Feedback Details",
         fields: [
-          { name: "fullName", label: "Your Name", type: "text", required: true, verifyField: "name" },
-          { name: "email", label: "Email", type: "email", required: true, verifyField: "email" },
+          { name: "fullName", label: "Your Name", type: "text", required: true },
+          { name: "email", label: "Email", type: "email", required: true },
           { name: "type", label: "Type", type: "radio", options: ["Complaint", "Suggestion", "Compliment", "General Feedback"], required: true },
           { name: "relatedTo", label: "Related To", type: "select", options: ["Course/Program", "Instructor", "Facility", "Administration", "IT/System", "Finance", "Other"], required: true },
           { name: "subject", label: "Subject", type: "text", required: true },
@@ -310,18 +314,19 @@ export const FORM_CONFIGS = [
   // ──────────────────────────────────────────
   {
     id: "extension-request",
+    emailVerify: true,
+    emailMustExist: true,
     title: "Assignment Extension Request",
     category: "academic",
     icon: "⏰",
     requiresAuth: false,
-    verifyIdentity: true, // email + ref number verification
     workflow: "approval",
     sections: [
       {
         title: "Student Information",
         fields: [
-          { name: "studentId", label: "Student ID", type: "text", required: true, verifyField: "studentId" },
-          { name: "fullName", label: "Full Name", type: "text", required: true, verifyField: "name" },
+          { name: "studentId", label: "Student ID", type: "text", required: true },
+          { name: "fullName", label: "Full Name", type: "text", required: true },
         ]
       },
       {
@@ -343,20 +348,20 @@ export const FORM_CONFIGS = [
   // ──────────────────────────────────────────
   {
     id: "update-information",
-    emailVerify: true, // OTP verification via email before submit
+    emailVerify: true,
+    emailMustExist: true,
     title: "Update Personal Information",
     category: "request",
     icon: "📝",
     requiresAuth: false,
-    verifyIdentity: true, // email + ref number verification
     workflow: "approval",
     sections: [
       {
         title: "Current Information",
         fields: [
-          { name: "studentId", label: "Student ID", type: "text", required: true, verifyField: "studentId" },
-          { name: "fullName", label: "Full Name", type: "text", required: true, verifyField: "name" },
-          { name: "email", label: "Email", type: "email", required: true, verifyField: "email" },
+          { name: "studentId", label: "Student ID", type: "text", required: true },
+          { name: "fullName", label: "Full Name", type: "text", required: true },
+          { name: "email", label: "Email", type: "email", required: true },
         ]
       },
       {
@@ -376,20 +381,20 @@ export const FORM_CONFIGS = [
   // ──────────────────────────────────────────
   {
     id: "withdrawal",
-    emailVerify: true, // OTP verification via email before submit
+    emailVerify: true,
+    emailMustExist: true,
     title: "Withdrawal Request",
     category: "request",
     icon: "🚪",
     requiresAuth: false,
-    verifyIdentity: true, // email + ref number verification
     workflow: "approval",
     sections: [
       {
         title: "Student Information",
         fields: [
-          { name: "studentId", label: "Student ID", type: "text", required: true, verifyField: "studentId" },
-          { name: "fullName", label: "Full Name", type: "text", required: true, verifyField: "name" },
-          { name: "programName", label: "Program", type: "text", required: true, verifyField: "program" },
+          { name: "studentId", label: "Student ID", type: "text", required: true },
+          { name: "fullName", label: "Full Name", type: "text", required: true },
+          { name: "programName", label: "Program", type: "text", required: true },
         ]
       },
       {
@@ -409,19 +414,20 @@ export const FORM_CONFIGS = [
   // ──────────────────────────────────────────
   {
     id: "re-enrollment",
+    emailVerify: true,
+    emailMustExist: true,
     title: "Re-enrollment Request",
     category: "academic",
     icon: "🔙",
     requiresAuth: false,
-    verifyIdentity: true, // email + ref number verification
     workflow: "approval",
     sections: [
       {
         title: "Student Information",
         fields: [
-          { name: "studentId", label: "Student ID", type: "text", required: true, verifyField: "studentId" },
-          { name: "fullName", label: "Full Name", type: "text", required: true, verifyField: "name" },
-          { name: "programName", label: "Previous Program", type: "text", required: true, verifyField: "program" },
+          { name: "studentId", label: "Student ID", type: "text", required: true },
+          { name: "fullName", label: "Full Name", type: "text", required: true },
+          { name: "programName", label: "Previous Program", type: "text", required: true },
         ]
       },
       {
@@ -442,18 +448,19 @@ export const FORM_CONFIGS = [
   // ──────────────────────────────────────────
   {
     id: "accommodation-request",
+    emailVerify: true,
+    emailMustExist: true,
     title: "Accommodation / Special Needs Request",
     category: "support",
     icon: "♿",
     requiresAuth: false,
-    verifyIdentity: true, // email + ref number verification
     workflow: "approval",
     sections: [
       {
         title: "Student Information",
         fields: [
-          { name: "studentId", label: "Student ID", type: "text", required: true, verifyField: "studentId" },
-          { name: "fullName", label: "Full Name", type: "text", required: true, verifyField: "name" },
+          { name: "studentId", label: "Student ID", type: "text", required: true },
+          { name: "fullName", label: "Full Name", type: "text", required: true },
         ]
       },
       {
@@ -472,6 +479,7 @@ export const FORM_CONFIGS = [
   // ──────────────────────────────────────────
   {
     id: "partner-application",
+    emailVerify: true,
     title: "Partner / Agency Application",
     category: "application",
     icon: "🤝",
