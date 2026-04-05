@@ -13,7 +13,7 @@ const NETLIFY_TOKEN  = process.env.NETLIFY_TOKEN;
 const FINANCE_EMAIL  = "finance@advex.ac.th";
 const ADMISSION_EMAIL = "admission@advex.ac.th";
 const PAYMENT_CC     = [FINANCE_EMAIL, ADMISSION_EMAIL];
-const FROM_EMAIL     = "ADVEX Management School <noreply@lms.advex.ac.th>";
+const FROM_EMAIL     = "ADVEX SMS <noreply@updates.advex.com.hk>";
 
 const DATA_STORE = "advex-sms";
 const DATA_KEY   = "data.json";
