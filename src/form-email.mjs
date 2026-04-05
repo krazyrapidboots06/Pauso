@@ -105,7 +105,7 @@ function confirmationEmailHTML(formTitle, submissionId, submittedData, submitted
       </div>
       <table style="width:100%;border-collapse:collapse">${rows}</table>
       <p style="font-size:13px;color:#64748B;margin:20px 0 0">Our team will review your submission and contact you if needed.</p>
-      <p style="font-size:12px;color:#94A3B8;margin:8px 0 0">หากมีข้อสงสัย กรุณาติดต่อ support@advex.ac.th</p>
+      <p style="font-size:12px;color:#94A3B8;margin:8px 0 0">If you have any questions, please contact support@advex.ac.th</p>
     </div>
     ${footerHTML}
   </div>`;

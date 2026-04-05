@@ -155,21 +155,21 @@ const SubmissionDetail = ({ submission, data, setData, saveData, user, onClose }
         <div style={S.detailHeader}>
           <div>
             <div style={{ fontSize: 18, fontWeight: 700, color: "#1E293B" }}>
-              {config?.icon} {config?.titleTh || config?.title || submission.formTitle}
+              {config?.icon} {config?.title || submission.formTitle}
             </div>
             <div style={{ fontSize: 12, color: "#64748B", marginTop: 2 }}>
-              {submission.id} • {new Date(submission.submittedAt).toLocaleString("th-TH")}
+              {submission.id} • {new Date(submission.submittedAt).toLocaleString("en-US")}
             </div>
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <span style={S.statusBadge(submission.status)}>{FORM_STATUSES[submission.status]?.labelTh || submission.status}</span>
+            <span style={S.statusBadge(submission.status)}>{FORM_STATUSES[submission.status]?.label || submission.status}</span>
             <button onClick={onClose} style={{ border: "none", background: "none", fontSize: 20, cursor: "pointer", color: "#94A3B8" }}>✕</button>
           </div>
         </div>
 
         {/* Submitted by */}
         <div style={{ padding: "8px 12px", background: "#F8FAFC", borderRadius: 8, marginBottom: 16, fontSize: 12, color: "#64748B" }}>
-          ส่งโดย: <strong style={{ color: "#334155" }}>{submission.submittedBy?.name || "—"}</strong> ({submission.submittedBy?.email || "—"})
+          Submitted by: <strong style={{ color: "#334155" }}>{submission.submittedBy?.name || "—"}</strong> ({submission.submittedBy?.email || "—"})
         </div>
 
         {/* Form data */}
@@ -203,7 +203,7 @@ const SubmissionDetail = ({ submission, data, setData, saveData, user, onClose }
         {/* Files */}
         {submission.files && Object.keys(submission.files).length > 0 && (
           <div style={{ marginBottom: 20 }}>
-            <div style={{ fontSize: 13, fontWeight: 600, color: "#334155", marginBottom: 8 }}>📎 ไฟล์แนบ</div>
+            <div style={{ fontSize: 13, fontWeight: 600, color: "#334155", marginBottom: 8 }}>📎 Attachments</div>
             {Object.entries(submission.files).map(([key, file]) => (
               <div key={key} style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 10px", background: "#F0F9FF", borderRadius: 6, marginBottom: 4, fontSize: 12 }}>
                 <span style={{ color: "#3B82F6", fontWeight: 500 }}>{fieldLabels[key] || key}:</span>
@@ -223,12 +223,12 @@ const SubmissionDetail = ({ submission, data, setData, saveData, user, onClose }
 
         {/* Admin notes */}
         <div style={{ marginBottom: 16 }}>
-          <label style={{ fontSize: 12, fontWeight: 500, color: "#64748B", marginBottom: 4, display: "block" }}>หมายเหตุ Admin</label>
+          <label style={{ fontSize: 12, fontWeight: 500, color: "#64748B", marginBottom: 4, display: "block" }}>Admin Notes</label>
           <textarea
             value={notes}
             onChange={e => setNotes(e.target.value)}
             rows={2}
-            placeholder="บันทึกหมายเหตุ..."
+            placeholder="Add notes..."
             style={{ width: "100%", padding: "8px 12px", fontSize: 13, border: "1px solid #E2E8F0", borderRadius: 8, resize: "vertical", fontFamily: "inherit", boxSizing: "border-box" }}
           />
         </div>
@@ -236,7 +236,7 @@ const SubmissionDetail = ({ submission, data, setData, saveData, user, onClose }
         {/* Review info */}
         {submission.reviewedBy && (
           <div style={{ fontSize: 11, color: "#94A3B8", marginBottom: 12 }}>
-            พิจารณาโดย: {submission.reviewedBy} • {submission.reviewedAt ? new Date(submission.reviewedAt).toLocaleString("th-TH") : ""}
+            Reviewed by: {submission.reviewedBy} • {submission.reviewedAt ? new Date(submission.reviewedAt).toLocaleString("en-US") : ""}
           </div>
         )}
 
@@ -244,25 +244,25 @@ const SubmissionDetail = ({ submission, data, setData, saveData, user, onClose }
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           {submission.status === "new" && (
             <>
-              <button onClick={() => updateStatus("reviewing")} style={{ ...S.actionBtn, borderColor: "#F59E0B", color: "#F59E0B" }}>📋 กำลังพิจารณา</button>
-              <button onClick={() => updateStatus("approved")} style={{ ...S.actionBtn, borderColor: "#10B981", color: "#10B981" }}>✓ อนุมัติ</button>
-              <button onClick={() => updateStatus("rejected")} style={{ ...S.actionBtn, borderColor: "#EF4444", color: "#EF4444" }}>✕ ไม่อนุมัติ</button>
+              <button onClick={() => updateStatus("reviewing")} style={{ ...S.actionBtn, borderColor: "#F59E0B", color: "#F59E0B" }}>📋 Reviewing</button>
+              <button onClick={() => updateStatus("approved")} style={{ ...S.actionBtn, borderColor: "#10B981", color: "#10B981" }}>✓ Approve</button>
+              <button onClick={() => updateStatus("rejected")} style={{ ...S.actionBtn, borderColor: "#EF4444", color: "#EF4444" }}>✕ Reject</button>
             </>
           )}
           {submission.status === "reviewing" && (
             <>
-              <button onClick={() => updateStatus("approved")} style={{ ...S.actionBtn, borderColor: "#10B981", color: "#10B981" }}>✓ อนุมัติ</button>
-              <button onClick={() => updateStatus("rejected")} style={{ ...S.actionBtn, borderColor: "#EF4444", color: "#EF4444" }}>✕ ไม่อนุมัติ</button>
+              <button onClick={() => updateStatus("approved")} style={{ ...S.actionBtn, borderColor: "#10B981", color: "#10B981" }}>✓ Approve</button>
+              <button onClick={() => updateStatus("rejected")} style={{ ...S.actionBtn, borderColor: "#EF4444", color: "#EF4444" }}>✕ Reject</button>
             </>
           )}
           {submission.status === "approved" && config?.convertTo === "student" && (
-            <button onClick={convertToStudent} style={{ ...S.actionBtn, borderColor: "#8B5CF6", color: "#8B5CF6", fontWeight: 600 }}>🎓 → แปลงเป็นนักศึกษา</button>
+            <button onClick={convertToStudent} style={{ ...S.actionBtn, borderColor: "#8B5CF6", color: "#8B5CF6", fontWeight: 600 }}>🎓 → Convert to Student</button>
           )}
           {["new", "reviewing", "approved"].includes(submission.status) && (
-            <button onClick={() => updateStatus("completed")} style={{ ...S.actionBtn, borderColor: "#6B7280", color: "#6B7280" }}>✓ เสร็จสิ้น</button>
+            <button onClick={() => updateStatus("completed")} style={{ ...S.actionBtn, borderColor: "#6B7280", color: "#6B7280" }}>✓ Complete</button>
           )}
           {!["cancelled", "converted"].includes(submission.status) && (
-            <button onClick={() => updateStatus("cancelled")} style={{ ...S.actionBtn, borderColor: "#9CA3AF", color: "#9CA3AF", marginLeft: "auto" }}>ยกเลิก</button>
+            <button onClick={() => updateStatus("cancelled")} style={{ ...S.actionBtn, borderColor: "#9CA3AF", color: "#9CA3AF", marginLeft: "auto" }}>Cancel</button>
           )}
         </div>
       </div>
@@ -347,15 +347,15 @@ const FormsModule = ({ data, setData, user, saveData, logoSrc }) => {
     return (
       <div style={{ padding: 4 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20 }}>
-          <h2 style={{ fontSize: 18, fontWeight: 700, color: "#1E293B", margin: 0 }}>เลือกแบบฟอร์ม</h2>
-          <button onClick={() => setShowNewForm(false)} style={S.actionBtn}>← กลับ</button>
+          <h2 style={{ fontSize: 18, fontWeight: 700, color: "#1E293B", margin: 0 }}>Select Form</h2>
+          <button onClick={() => setShowNewForm(false)} style={S.actionBtn}>← Back</button>
         </div>
         {Object.entries(byCategory).map(([cat, forms]) => {
           const catInfo = FORM_CATEGORIES[cat];
           return (
             <div key={cat} style={{ marginBottom: 24 }}>
               <div style={{ fontSize: 13, fontWeight: 600, color: catInfo?.color || "#334155", marginBottom: 8 }}>
-                {catInfo?.icon} {catInfo?.labelTh || cat}
+                {catInfo?.icon} {catInfo?.label || cat}
               </div>
               <div style={S.formSelector}>
                 {forms.map(f => (
@@ -367,7 +367,7 @@ const FormsModule = ({ data, setData, user, saveData, logoSrc }) => {
                     onMouseLeave={e => { e.currentTarget.style.borderColor = "#E2E8F0"; e.currentTarget.style.transform = "none"; }}
                   >
                     <div style={{ fontSize: 20, marginBottom: 4 }}>{f.icon}</div>
-                    <div style={{ fontSize: 13, fontWeight: 600, color: "#1E293B" }}>{f.titleTh || f.title}</div>
+                    <div style={{ fontSize: 13, fontWeight: 600, color: "#1E293B" }}>{f.title}</div>
                     <div style={{ fontSize: 11, color: "#94A3B8", marginTop: 2 }}>{f.title}</div>
                   </div>
                 ))}
@@ -393,7 +393,7 @@ const FormsModule = ({ data, setData, user, saveData, logoSrc }) => {
           onClick={() => setShowNewForm(true)}
           style={{ ...S.actionBtn, background: "#3B82F6", color: "#fff", borderColor: "#3B82F6", padding: "8px 20px", fontSize: 13 }}
         >
-          + สร้างคำร้องใหม่
+          + New Submission
         </button>
       </div>
 
@@ -403,7 +403,7 @@ const FormsModule = ({ data, setData, user, saveData, logoSrc }) => {
           type="text"
           value={search}
           onChange={e => setSearch(e.target.value)}
-          placeholder="🔍 ค้นหา..."
+          placeholder="🔍 Search..."
           style={S.searchBox}
         />
         {/* Status filters */}
@@ -418,9 +418,9 @@ const FormsModule = ({ data, setData, user, saveData, logoSrc }) => {
           onChange={e => setFilterForm(e.target.value)}
           style={{ ...S.searchBox, minWidth: 140 }}
         >
-          <option value="all">ทุกฟอร์ม</option>
+          <option value="all">All Forms</option>
           {usedFormTypes.map(f => (
-            <option key={f.id} value={f.id}>{f.icon} {f.titleTh || f.title}</option>
+            <option key={f.id} value={f.id}>{f.icon} {f.title}</option>
           ))}
         </select>
 
@@ -430,7 +430,7 @@ const FormsModule = ({ data, setData, user, saveData, logoSrc }) => {
           onChange={e => setFilterCategory(e.target.value)}
           style={{ ...S.searchBox, minWidth: 120 }}
         >
-          <option value="all">ทุกหมวด</option>
+          <option value="all">All Categories</option>
           {Object.entries(FORM_CATEGORIES).map(([id, cat]) => (
             <option key={id} value={id}>{cat.icon} {cat.labelTh}</option>
           ))}
@@ -441,9 +441,9 @@ const FormsModule = ({ data, setData, user, saveData, logoSrc }) => {
       {filtered.length === 0 ? (
         <div style={S.emptyState}>
           <div style={{ fontSize: 36, marginBottom: 8 }}>📭</div>
-          <div style={{ fontSize: 15, fontWeight: 500 }}>ไม่มีคำร้อง</div>
+          <div style={{ fontSize: 15, fontWeight: 500 }}>No submissions</div>
           <div style={{ fontSize: 12, marginTop: 4 }}>
-            {search ? "ไม่พบผลลัพธ์ที่ตรงกับการค้นหา" : "ยังไม่มีคำร้องที่ส่งเข้ามา"}
+            {search ? "No results matching your search" : "No form submissions yet"}
           </div>
         </div>
       ) : (
@@ -452,10 +452,10 @@ const FormsModule = ({ data, setData, user, saveData, logoSrc }) => {
             <thead>
               <tr>
                 <th style={{ ...S.th, borderTopLeftRadius: 12 }}>ID</th>
-                <th style={S.th}>ฟอร์ม</th>
-                <th style={S.th}>ชื่อผู้ส่ง</th>
-                <th style={S.th}>วันที่</th>
-                <th style={S.th}>สถานะ</th>
+                <th style={S.th}>Form</th>
+                <th style={S.th}>Submitted By</th>
+                <th style={S.th}>Date</th>
+                <th style={S.th}>Status</th>
                 <th style={{ ...S.th, borderTopRightRadius: 12 }}></th>
               </tr>
             </thead>
@@ -470,18 +470,18 @@ const FormsModule = ({ data, setData, user, saveData, logoSrc }) => {
                     <td style={S.td}><span style={{ fontSize: 11, color: "#94A3B8", fontFamily: "monospace" }}>{sub.id}</span></td>
                     <td style={S.td}>
                       <span style={{ marginRight: 4 }}>{cfg?.icon || "📋"}</span>
-                      <span style={{ fontSize: 12, fontWeight: 500 }}>{cfg?.titleTh || sub.formTitle || sub.formId}</span>
+                      <span style={{ fontSize: 12, fontWeight: 500 }}>{cfg?.title || sub.formTitle || sub.formId}</span>
                     </td>
                     <td style={S.td}>
                       <div style={{ fontSize: 13, fontWeight: 500 }}>{sub.submittedBy?.name || "—"}</div>
                       <div style={{ fontSize: 11, color: "#94A3B8" }}>{sub.submittedBy?.email || ""}</div>
                     </td>
                     <td style={S.td}>
-                      <span style={{ fontSize: 12 }}>{new Date(sub.submittedAt).toLocaleDateString("th-TH", { day: "numeric", month: "short", year: "2-digit" })}</span>
-                      <span style={{ fontSize: 11, color: "#94A3B8", marginLeft: 4 }}>{new Date(sub.submittedAt).toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" })}</span>
+                      <span style={{ fontSize: 12 }}>{new Date(sub.submittedAt).toLocaleDateString("en-US", { day: "numeric", month: "short", year: "2-digit" })}</span>
+                      <span style={{ fontSize: 11, color: "#94A3B8", marginLeft: 4 }}>{new Date(sub.submittedAt).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })}</span>
                     </td>
-                    <td style={S.td}><span style={S.statusBadge(sub.status)}>{FORM_STATUSES[sub.status]?.labelTh || sub.status}</span></td>
-                    <td style={S.td}><button style={S.actionBtn} onClick={e => { e.stopPropagation(); setSelectedSubmission(sub); }}>ดูรายละเอียด</button></td>
+                    <td style={S.td}><span style={S.statusBadge(sub.status)}>{FORM_STATUSES[sub.status]?.label || sub.status}</span></td>
+                    <td style={S.td}><button style={S.actionBtn} onClick={e => { e.stopPropagation(); setSelectedSubmission(sub); }}>View</button></td>
                   </tr>
                 );
               })}

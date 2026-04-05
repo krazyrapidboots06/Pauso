@@ -29,7 +29,7 @@ const FormPublicPage = ({ formId, logoSrc }) => {
         <div style={{ textAlign: "center", padding: "40px 32px", background: "#fff", borderRadius: 16, border: "1px solid #E2E8F0", maxWidth: 540, width: "100%", boxShadow: "0 4px 20px rgba(0,0,0,0.04)" }}>
           {logoSrc && <img src={logoSrc} alt="ADVEX" style={{ width: 120, marginBottom: 16 }} />}
           <div style={{ fontSize: 18, fontWeight: 700, color: "#1E293B", marginBottom: 4 }}>ADVEX Management School</div>
-          <div style={{ fontSize: 13, color: "#64748B", marginBottom: 24 }}>ออนไลน์ฟอร์ม / Online Forms</div>
+          <div style={{ fontSize: 13, color: "#64748B", marginBottom: 24 }}>Online Forms</div>
           {Object.entries(byCategory).map(([cat, forms]) => {
             const ci = FORM_CATEGORIES[cat];
             return (
@@ -42,8 +42,8 @@ const FormPublicPage = ({ formId, logoSrc }) => {
                       onMouseLeave={e => { e.currentTarget.style.borderColor = "#E2E8F0"; e.currentTarget.style.background = "#fff"; }}>
                       <span style={{ fontSize: 20 }}>{f.icon}</span>
                       <div style={{ flex: 1 }}>
-                        <div style={{ fontSize: 13, fontWeight: 600 }}>{f.titleTh || f.title}</div>
-                        <div style={{ fontSize: 11, color: "#94A3B8" }}>{f.title}{f.verifyIdentity ? " • ต้องยืนยันตัวตน" : ""}</div>
+                        <div style={{ fontSize: 13, fontWeight: 600 }}>{f.title}</div>
+                        <div style={{ fontSize: 11, color: "#94A3B8" }}>{f.title}{f.verifyIdentity ? " • Identity verification required" : ""}</div>
                       </div>
                       <span style={{ color: "#94A3B8" }}>→</span>
                     </a>
@@ -57,7 +57,7 @@ const FormPublicPage = ({ formId, logoSrc }) => {
     );
   }
 
-  if (loading) return <div style={{ display: "flex", justifyContent: "center", alignItems: "center", minHeight: "100vh", background: "#F8FAFC" }}><div style={{ textAlign: "center" }}><div style={{ fontSize: 24 }}>⏳</div><div style={{ fontSize: 14, color: "#64748B", marginTop: 8 }}>กำลังโหลด...</div></div></div>;
+  if (loading) return <div style={{ display: "flex", justifyContent: "center", alignItems: "center", minHeight: "100vh", background: "#F8FAFC" }}><div style={{ textAlign: "center" }}><div style={{ fontSize: 24 }}>⏳</div><div style={{ fontSize: 14, color: "#64748B", marginTop: 8 }}>Loading...</div></div></div>;
 
   const handleSave = async (updated) => { setData(updated); await saveToServer(updated); };
 

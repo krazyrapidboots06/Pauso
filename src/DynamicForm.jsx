@@ -57,23 +57,23 @@ const VerifyStep = ({ data, onOk, logoSrc, cfg }) => {
   const [err, setErr] = useState("");
   const go = () => {
     setErr("");
-    if (!email.trim() || !ref.trim()) { setErr("กรุณากรอก Email และ Reference Number"); return; }
+    if (!email.trim() || !ref.trim()) { setErr("Please enter your Email and Reference Number"); return; }
     const stu = (data?.students || []).find(s => s.email?.toLowerCase() === email.trim().toLowerCase() && s.id?.toUpperCase() === ref.trim().toUpperCase());
     if (stu) { const prog = (data?.programs || []).find(p => p.id === stu.programId); onOk({ studentId: stu.id, name: stu.name || stu.nameTh || "", email: stu.email, program: prog?.name || stu.programId || "", programId: stu.programId || "" }); return; }
     if (name.trim()) { onOk({ studentId: ref.trim(), name: name.trim(), email: email.trim(), program: "", programId: "" }); return; }
-    setErr("ไม่พบข้อมูลที่ตรงกัน — กรุณาตรวจสอบ Email และ Reference Number หรือกรอก \"ชื่อ-นามสกุล\" เพิ่มเติม");
+    setErr("No matching record found. Please check your Email and Reference Number, or enter your full name below.");
   };
   return (
     <div style={S.container}>
-      <div style={S.header}>{logoSrc && <img src={logoSrc} alt="Logo" style={S.logo} />}<h1 style={S.title}>{cfg.icon} {cfg.titleTh || cfg.title}</h1><p style={S.subtitle}>{cfg.title}</p></div>
+      <div style={S.header}>{logoSrc && <img src={logoSrc} alt="Logo" style={S.logo} />}<h1 style={S.title}>{cfg.icon} {cfg.title}</h1><p style={S.subtitle}>{cfg.title}</p></div>
       <div style={S.section}>
-        <div style={S.secTitle}>🔐 ยืนยันตัวตน / Verify Identity</div>
-        <div style={{ ...S.secDesc, marginBottom: 20 }}>กรุณากรอก Email และ Reference Number (รหัสนักศึกษา เช่น STU-XXXXX) ที่ได้รับทางอีเมล</div>
+        <div style={S.secTitle}>🔐 Verify Identity</div>
+        <div style={{ ...S.secDesc, marginBottom: 20 }}>Please enter your Email and Reference Number (Student ID e.g. STU-XXXXX) from your enrollment email.</div>
         <div style={S.fg}><label style={S.label}>Email <span style={S.req}>*</span></label><input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="your@email.com" style={S.inp} /></div>
         <div style={S.fg}><label style={S.label}>Reference Number <span style={S.req}>*</span></label><input type="text" value={ref} onChange={e => setRef(e.target.value)} placeholder="e.g. STU-M4PQ2X" style={S.inp} /></div>
-        <div style={S.fg}><label style={S.label}>ชื่อ-นามสกุล <span style={{ fontSize: 11, color: "#94A3B8" }}>(กรอกเพิ่มถ้าไม่พบข้อมูล)</span></label><input type="text" value={name} onChange={e => setName(e.target.value)} placeholder="Full name" style={S.inp} /></div>
+        <div style={S.fg}><label style={S.label}>Full Name <span style={{ fontSize: 11, color: "#94A3B8" }}>(Enter if record not found automatically)</span></label><input type="text" value={name} onChange={e => setName(e.target.value)} placeholder="Full name" style={S.inp} /></div>
         {err && <div style={{ padding: "10px 14px", background: "#FEF2F2", border: "1px solid #FECACA", borderRadius: 8, color: "#DC2626", fontSize: 13, marginBottom: 12 }}>{err}</div>}
-        <div style={S.btnRow}><button onClick={go} style={S.btn1}>ถัดไป →</button></div>
+        <div style={S.btnRow}><button onClick={go} style={S.btn1}>Next →</button></div>
       </div>
     </div>
   );
@@ -100,41 +100,41 @@ const OTPStep = ({ email, formTitle, onVerified, onBack }) => {
   };
 
   const verifyOTP = async () => {
-    if (!code.trim()) { setErr("กรุณากรอกรหัส 6 หลัก"); return; }
+    if (!code.trim()) { setErr("Please enter the 6-digit code"); return; }
     setVerifying(true); setErr("");
     try {
       const res = await fetch(FORM_EMAIL_API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "verify-otp", email, code: code.trim() }) });
       const data = await res.json();
       if (data.ok && data.verified) onVerified();
-      else setErr(data.error || "รหัสไม่ถูกต้อง");
+      else setErr(data.error || "Invalid code");
     } catch { setErr("Network error"); }
     finally { setVerifying(false); }
   };
 
   return (
     <div style={S.section}>
-      <div style={S.secTitle}>📧 ยืนยันอีเมล / Email Verification</div>
-      <div style={S.secDesc}>เราจะส่งรหัส 6 หลักไปที่ <strong>{email}</strong> เพื่อยืนยันตัวตนก่อนส่งแบบฟอร์ม</div>
+      <div style={S.secTitle}>📧 Email Verification</div>
+      <div style={S.secDesc}>A 6-digit code will be sent to <strong>{email}</strong> to verify your identity before submission.</div>
       {!sent ? (
         <div style={S.btnRow}>
-          {onBack && <button onClick={onBack} style={S.btn2}>← ย้อนกลับ</button>}
-          <button onClick={sendOTP} disabled={sending} style={{ ...S.btn1, ...(sending ? S.dis : {}) }}>{sending ? "กำลังส่ง..." : "📩 ส่งรหัสยืนยัน"}</button>
+          {onBack && <button onClick={onBack} style={S.btn2}>← Back</button>}
+          <button onClick={sendOTP} disabled={sending} style={{ ...S.btn1, ...(sending ? S.dis : {}) }}>{sending ? "Sending..." : "📩 Send Verification Code"}</button>
         </div>
       ) : (
         <>
           <div style={{ padding: "12px 16px", background: "#F0FDF4", border: "1px solid #BBF7D0", borderRadius: 8, fontSize: 13, color: "#166534", marginBottom: 16 }}>
-            ✅ ส่งรหัสไปที่ {email} แล้ว — กรุณาตรวจสอบอีเมลของคุณ (รวมถึง spam folder)
+            ✅ Code sent to {email} — please check your email (including spam folder)
           </div>
           <div style={S.fg}>
-            <label style={S.label}>Verification Code / รหัสยืนยัน <span style={S.req}>*</span></label>
+            <label style={S.label}>Verification Code <span style={S.req}>*</span></label>
             <input type="text" value={code} onChange={e => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="000000" maxLength={6}
               style={{ ...S.inp, fontSize: 24, textAlign: "center", letterSpacing: 8, fontWeight: 700, maxWidth: 240 }} />
           </div>
           {err && <div style={{ padding: "10px 14px", background: "#FEF2F2", border: "1px solid #FECACA", borderRadius: 8, color: "#DC2626", fontSize: 13, marginBottom: 12 }}>{err}</div>}
           <div style={S.btnRow}>
-            {onBack && <button onClick={onBack} style={S.btn2}>← ย้อนกลับ</button>}
-            <button onClick={sendOTP} disabled={cooldown > 0 || sending} style={{ ...S.btn2, fontSize: 12, ...(cooldown > 0 ? S.dis : {}) }}>{cooldown > 0 ? `ส่งอีกครั้ง (${cooldown}s)` : "ส่งรหัสใหม่"}</button>
-            <button onClick={verifyOTP} disabled={verifying || code.length < 6} style={{ ...S.btn1, background: "#10B981", ...(verifying || code.length < 6 ? S.dis : {}) }}>{verifying ? "กำลังตรวจสอบ..." : "✓ ยืนยัน"}</button>
+            {onBack && <button onClick={onBack} style={S.btn2}>← Back</button>}
+            <button onClick={sendOTP} disabled={cooldown > 0 || sending} style={{ ...S.btn2, fontSize: 12, ...(cooldown > 0 ? S.dis : {}) }}>{cooldown > 0 ? `Resend (${cooldown}s)` : "Resend Code"}</button>
+            <button onClick={verifyOTP} disabled={verifying || code.length < 6} style={{ ...S.btn1, background: "#10B981", ...(verifying || code.length < 6 ? S.dis : {}) }}>{verifying ? "Verifying..." : "✓ Verify"}</button>
           </div>
         </>
       )}
@@ -180,7 +180,7 @@ const DynamicForm = ({ formId, data, setData, onClose, standalone, logoSrc, save
 
   const hFile = async (n, file, mx) => {
     if (!file) { setFiles(p => { const x = { ...p }; delete x[n]; return x; }); return; }
-    if (file.size > (mx || 2) * 1048576) { setErrs(p => ({ ...p, [n]: `ไฟล์ใหญ่เกินไป (สูงสุด ${mx || 2}MB)` })); return; }
+    if (file.size > (mx || 2) * 1048576) { setErrs(p => ({ ...p, [n]: `File too large (max ${mx || 2}MB)` })); return; }
     try { const d = await readFile64(file); setFiles(p => ({ ...p, [n]: d })); setErrs(p => { const x = { ...p }; delete x[n]; return x; }); }
     catch (e) { setErrs(p => ({ ...p, [n]: e.message })); }
   };
@@ -190,11 +190,11 @@ const DynamicForm = ({ formId, data, setData, onClose, standalone, logoSrc, save
     cur.fields.forEach(f => {
       if (!isVis(f)) return;
       if (f.required) {
-        if (f.type === "file" && !files[f.name]) e[f.name] = "จำเป็นต้องแนบไฟล์";
-        else if (f.type === "checkbox" && !vals[f.name]) e[f.name] = "กรุณายืนยัน";
-        else if (f.type !== "file" && f.type !== "checkbox" && (!vals[f.name] || (typeof vals[f.name] === "string" && !vals[f.name].trim()))) e[f.name] = "กรุณากรอกข้อมูล";
+        if (f.type === "file" && !files[f.name]) e[f.name] = "File required";
+        else if (f.type === "checkbox" && !vals[f.name]) e[f.name] = "Please confirm";
+        else if (f.type !== "file" && f.type !== "checkbox" && (!vals[f.name] || (typeof vals[f.name] === "string" && !vals[f.name].trim()))) e[f.name] = "Required";
       }
-      if (f.type === "email" && vals[f.name] && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(vals[f.name])) e[f.name] = "Email ไม่ถูกต้อง";
+      if (f.type === "email" && vals[f.name] && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(vals[f.name])) e[f.name] = "Invalid email";
     });
     setErrs(e); return Object.keys(e).length === 0;
   };
@@ -226,14 +226,14 @@ const DynamicForm = ({ formId, data, setData, onClose, standalone, logoSrc, save
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             action: "send-confirmation", email,
-            formTitle: config.titleTh || config.title, submissionId: subId,
+            formTitle: config.title, submissionId: subId,
             submittedData: vals, submittedAt: sub.submittedAt,
             submitterName: sub.submittedBy.name,
           }),
         }).catch(e => console.warn("Confirmation email failed:", e));
       }
       setDone(true);
-    } catch (e) { console.error(e); setSubErr("ส่งแบบฟอร์มไม่สำเร็จ กรุณาลองอีกครั้ง"); }
+    } catch (e) { console.error(e); setSubErr("Failed to submit. Please try again."); }
     finally { setBusy(false); }
   };
 
@@ -247,12 +247,12 @@ const DynamicForm = ({ formId, data, setData, onClose, standalone, logoSrc, save
   if (done) return (
     <div style={S.container}><div style={S.ok}>
       <div style={{ fontSize: 48, marginBottom: 12 }}>✅</div>
-      <div style={{ fontSize: 20, fontWeight: 700, color: "#10B981", marginBottom: 8 }}>ส่งเรียบร้อยแล้ว!</div>
-      <div style={{ fontSize: 14, color: "#64748B", lineHeight: 1.6 }}>{config.successMessageTh || config.successMessage || "Form submitted successfully."}</div>
-      <div style={{ fontSize: 12, color: "#94A3B8", marginTop: 8 }}>📧 อีเมลยืนยันถูกส่งไปที่ {getEmail()}</div>
+      <div style={{ fontSize: 20, fontWeight: 700, color: "#10B981", marginBottom: 8 }}>Submitted Successfully!</div>
+      <div style={{ fontSize: 14, color: "#64748B", lineHeight: 1.6 }}>{config.successMessage || "Form submitted successfully."}</div>
+      <div style={{ fontSize: 12, color: "#94A3B8", marginTop: 8 }}>📧 Confirmation email sent to {getEmail()}</div>
       <div style={{ marginTop: 24, display: "flex", gap: 12, justifyContent: "center" }}>
-        {onClose && <button onClick={onClose} style={S.btn2}>ปิด</button>}
-        <button onClick={() => { setVals({}); setFiles({}); setErrs({}); setStep(0); setDone(false); setVerified(!config.verifyIdentity); setVInfo(null); setOtpVerified(!config.emailVerify); setShowOTP(false); }} style={S.btn1}>ส่งอีกครั้ง</button>
+        {onClose && <button onClick={onClose} style={S.btn2}>Close</button>}
+        <button onClick={() => { setVals({}); setFiles({}); setErrs({}); setStep(0); setDone(false); setVerified(!config.verifyIdentity); setVInfo(null); setOtpVerified(!config.emailVerify); setShowOTP(false); }} style={S.btn1}>Resend</button>
       </div>
     </div></div>
   );
@@ -262,8 +262,8 @@ const DynamicForm = ({ formId, data, setData, onClose, standalone, logoSrc, save
     const email = getEmail();
     return (
       <div style={S.container}>
-        <div style={S.header}>{logoSrc && <img src={logoSrc} alt="Logo" style={S.logo} />}<h1 style={S.title}>{config.icon} {config.titleTh || config.title}</h1></div>
-        <OTPStep email={email} formTitle={config.titleTh || config.title} onVerified={() => { setOtpVerified(true); setShowOTP(false); submit(); }} onBack={() => setShowOTP(false)} />
+        <div style={S.header}>{logoSrc && <img src={logoSrc} alt="Logo" style={S.logo} />}<h1 style={S.title}>{config.icon} {config.title}</h1></div>
+        <OTPStep email={email} formTitle={config.title} onVerified={() => { setOtpVerified(true); setShowOTP(false); submit(); }} onBack={() => setShowOTP(false)} />
         {standalone && <div style={{ textAlign: "center", marginTop: 32, fontSize: 11, color: "#94A3B8" }}>© {new Date().getFullYear()} ADVEX Management School</div>}
       </div>
     );
@@ -277,24 +277,24 @@ const DynamicForm = ({ formId, data, setData, onClose, standalone, logoSrc, save
       case "text": case "email": case "tel": case "number": case "date":
         inp = <input type={f.type} value={v} onChange={e => setV(f.name, e.target.value)} placeholder={f.placeholder || ""} style={{ ...is, ...(af ? { background: "#F0F9FF", color: "#3B82F6" } : {}) }} readOnly={!!af} min={f.min} max={f.max} />; break;
       case "select":
-        inp = <select value={v} onChange={e => setV(f.name, e.target.value)} style={{ ...S.sel, ...(er ? S.inpErr : {}) }}><option value="">— เลือก —</option>{(f.options || []).map(o => <option key={o} value={o}>{o}</option>)}</select>; break;
+        inp = <select value={v} onChange={e => setV(f.name, e.target.value)} style={{ ...S.sel, ...(er ? S.inpErr : {}) }}><option value="">— Select —</option>{(f.options || []).map(o => <option key={o} value={o}>{o}</option>)}</select>; break;
       case "program-select":
-        inp = <select value={v} onChange={e => setV(f.name, e.target.value)} style={{ ...S.sel, ...(er ? S.inpErr : {}) }}><option value="">— เลือกหลักสูตร —</option>{(data?.programs || []).filter(p => p.status !== "Inactive").map(p => <option key={p.id} value={p.id}>{p.name}{p.awardBody ? ` (${p.awardBody})` : ""}</option>)}</select>; break;
+        inp = <select value={v} onChange={e => setV(f.name, e.target.value)} style={{ ...S.sel, ...(er ? S.inpErr : {}) }}><option value="">— Select Program —</option>{(data?.programs || []).filter(p => p.status !== "Inactive").map(p => <option key={p.id} value={p.id}>{p.name}{p.awardBody ? ` (${p.awardBody})` : ""}</option>)}</select>; break;
       case "agency-select":
-        inp = <select value={v} onChange={e => setV(f.name, e.target.value)} style={S.sel}><option value="">— ไม่มี —</option>{(data?.agencies || []).filter(a => a.status === "Active").map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select>; break;
+        inp = <select value={v} onChange={e => setV(f.name, e.target.value)} style={S.sel}><option value="">— None —</option>{(data?.agencies || []).filter(a => a.status === "Active").map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select>; break;
       case "textarea":
         inp = <textarea value={v} onChange={e => setV(f.name, e.target.value)} rows={f.rows || 3} placeholder={f.placeholder || ""} style={{ ...S.ta, ...(er ? S.inpErr : {}) }} />; break;
       case "radio":
         inp = <div style={S.rdGrp}>{(f.options || []).map(o => <label key={o} style={{ ...S.rdLbl, ...(v === o ? S.rdSel : {}) }} onClick={() => setV(f.name, o)}><input type="radio" name={f.name} checked={v === o} onChange={() => setV(f.name, o)} style={{ margin: 0 }} />{o}</label>)}</div>; break;
       case "checkbox":
-        inp = <label style={S.cbLbl}><input type="checkbox" checked={!!v} onChange={e => setV(f.name, e.target.checked)} />{f.labelTh || f.label}</label>; break;
+        inp = <label style={S.cbLbl}><input type="checkbox" checked={!!v} onChange={e => setV(f.name, e.target.checked)} />{f.label}</label>; break;
       case "file":
         inp = <div><input type="file" accept={f.accept || "*"} onChange={e => hFile(f.name, e.target.files[0], f.maxSizeMB)} style={S.fInp} />{files[f.name] && <div style={S.fPrev}>📎 {files[f.name].name} ({fmtSz(files[f.name].size)})<span onClick={() => setFiles(p => { const x = { ...p }; delete x[f.name]; return x; })} style={{ cursor: "pointer", marginLeft: "auto", color: "#EF4444" }}>✕</span></div>}</div>; break;
       default: inp = <input type="text" value={v} onChange={e => setV(f.name, e.target.value)} style={is} />;
     }
     return (
       <div key={f.name} style={S.fg}>
-        {f.type !== "checkbox" && <label style={S.label}>{f.labelTh || f.label}{f.required && <span style={S.req}>*</span>}{af && <span style={{ fontSize: 10, color: "#3B82F6", marginLeft: 6 }}>✓ auto</span>}</label>}
+        {f.type !== "checkbox" && <label style={S.label}>{f.label}{f.required && <span style={S.req}>*</span>}{af && <span style={{ fontSize: 10, color: "#3B82F6", marginLeft: 6 }}>✓ auto</span>}</label>}
         {inp}{er && <div style={S.err}>{er}</div>}
       </div>
     );
@@ -309,27 +309,27 @@ const DynamicForm = ({ formId, data, setData, onClose, standalone, logoSrc, save
     <div style={S.container}>
       <div style={S.header}>
         {logoSrc && <img src={logoSrc} alt="Logo" style={S.logo} />}
-        <h1 style={S.title}>{config.icon} {config.titleTh || config.title}</h1>
+        <h1 style={S.title}>{config.icon} {config.title}</h1>
         <p style={S.subtitle}>{config.title}</p>
-        {cat && <span style={{ fontSize: 11, color: cat.color, background: cat.color + "15", padding: "2px 10px", borderRadius: 12, fontWeight: 500 }}>{cat.icon} {cat.labelTh}</span>}
+        {cat && <span style={{ fontSize: 11, color: cat.color, background: cat.color + "15", padding: "2px 10px", borderRadius: 12, fontWeight: 500 }}>{cat.icon} {cat.label}</span>}
         {vInfo && <div style={{ marginTop: 8, fontSize: 12, color: "#3B82F6", background: "rgba(59,130,246,0.06)", padding: "4px 12px", borderRadius: 8, display: "inline-block" }}>👤 {vInfo.name} ({vInfo.email})</div>}
       </div>
-      {tSteps > 1 && <div><div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, color: "#64748B", marginBottom: 4 }}><span>ขั้นตอน {dStep + 1} / {tSteps}</span><span>{cur.titleTh || cur.title}</span></div><div style={{ display: "flex", gap: 4, marginBottom: 24 }}>{Array.from({ length: tSteps }).map((_, i) => <div key={i} style={S.stepItem(i === dStep, i < dStep)} />)}</div></div>}
+      {tSteps > 1 && <div><div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, color: "#64748B", marginBottom: 4 }}><span>Step {dStep + 1} / {tSteps}</span><span>{cur.title}</span></div><div style={{ display: "flex", gap: 4, marginBottom: 24 }}>{Array.from({ length: tSteps }).map((_, i) => <div key={i} style={S.stepItem(i === dStep, i < dStep)} />)}</div></div>}
       <div style={S.section}>
-        <div style={S.secTitle}>{cur.titleTh || cur.title}</div>
-        {(cur.descriptionTh || cur.description) && <div style={S.secDesc}>{cur.descriptionTh || cur.description}</div>}
+        <div style={S.secTitle}>{cur.title}</div>
+        {(cur.description) && <div style={S.secDesc}>{cur.description}</div>}
         <div style={{ marginTop: 16 }}>{cur.fields.map(renderField)}</div>
       </div>
       {subErr && <div style={{ padding: "10px 16px", background: "#FEF2F2", border: "1px solid #FECACA", borderRadius: 8, color: "#DC2626", fontSize: 13, marginBottom: 16 }}>{subErr}</div>}
-      {config.emailVerify && isLastSection && <div style={{ padding: "10px 16px", background: "#FFF7ED", border: "1px solid #FED7AA", borderRadius: 8, fontSize: 12, color: "#9A3412", marginBottom: 8 }}>📧 ฟอร์มนี้ต้องยืนยันอีเมลก่อนส่ง — ระบบจะส่งรหัส 6 หลักไปที่อีเมลของคุณ</div>}
+      {config.emailVerify && isLastSection && <div style={{ padding: "10px 16px", background: "#FFF7ED", border: "1px solid #FED7AA", borderRadius: 8, fontSize: 12, color: "#9A3412", marginBottom: 8 }}>📧 This form requires email verification — a 6-digit code will be sent to your email.</div>}
       <div style={S.btnRow}>
-        {onClose && step === 0 && <button onClick={onClose} style={S.btn2}>ยกเลิก</button>}
-        {step > 0 && <button onClick={() => setStep(step - 1)} style={S.btn2}>← ย้อนกลับ</button>}
+        {onClose && step === 0 && <button onClick={onClose} style={S.btn2}>Cancel</button>}
+        {step > 0 && <button onClick={() => setStep(step - 1)} style={S.btn2}>← Back</button>}
         {!isLastSection ? (
-          <button onClick={() => { if (validate()) setStep(step + 1); }} style={S.btn1}>ถัดไป →</button>
+          <button onClick={() => { if (validate()) setStep(step + 1); }} style={S.btn1}>Next →</button>
         ) : (
           <button onClick={handleLastNext} disabled={busy} style={{ ...S.btn1, background: config.emailVerify ? "#F59E0B" : "#10B981", ...(busy ? S.dis : {}) }}>
-            {busy ? "กำลังส่ง..." : config.emailVerify ? "📧 ยืนยันอีเมลและส่ง" : "✓ ส่งแบบฟอร์ม"}
+            {busy ? "Sending..." : config.emailVerify ? "📧 Verify Email & Submit" : "✓ Submit"}
           </button>
         )}
       </div>
