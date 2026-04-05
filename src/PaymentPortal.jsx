@@ -604,17 +604,25 @@ export default function PaymentPortal({ logoSrc }) {
             <p style={subtitle}>Transfer to the account below, then upload your slip.</p>
 
             <div style={{ background: "#F0F9FF", border: "1px solid #BAE6FD", borderRadius: 10, padding: 16, marginBottom: 20 }}>
-              <div style={{ fontSize: 11, color: "#0369A1", fontWeight: 700, textTransform: "uppercase", marginBottom: 6 }}>Bank Details</div>
-              {selectedCurrency === "THB" ? (
-                <>
-                  <div style={{ fontSize: 13, color: C.text, fontWeight: 600 }}>Government Savings Bank (GSB)</div>
-                  <div style={{ fontSize: 13, color: C.text }}>Account: <strong style={{ fontFamily: "monospace" }}>020-414-848-471</strong></div>
-                  <div style={{ fontSize: 12, color: C.muted }}>Advanced Executive Management School</div>
-                </>
+              <div style={{ fontSize: 11, color: "#0369A1", fontWeight: 700, textTransform: "uppercase", marginBottom: 8 }}>Bank Details · {selectedGateway === "airwallex" ? "ADVEX Hong Kong" : "ADVEX Thailand"}</div>
+              {selectedGateway === "airwallex" ? (
+                <div style={{ fontSize: 12.5, color: C.text, lineHeight: 1.7 }}>
+                  <div style={{ fontWeight: 700, marginBottom: 4 }}>DBS Bank (Hong Kong) Limited</div>
+                  <div>Account Name: <strong>Advanced Education Management Center (HK) Limited</strong></div>
+                  <div>Account No: <strong style={{ fontFamily: "monospace" }}>795030075</strong></div>
+                  <div>Bank Code: <strong style={{ fontFamily: "monospace" }}>016</strong> · Branch: <strong style={{ fontFamily: "monospace" }}>478</strong></div>
+                  <div>SWIFT: <strong style={{ fontFamily: "monospace" }}>DHBKHKHH</strong> · Currency: <strong>HKD</strong></div>
+                  <div style={{ fontSize: 11, color: C.muted, marginTop: 4 }}>Ground Floor, The Center, 99 Queen's Road Central, Hong Kong SAR</div>
+                </div>
               ) : (
-                <div style={{ fontSize: 12, color: C.muted }}>Please contact support@advex.ac.th for HKD bank transfer details.</div>
+                <div style={{ fontSize: 12.5, color: C.text, lineHeight: 1.7 }}>
+                  <div style={{ fontWeight: 700, marginBottom: 4 }}>Government Savings Bank (GSB)</div>
+                  <div>Account Name: <strong>Advanced Executive Management School</strong></div>
+                  <div>Account No: <strong style={{ fontFamily: "monospace" }}>020-414-848-471</strong></div>
+                  <div style={{ fontSize: 11, color: C.muted, marginTop: 4 }}>Currency: THB</div>
+                </div>
               )}
-              <div style={{ fontSize: 13, color: C.navy, fontWeight: 700, marginTop: 8, fontVariantNumeric: "tabular-nums" }}>Amount: {fmtCur(selectedTotal, selectedCurrency)}</div>
+              <div style={{ fontSize: 14, color: C.navy, fontWeight: 700, marginTop: 12, paddingTop: 10, borderTop: "1px solid #BAE6FD", fontVariantNumeric: "tabular-nums" }}>Amount to Transfer: {fmtCur(selectedTotal, selectedCurrency)}</div>
             </div>
 
             {error && <div style={errorBox}>{error}</div>}
