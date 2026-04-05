@@ -7,7 +7,7 @@
  */
 import { useState, useEffect } from "react";
 import DynamicForm from "./DynamicForm";
-import { getFormConfig, FORM_CONFIGS, FORM_CATEGORIES } from "./formConfigs";
+import { getFormConfig, getAllForms, FORM_CATEGORIES } from "./formConfigs";
 
 const API_URL = "/api/data";
 const loadData = async () => { try { const r = await fetch(API_URL); if (!r.ok) return null; return await r.json(); } catch { return null; } };
@@ -16,14 +16,17 @@ const saveToServer = async (d) => { const r = await fetch(API_URL, { method: "PO
 const FormPublicPage = ({ formId, logoSrc }) => {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
-  const config = getFormConfig(formId);
 
   useEffect(() => { loadData().then(d => { setData(d || { programs: [], agencies: [], students: [], formSubmissions: [] }); setLoading(false); }).catch(() => setLoading(false)); }, []);
+
+  if (loading || !data) return <div style={{ display: "flex", justifyContent: "center", alignItems: "center", minHeight: "100vh", background: "#F8FAFC" }}><div style={{ textAlign: "center" }}><div style={{ fontSize: 24 }}>⏳</div><div style={{ fontSize: 14, color: "#64748B", marginTop: 8 }}>Loading...</div></div></div>;
+
+  const config = getFormConfig(formId, data);
 
   // No form found → show directory
   if (!config) {
     const byCategory = {};
-    FORM_CONFIGS.forEach(f => { if (!byCategory[f.category]) byCategory[f.category] = []; byCategory[f.category].push(f); });
+    getAllForms(data).forEach(f => { if (!byCategory[f.category]) byCategory[f.category] = []; byCategory[f.category].push(f); });
     return (
       <div style={{ display: "flex", justifyContent: "center", alignItems: "center", minHeight: "100vh", background: "#F8FAFC", padding: 24 }}>
         <div style={{ textAlign: "center", padding: "40px 32px", background: "#fff", borderRadius: 16, border: "1px solid #E2E8F0", maxWidth: 540, width: "100%", boxShadow: "0 4px 20px rgba(0,0,0,0.04)" }}>
@@ -56,8 +59,6 @@ const FormPublicPage = ({ formId, logoSrc }) => {
       </div>
     );
   }
-
-  if (loading) return <div style={{ display: "flex", justifyContent: "center", alignItems: "center", minHeight: "100vh", background: "#F8FAFC" }}><div style={{ textAlign: "center" }}><div style={{ fontSize: 24 }}>⏳</div><div style={{ fontSize: 14, color: "#64748B", marginTop: 8 }}>Loading...</div></div></div>;
 
   const handleSave = async (updated) => { setData(updated); await saveToServer(updated); };
 

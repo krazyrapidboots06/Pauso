@@ -523,7 +523,22 @@ export const FORM_CONFIGS = [
 // ════════════════════════════════════════════════════════════════
 
 /** Get form config by ID */
-export const getFormConfig = (formId) => FORM_CONFIGS.find(f => f.id === formId);
+/** Get all forms (built-in + custom from data) */
+export const getAllForms = (data) => {
+  const custom = (data?.customForms || []).map(f => ({ ...f, isCustom: true }));
+  return [...FORM_CONFIGS, ...custom];
+};
+
+/** Get form config by ID — checks built-in first, then custom */
+export const getFormConfig = (formId, data) => {
+  const builtin = FORM_CONFIGS.find(f => f.id === formId);
+  if (builtin) return builtin;
+  if (data?.customForms) {
+    const custom = data.customForms.find(f => f.id === formId);
+    if (custom) return { ...custom, isCustom: true };
+  }
+  return null;
+};
 
 /** Get all public forms (no login needed) */
 export const getPublicForms = () => FORM_CONFIGS.filter(f => !f.requiresAuth);

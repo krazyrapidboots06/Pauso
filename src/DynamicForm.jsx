@@ -195,7 +195,7 @@ const EmailOTPStep = ({ data, onVerified, logoSrc, cfg }) => {
 
 /* ═══════════ MAIN FORM ═══════════ */
 const DynamicForm = ({ formId, data, setData, onClose, standalone, logoSrc, saveData }) => {
-  const config = useMemo(() => getFormConfig(formId), [formId]);
+  const config = useMemo(() => getFormConfig(formId, data), [formId, data]);
   const [vals, setVals] = useState({});
   const [files, setFiles] = useState({});
   const [errs, setErrs] = useState({});

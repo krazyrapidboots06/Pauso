@@ -9,8 +9,9 @@
  */
 
 import { useState, useMemo, useCallback } from "react";
-import { FORM_CONFIGS, FORM_STATUSES, FORM_CATEGORIES, getFormConfig } from "./formConfigs";
+import { FORM_CONFIGS, FORM_STATUSES, FORM_CATEGORIES, getFormConfig, getAllForms } from "./formConfigs";
 import DynamicForm from "./DynamicForm";
+import FormBuilder from "./FormBuilder";
 
 // ════════════════════════════════════════════════════════════════
 // STYLES
@@ -83,7 +84,7 @@ const S = {
 // ════════════════════════════════════════════════════════════════
 const SubmissionDetail = ({ submission, data, setData, saveData, user, onClose }) => {
   const [notes, setNotes] = useState(submission.adminNotes || "");
-  const config = getFormConfig(submission.formId);
+  const config = getFormConfig(submission.formId, data);
 
   const updateStatus = async (newStatus) => {
     const updated = { ...data };
@@ -280,6 +281,9 @@ const FormsModule = ({ data, setData, user, saveData, logoSrc }) => {
   const [search, setSearch] = useState("");
   const [selectedSubmission, setSelectedSubmission] = useState(null);
   const [showNewForm, setShowNewForm] = useState(false);
+  const [viewMode, setViewMode] = useState("submissions"); // submissions | templates
+  const [showBuilder, setShowBuilder] = useState(false);
+  const [editingTemplate, setEditingTemplate] = useState(null);
   const [newFormId, setNewFormId] = useState(null);
 
   const submissions = data?.formSubmissions || [];
@@ -312,8 +316,8 @@ const FormsModule = ({ data, setData, user, saveData, logoSrc }) => {
   // Unique form types in submissions
   const usedFormTypes = useMemo(() => {
     const types = new Set(submissions.map(s => s.formId));
-    return FORM_CONFIGS.filter(f => types.has(f.id));
-  }, [submissions]);
+    return getAllForms(data).filter(f => types.has(f.id));
+  }, [submissions, data]);
 
   // If creating new form
   if (newFormId) {
@@ -332,7 +336,7 @@ const FormsModule = ({ data, setData, user, saveData, logoSrc }) => {
 
   // Form selector overlay
   if (showNewForm) {
-    const availableForms = FORM_CONFIGS.filter(f => {
+    const availableForms = getAllForms(data).filter(f => {
       if (!f.requiresAuth) return true;
       if (!f.allowedRoles) return true;
       if (user?.role === "admin") return true;
@@ -379,6 +383,95 @@ const FormsModule = ({ data, setData, user, saveData, logoSrc }) => {
     );
   }
 
+  // ── FormBuilder mode ──
+  if (showBuilder) {
+    return (
+      <FormBuilder
+        data={data}
+        setData={setData}
+        saveData={saveData}
+        editingForm={editingTemplate}
+        onClose={() => { setShowBuilder(false); setEditingTemplate(null); }}
+      />
+    );
+  }
+
+  // ── Templates view ──
+  if (viewMode === "templates") {
+    const allForms = getAllForms(data);
+    const customForms = (data?.customForms || []);
+    const builtinForms = FORM_CONFIGS;
+    const deleteTemplate = async (formId) => {
+      if (!confirm("Delete this form template? This cannot be undone.")) return;
+      const upd = { ...data, customForms: (data.customForms || []).filter(f => f.id !== formId) };
+      if (saveData) await saveData(upd); else setData(upd);
+    };
+    return (
+      <div style={S.container}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
+          <div>
+            <h2 style={{ fontSize: 18, fontWeight: 700, color: "#1E293B", margin: 0 }}>📋 Form Templates</h2>
+            <div style={{ fontSize: 12, color: "#64748B", marginTop: 2 }}>
+              {builtinForms.length} built-in • {customForms.length} custom
+            </div>
+          </div>
+          <div style={{ display: "flex", gap: 8 }}>
+            <button onClick={() => setViewMode("submissions")} style={S.actionBtn}>← Submissions</button>
+            <button
+              onClick={() => { setEditingTemplate(null); setShowBuilder(true); }}
+              style={{ ...S.actionBtn, background: "#10B981", color: "#fff", borderColor: "#10B981", padding: "8px 20px", fontSize: 13 }}
+            >
+              + New Template
+            </button>
+          </div>
+        </div>
+
+        {/* Custom Templates */}
+        {customForms.length > 0 && (
+          <div style={{ marginBottom: 24 }}>
+            <div style={{ fontSize: 12, fontWeight: 600, color: "#10B981", textTransform: "uppercase", letterSpacing: 1, marginBottom: 10 }}>Custom Templates</div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: 10 }}>
+              {customForms.map(f => {
+                const cat = FORM_CATEGORIES[f.category];
+                return (
+                  <div key={f.id} style={{ padding: "14px 16px", background: "#fff", border: "1px solid #E2E8F0", borderRadius: 10 }}>
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 6 }}>
+                      <span style={{ fontSize: 20 }}>{f.icon || "📋"}</span>
+                      <span style={{ fontSize: 10, color: "#10B981", background: "rgba(16,185,129,0.1)", padding: "2px 8px", borderRadius: 10, fontWeight: 500 }}>CUSTOM</span>
+                    </div>
+                    <div style={{ fontSize: 13, fontWeight: 600, color: "#1E293B", marginBottom: 2 }}>{f.title}</div>
+                    <div style={{ fontSize: 11, color: "#94A3B8", marginBottom: 10 }}>{cat?.icon} {cat?.label || f.category} • {f.sections?.reduce((n, s) => n + (s.fields?.length || 0), 0)} fields</div>
+                    <div style={{ display: "flex", gap: 6 }}>
+                      <button onClick={() => { setEditingTemplate(f); setShowBuilder(true); }} style={{ ...S.actionBtn, fontSize: 11, flex: 1 }}>✏️ Edit</button>
+                      <button onClick={() => deleteTemplate(f.id)} style={{ ...S.actionBtn, fontSize: 11, color: "#DC2626", borderColor: "#FCA5A5" }}>🗑️</button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* Built-in Templates */}
+        <div>
+          <div style={{ fontSize: 12, fontWeight: 600, color: "#64748B", textTransform: "uppercase", letterSpacing: 1, marginBottom: 10 }}>Built-in Templates (read-only)</div>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: 10 }}>
+            {builtinForms.map(f => {
+              const cat = FORM_CATEGORIES[f.category];
+              return (
+                <div key={f.id} style={{ padding: "14px 16px", background: "#F8FAFC", border: "1px solid #E2E8F0", borderRadius: 10 }}>
+                  <div style={{ fontSize: 20, marginBottom: 4 }}>{f.icon}</div>
+                  <div style={{ fontSize: 13, fontWeight: 600, color: "#1E293B", marginBottom: 2 }}>{f.title}</div>
+                  <div style={{ fontSize: 11, color: "#94A3B8" }}>{cat?.icon} {cat?.label} • {f.sections?.reduce((n, s) => n + (s.fields?.length || 0), 0)} fields</div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div style={S.container}>
       {/* Header */}
@@ -389,12 +482,17 @@ const FormsModule = ({ data, setData, user, saveData, logoSrc }) => {
             {stats.total} total • <span style={{ color: "#3B82F6" }}>{stats.new} new</span> • <span style={{ color: "#F59E0B" }}>{stats.reviewing} reviewing</span>
           </div>
         </div>
-        <button
-          onClick={() => setShowNewForm(true)}
-          style={{ ...S.actionBtn, background: "#3B82F6", color: "#fff", borderColor: "#3B82F6", padding: "8px 20px", fontSize: 13 }}
-        >
-          + New Submission
-        </button>
+        <div style={{ display: "flex", gap: 8 }}>
+          <button onClick={() => setViewMode("templates")} style={S.actionBtn}>
+            ⚙️ Manage Templates
+          </button>
+          <button
+            onClick={() => setShowNewForm(true)}
+            style={{ ...S.actionBtn, background: "#3B82F6", color: "#fff", borderColor: "#3B82F6", padding: "8px 20px", fontSize: 13 }}
+          >
+            + New Submission
+          </button>
+        </div>
       </div>
 
       {/* Filters */}
@@ -461,7 +559,7 @@ const FormsModule = ({ data, setData, user, saveData, logoSrc }) => {
             </thead>
             <tbody>
               {filtered.map(sub => {
-                const cfg = getFormConfig(sub.formId);
+                const cfg = getFormConfig(sub.formId, data);
                 return (
                   <tr key={sub.id} style={{ cursor: "pointer" }} onClick={() => setSelectedSubmission(sub)}
                     onMouseEnter={e => e.currentTarget.style.background = "#F8FAFC"}
