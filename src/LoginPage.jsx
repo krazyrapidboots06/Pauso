@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { LOGO_BLUE, LOGO_WHITE } from "./logos.js";
 import * as Auth from "./services/auth.js";
+import StudentApplicationForm from "./StudentApplicationForm.jsx";
 import SupplementaryDocsPortal from "./SupplementaryDocsPortal.jsx";
 
 const FONT_URL =
@@ -28,7 +29,7 @@ const FORM_SECTIONS = [
     color: "#D4B060",
     cols: 2,
     items: [
-      { id: "student-application", icon: "🎓", label: "Student Application", sub: "Start your enrollment", accent: "rgba(52,211,153,.08)", border: "rgba(52,211,153,.2)" },
+      { id: "student-application", icon: "🎓", label: "Student Application", sub: "Start your enrollment", accent: "rgba(52,211,153,.08)", border: "rgba(52,211,153,.2)", action: "apply" },
       { id: "supporting-docs", icon: "📂", label: "Submit Supporting Documents", sub: "Add docs to your application", accent: "rgba(252,211,77,.06)", border: "rgba(252,211,77,.18)", action: "docs" },
       { id: "instructor-application", icon: "👨‍🏫", label: "Instructor Application", sub: "Join our teaching team" },
       { id: "partner-application", icon: "🤝", label: "Partner Application", sub: "Become a partner" },
@@ -101,7 +102,7 @@ const inp = (extra = {}) => ({
 });
 
 // ══════════════════════════════════════════════════════════════════════════
-export default function LoginPage({ onLogin, onPasswordLogin, loading }) {
+export default function LoginPage({ onLogin, onPasswordLogin, loading, programs, awardBodies, billingEntities }) {
   const [email, setEmail]     = useState("");
   const [pw, setPw]           = useState("");
   const [showPw, setShowPw]   = useState(false);
@@ -110,6 +111,7 @@ export default function LoginPage({ onLogin, onPasswordLogin, loading }) {
   const [narrow, setNarrow]   = useState(window.innerWidth < 900);
   const [lineQR, setLineQR]   = useState(false);
   const [showDocs, setShowDocs] = useState(false);
+  const [showApply, setShowApply] = useState(false);
 
   useEffect(() => {
     const link = document.createElement("link");
@@ -147,6 +149,7 @@ export default function LoginPage({ onLogin, onPasswordLogin, loading }) {
   };
 
   const handleFormClick = (item) => {
+    if (item.action === "apply") { setShowApply(true); return; }
     if (item.action === "docs") { setShowDocs(true); return; }
     if (item.disabled) return;
     if (item.href) { window.open(item.href, "_blank"); return; }
@@ -159,6 +162,52 @@ export default function LoginPage({ onLogin, onPasswordLogin, loading }) {
   // ── Supplementary Docs full-screen ──
   if (showDocs) {
     return <SupplementaryDocsPortal onClose={() => setShowDocs(false)} />;
+  }
+
+  // ── Student Application full-screen ──
+  if (showApply) {
+    return (
+      <div style={{minHeight:"100vh",background:"#F0F4FF",display:"flex",flexDirection:"column"}}>
+        <div style={{
+          position:"sticky",top:0,zIndex:100,
+          background:C.navy,
+          display:"flex",alignItems:"center",gap:14,
+          padding:".9rem 1.5rem",
+          boxShadow:"0 2px 12px rgba(0,0,0,.25)",
+        }}>
+          <button onClick={()=>setShowApply(false)}
+            style={{
+              display:"flex",alignItems:"center",gap:8,
+              background:"rgba(255,255,255,.12)",
+              border:"1px solid rgba(255,255,255,.2)",
+              borderRadius:8,padding:".45rem 1rem",
+              color:"#fff",fontSize:".88rem",fontWeight:600,
+              fontFamily:"'DM Sans',sans-serif",cursor:"pointer",
+              transition:"background .2s",
+            }}
+            onMouseOver={e=>e.currentTarget.style.background="rgba(255,255,255,.2)"}
+            onMouseOut ={e=>e.currentTarget.style.background="rgba(255,255,255,.12)"}>
+            ← Back
+          </button>
+          <div style={{display:"flex",alignItems:"center",gap:10}}>
+            <img src={logoSrc} alt="ADVEX"
+              style={{height:30,objectFit:"contain",filter:logoFilter}}/>
+            <span style={{color:"rgba(255,255,255,.75)",fontSize:".85rem",fontWeight:500}}>
+              Student Application Form
+            </span>
+          </div>
+        </div>
+        <div style={{flex:1,display:"flex",justifyContent:"center",
+          padding:"2rem 1rem 4rem",overflowY:"auto"}}>
+          <StudentApplicationForm
+            programs={programs}
+            awardBodies={awardBodies}
+            billingEntities={billingEntities}
+            onClose={()=>setShowApply(false)}
+          />
+        </div>
+      </div>
+    );
   }
 
   // ══════════════════════════════════════════════════════════════
