@@ -252,7 +252,7 @@ export default function LoginPage({ onLogin, onPasswordLogin, loading, programs,
 
           {/* ── Pay Tuition Hero ── */}
           <div
-            onClick={()=>{ /* payment portal link here */ }}
+            onClick={()=>{ window.location.href="/?pay=1"; }}
             style={{
               background:"linear-gradient(135deg, rgba(184,148,62,.2), rgba(184,148,62,.08))",
               border:`1px solid ${C.borderGold}`,
