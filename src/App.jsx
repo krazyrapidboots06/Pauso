@@ -23,6 +23,8 @@ import ApprovalQueue from "./ApprovalQueue.jsx";
 import ActivityLog, { printActivityLogPDF } from "./ActivityLog.jsx";
 import ChangePasswordModal from "./ChangePasswordModal.jsx";
 import BillingEntitiesModule from "./BillingEntitiesModule.jsx";
+import FormsModule, { getFormsBadgeCount } from "./FormsModule.jsx";
+import FormPublicPage from "./FormPublicPage.jsx";
 
 
 /* ─────────────────────── STORAGE HELPERS ─────────────────────── */
@@ -982,6 +984,7 @@ export default function App() {
   const [showChangePassword, setShowChangePassword] = useState(false);
   const [cardSize, setCardSize] = useState(() => Number(localStorage.getItem("cardSize") || 240));
   const [partnerPortalMode, setPartnerPortalMode] = useState(null); // { agencyId } — standalone URL mode
+  const [publicFormMode, setPublicFormMode] = useState(null); // form ID — standalone public form mode
   const saveRef = useRef(null);
 
   // Initialize Google Auth
@@ -991,6 +994,8 @@ export default function App() {
     const params = new URLSearchParams(window.location.search);
     const pid = params.get("partner");
     if (pid) setPartnerPortalMode({ agencyId: pid });
+    const formParam = params.get("form");
+    if (formParam) setPublicFormMode(formParam);
     // Pre-load Blobs data so the public Application Form shows current programs/award bodies
     // Also migrate frameworks if missing from stored data
     const DEFAULT_FW = [
@@ -1245,6 +1250,16 @@ export default function App() {
     );
   }
 
+  // ── Public Form Mode ── (?form=student-application in URL, no login needed) ──
+  if (publicFormMode) {
+    return (
+      <ErrorBoundary>
+        <style>{CSS}</style>
+        <FormPublicPage formId={publicFormMode} logoSrc={LOGO_BLUE} />
+      </ErrorBoundary>
+    );
+  }
+
   if (!user) return (
     <ErrorBoundary>
       <style>{CSS}</style>
@@ -1287,6 +1302,9 @@ export default function App() {
     { value: "awardBody", label: "Award Body" },
   ];
 
+  const formsBadge = getFormsBadgeCount(data);
+  const formsLabel = formsBadge > 0 ? `Forms & Requests ●${formsBadge}` : "Forms & Requests";
+
   const navItemsByRole = {
     admin: [
       { key: "dashboard", label: "Dashboard", icon: "dashboard" },
@@ -1295,6 +1313,7 @@ export default function App() {
       { key: "reports", label: "Reports", icon: "fees" },
       { key: "agency", label: "Commercial Partner Management", icon: "agency" },
       { key: "programs", label: "Program Management", icon: "award" },
+      { key: "forms", label: formsLabel, icon: "check" },
       { key: "systemManagement", label: "System Management", icon: "students" },
     ],
     adminStaff: [
@@ -1304,6 +1323,7 @@ export default function App() {
       { key: "reports", label: "Reports", icon: "fees" },
       { key: "agency", label: "Commercial Partner Management", icon: "agency" },
       { key: "programs", label: "Program Management", icon: "award" },
+      { key: "forms", label: formsLabel, icon: "check" },
     ],
     academicStaff: [
       { key: "dashboard", label: "Dashboard", icon: "dashboard" },
@@ -1375,6 +1395,7 @@ export default function App() {
         return <AgencyPortalUser data={data} setData={updateData} user={effectiveUser} />;
       }
       case "programs": return <ProgramManagementModule data={data} setData={updateData} user={effectiveUser} />;
+      case "forms": return <FormsModule data={data} setData={updateData} user={effectiveUser} saveData={saveToDrive} logoSrc={LOGO_BLUE} />;
       case "users":
       case "activityLog":
       case "billingEntities":
