@@ -1,7 +1,7 @@
 // AgencyPortal.jsx — Partner/Agency admin portal (recruitment partners view)
 // Extracted from App.jsx
 import { useState } from "react";
-import { genId } from "./utils.js";
+import { genId, formatFileSize } from "./utils.js";
 import { printPaymentSchedulePDF } from "./utils.js";
 import { Icon, Badge, PagePanel, FileUpload } from "./components.jsx";
 

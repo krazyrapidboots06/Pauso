@@ -4,6 +4,14 @@ export const genId = (prefix) => `${prefix}-${String(Date.now()).slice(-4)}${Mat
 
 export const formatCurrency = (n) => "\u0E3F" + Number(n).toLocaleString();
 
+// Human-readable file size (e.g. "3.2 MB")
+export const formatFileSize = (bytes) => {
+  if (!bytes && bytes !== 0) return "—";
+  if (bytes < 1024) return bytes + " B";
+  if (bytes < 1048576) return (bytes / 1024).toFixed(1) + " KB";
+  return (bytes / 1048576).toFixed(1) + " MB";
+};
+
 /* ───────────── File download helpers ─────────────
    Works with base64 data URLs stored in Netlify Blobs
    (student docs, application docs, payment slips, etc.) */

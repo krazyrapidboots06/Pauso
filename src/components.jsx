@@ -1,5 +1,6 @@
 // components.jsx — Shared UI components for ADVEX SMS
 import { useState } from "react";
+import { downloadDataUrl, openDataUrlInNewTab, formatFileSize } from "./utils.js";
 
 const Icon = ({ name, size = 20 }) => {
   const icons = {
@@ -48,9 +49,17 @@ export const PagePanel = ({ title, onClose, children, footer }) => (
 );
 
 
-export const FileUpload = ({ files = [], onChange, accept, multiple = true, label = "Documents", hint = "PDF, Images, Word docs up to 5MB", uploadPrefix = "files" }) => {
+export const FileUpload = ({ files = [], onChange, accept, multiple = true, label = "Documents", hint = "PDF, Word, Images — up to 5MB each" }) => {
   const [dragover, setDragover] = useState(false);
   const [uploading, setUploading] = useState(false);
+
+  // Read a single file as a base64 data URL
+  const readAsDataUrl = (file) => new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = ev => resolve(ev.target.result);
+    r.onerror = () => reject(new Error("Read failed"));
+    r.readAsDataURL(file);
+  });
 
   const handleFiles = async (fileList) => {
     setUploading(true);
@@ -58,9 +67,14 @@ export const FileUpload = ({ files = [], onChange, accept, multiple = true, labe
     for (const file of Array.from(fileList)) {
       if (file.size > 5 * 1024 * 1024) { alert(`${file.name} exceeds 5MB limit`); continue; }
       try {
-        const key = `${uploadPrefix}/${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g,"_")}`;
-        const result = await Netlify.uploadFile(file, key);
-        newFiles.push({ key: result.key || key, name: file.name, size: file.size, uploadedAt: new Date().toISOString(), type: file.type });
+        const data = await readAsDataUrl(file);
+        newFiles.push({
+          name: file.name,
+          size: file.size,
+          type: file.type,
+          data, // base64 data URL — saved with the rest of the record into Netlify Blobs
+          uploadedAt: new Date().toISOString(),
+        });
       } catch (e) {
         alert(`Upload failed for ${file.name}: ${e.message}`);
       }
@@ -88,7 +102,10 @@ export const FileUpload = ({ files = [], onChange, accept, multiple = true, labe
       {files.length > 0 && (
         <div className="file-list">
           {files.map((f, i) => {
-            const fileUrl = f.key ? Netlify.getFileUrl(f.key) : f.url || null;
+            // Resolve a viewable/downloadable URL for legacy OR base64 files.
+            // New uploads: f.data (base64). Legacy: f.key (dead) / f.url.
+            const legacyUrl = !f.data && f.url ? f.url : null;
+            const canView = !!(f.data || legacyUrl);
             return (
               <div key={i} className="file-item">
                 <div className="file-icon"><Icon name="file" size={20} /></div>
@@ -97,9 +114,29 @@ export const FileUpload = ({ files = [], onChange, accept, multiple = true, labe
                   <div className="file-size">{formatFileSize(f.size)} &bull; {f.uploadedAt ? new Date(f.uploadedAt).toLocaleDateString() : "Just now"}</div>
                 </div>
                 <div className="file-actions">
-                  {fileUrl && <a href={fileUrl} target="_blank" rel="noopener noreferrer" className="btn-icon" title="View file"><Icon name="eye" size={14} /></a>}
-                  {fileUrl && <a href={fileUrl} download={f.name} className="btn-icon" title="Download" style={{color:"var(--accent-blue)"}}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></a>}
-                  <button className="btn-icon" onClick={() => removeFile(i)} style={{ color: "var(--accent-rose)" }} title="Remove"><Icon name="trash" size={14} /></button>
+                  {canView && (
+                    <button
+                      type="button"
+                      className="btn-icon"
+                      title="View file"
+                      onClick={() => f.data ? openDataUrlInNewTab(f.data, f.name) : window.open(legacyUrl, "_blank", "noopener,noreferrer")}
+                    ><Icon name="eye" size={14} /></button>
+                  )}
+                  {canView && (
+                    <button
+                      type="button"
+                      className="btn-icon"
+                      title="Download"
+                      style={{ color: "var(--accent-blue)" }}
+                      onClick={() => f.data ? downloadDataUrl(f.data, f.name) : (() => {
+                        const a = document.createElement("a");
+                        a.href = legacyUrl; a.download = f.name || "download";
+                        a.target = "_blank"; a.rel = "noopener noreferrer";
+                        document.body.appendChild(a); a.click(); document.body.removeChild(a);
+                      })()}
+                    ><Icon name="download" size={14} /></button>
+                  )}
+                  <button type="button" className="btn-icon" onClick={() => removeFile(i)} style={{ color: "var(--accent-rose)" }} title="Remove"><Icon name="trash" size={14} /></button>
                 </div>
               </div>
             );

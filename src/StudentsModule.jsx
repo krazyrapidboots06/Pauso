@@ -1,21 +1,26 @@
 // StudentsModule.jsx — Student management (CRUD, profiles, documents)
 import { useState, useMemo } from "react";
-import { genId, downloadDataUrl, openDataUrlInNewTab } from "./utils.js";
+import { genId, downloadDataUrl, openDataUrlInNewTab, formatFileSize } from "./utils.js";
 import { formatCurrency } from "./utils.js";
 import { Icon, Badge, PagePanel, FileUpload } from "./components.jsx";
 
-const PhotoUpload = ({ photo, onChange, uploadPrefix = "photos" }) => {
+const PhotoUpload = ({ photo, onChange }) => {
   const [uploading, setUploading] = useState(false);
 
   const handleFile = async (e) => {
     const file = e.target.files[0];
     if (!file) return;
-    if (file.size > 2 * 1024 * 1024) { alert("Photo must be under 2MB"); return; }
+    if (file.size > 2 * 1024 * 1024) { alert("Photo must be under 2MB"); e.target.value = ""; return; }
     setUploading(true);
     try {
-      const key = `${uploadPrefix}/${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g,"_")}`;
-      const result = await Netlify.uploadFile(file, key);
-      onChange({ key: result.key || key, name: file.name, size: file.size, uploadedAt: new Date().toISOString() });
+      // Read as base64 data URL — consistent with the rest of the upload architecture
+      const data = await new Promise((resolve, reject) => {
+        const r = new FileReader();
+        r.onload = ev => resolve(ev.target.result);
+        r.onerror = () => reject(new Error("Read failed"));
+        r.readAsDataURL(file);
+      });
+      onChange({ name: file.name, size: file.size, type: file.type, data, uploadedAt: new Date().toISOString() });
     } catch (err) {
       alert("Photo upload failed: " + err.message);
     }
@@ -25,12 +30,13 @@ const PhotoUpload = ({ photo, onChange, uploadPrefix = "photos" }) => {
 
   const removePhoto = () => onChange(null);
 
-  const displaySrc = photo?.key ? Netlify.getFileUrl(photo.key) : photo?.thumbnail || photo?.url || photo?.data || null;
+  // Support base64 (new), legacy thumbnail, legacy url — NOT legacy f.key (dead)
+  const displaySrc = photo?.data || photo?.thumbnail || photo?.url || null;
 
   return displaySrc && !uploading ? (
     <div style={{ position: "relative", display: "inline-block" }}>
       <img src={displaySrc} className="photo-preview" alt="Student" />
-      <button className="btn-icon" onClick={removePhoto} style={{ position: "absolute", top: -6, right: -6, background: "var(--bg-card)", color: "var(--accent-rose)", borderRadius: "50%", padding: 3 }}><Icon name="x" size={12} /></button>
+      <button type="button" className="btn-icon" onClick={removePhoto} style={{ position: "absolute", top: -6, right: -6, background: "var(--bg-card)", color: "var(--accent-rose)", borderRadius: "50%", padding: 3 }}><Icon name="x" size={12} /></button>
     </div>
   ) : (
     <div className="photo-placeholder">
@@ -309,35 +315,30 @@ export default function StudentsModule({ data, setData, onLog, embedded }) {
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
               Student Profile PDF
             </button>
-            {/* Download docs */}
-            {(selected.documents||[]).filter(f=>f.key||f.url).length > 0 && (
+            {/* Download docs (quick-access in footer) — supports base64 AND legacy url files */}
+            {(selected.documents||[]).filter(f=>f.data||f.url).length > 0 && (
               <>
                 <div style={{width:1,height:20,background:"var(--border)"}}/>
                 <span style={{fontSize:11,color:"var(--text-muted)"}}>Documents:</span>
-                {(selected.documents||[]).filter(f=>f.key||f.url).map((f,i)=>(
-                  <a key={i} href={f.key?Netlify.getFileUrl(f.key):f.url} download={f.name} target="_blank" rel="noopener noreferrer"
+                {(selected.documents||[]).filter(f=>f.data||f.url).map((f,i)=>(
+                  <button key={i} type="button"
+                    onClick={() => f.data ? downloadDataUrl(f.data, f.name) : window.open(f.url, "_blank", "noopener,noreferrer")}
                     className="btn btn-sm btn-ghost" style={{fontSize:11,display:"flex",alignItems:"center",gap:4,maxWidth:140,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}
                     title={`Download: ${f.name}`}>
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                    {f.name.length>18?f.name.slice(0,16)+"…":f.name}
-                  </a>
+                    {f.name && f.name.length>18?f.name.slice(0,16)+"…":f.name}
+                  </button>
                 ))}
-                {(selected.documents||[]).filter(f=>f.key||f.url).length > 1 && (
-                  <button className="btn btn-sm btn-primary" style={{fontSize:11,display:"flex",alignItems:"center",gap:4}}
-                    onClick={async ()=>{
-                      const keys = (selected.documents||[]).filter(f=>f.key).map(f=>f.key);
-                      if (keys.length === 0) { alert("No Blobs files to zip"); return; }
-                      try {
-                        const res = await fetch("/api/download-docs",{ method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({keys, filename:`${selected.firstName}_${selected.lastName}_docs`}) });
-                        if (!res.ok) throw new Error("ZIP failed");
-                        const blob = await res.blob();
-                        const url = URL.createObjectURL(blob);
-                        const a = document.createElement("a"); a.href=url; a.download=`${selected.firstName}_${selected.lastName}_documents.zip`; a.click();
-                        URL.revokeObjectURL(url);
-                      } catch(e){ alert("Download failed: "+e.message); }
+                {(selected.documents||[]).filter(f=>f.data).length > 1 && (
+                  <button type="button" className="btn btn-sm btn-primary" style={{fontSize:11,display:"flex",alignItems:"center",gap:4}}
+                    title="Download all base64 files sequentially"
+                    onClick={() => {
+                      const base64Files = (selected.documents||[]).filter(f=>f.data);
+                      // Sequential downloads — browsers will trigger multiple save prompts
+                      base64Files.forEach((f, i) => setTimeout(() => downloadDataUrl(f.data, f.name), i * 400));
                     }}>
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                    ZIP All
+                    Download All
                   </button>
                 )}
               </>
@@ -347,7 +348,7 @@ export default function StudentsModule({ data, setData, onLog, embedded }) {
           </div>
         }>
           <div style={{display:"flex",gap:20,marginBottom:20,alignItems:"flex-start"}}>
-            {(selected.photo?.key || selected.photo?.thumbnail || selected.photo?.url) ? <img src={selected.photo.key ? Netlify.getFileUrl(selected.photo.key) : (selected.photo.thumbnail||selected.photo.url)} className="photo-preview" alt="Student" /> : <div className="photo-placeholder" style={{cursor:"default"}}><Icon name="image" size={24}/></div>}
+            {(selected.photo?.data || selected.photo?.thumbnail || selected.photo?.url) ? <img src={selected.photo.data || selected.photo.thumbnail || selected.photo.url} className="photo-preview" alt="Student" /> : <div className="photo-placeholder" style={{cursor:"default"}}><Icon name="image" size={24}/></div>}
             <div style={{flex:1}}>
               <div style={{fontSize:18,fontWeight:600,color:"var(--text-primary)"}}>{selected.firstName} {selected.lastName}</div>
               <div style={{fontSize:13,color:"var(--text-muted)"}}>{selected.id} &bull; {(() => { const enrs = selected.enrollments && selected.enrollments.length > 0 ? selected.enrollments : [{programId:selected.programId}]; return enrs.map(e=>data.programs?.find(p=>p.id===e.programId)?.name||"").filter(Boolean).join(", ")||"—"; })()}</div>
@@ -479,13 +480,12 @@ export default function StudentsModule({ data, setData, onLog, embedded }) {
           })()}
           <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:12}}>
             <h4 style={{fontSize:14,display:"flex",alignItems:"center",gap:8}}><Icon name="file" size={16}/>Documents ({(selected.documents||[]).length})</h4>
-            {(selected.documents||[]).filter(f=>f.url||f.key||f.data).length > 1 && (
-              <button className="btn btn-sm btn-ghost" style={{fontSize:11,display:"flex",alignItems:"center",gap:5}}
+            {(selected.documents||[]).filter(f=>f.url||f.data).length > 1 && (
+              <button type="button" className="btn btn-sm btn-ghost" style={{fontSize:11,display:"flex",alignItems:"center",gap:5}}
                 onClick={()=>{
-                  (selected.documents||[]).filter(f=>f.key||f.url||f.data).forEach((f,i)=>setTimeout(()=>{
+                  (selected.documents||[]).filter(f=>f.url||f.data).forEach((f,i)=>setTimeout(()=>{
                     if (f.data) openDataUrlInNewTab(f.data, f.name);
-                    else if (f.key && typeof Netlify !== "undefined") window.open(Netlify.getFileUrl(f.key),"_blank");
-                    else if (f.url) window.open(f.url,"_blank");
+                    else if (f.url) window.open(f.url,"_blank","noopener,noreferrer");
                   }, i*300));
                 }}>
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
@@ -514,8 +514,8 @@ export default function StudentsModule({ data, setData, onLog, embedded }) {
                     </>
                   ) : (
                     <>
-                      {(f.key||f.url) && <a href={f.key && typeof Netlify !== "undefined" ? Netlify.getFileUrl(f.key) : f.url} target="_blank" rel="noopener noreferrer" className="btn-icon" title="View file"><Icon name="eye" size={14} /></a>}
-                      {(f.key||f.url) && <a href={f.key && typeof Netlify !== "undefined" ? Netlify.getFileUrl(f.key) : f.url} download={f.name} className="btn-icon" title="Download" style={{color:"var(--accent-blue)"}}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></a>}
+                      {f.url && <a href={f.url} target="_blank" rel="noopener noreferrer" className="btn-icon" title="View file"><Icon name="eye" size={14} /></a>}
+                      {f.url && <a href={f.url} download={f.name} className="btn-icon" title="Download" style={{color:"var(--accent-blue)"}}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></a>}
                     </>
                   )}
                 </div>
