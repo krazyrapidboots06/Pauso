@@ -1,7 +1,7 @@
 // ProgramsModule.jsx — Program management (add/edit programs, units, documents)
 // Extracted from App.jsx
 import { useState } from "react";
-import { genId } from "./utils.js";
+import { genId, downloadDataUrl, openDataUrlInNewTab } from "./utils.js";
 import { Icon, Badge, PagePanel } from "./components.jsx";
 import AwardBodyPortal from "./AwardBodyPortal.jsx";
 
@@ -846,7 +846,9 @@ export default function ProgramsModule({ data, setData, user, effectiveUser, emb
                 <div>
                   <input type="file" accept="image/*" style={{display:"none"}} id="ab-logo-add" onChange={e=>{const f=e.target.files?.[0];if(!f)return;const r=new FileReader();r.onload=ev=>setAbForm(fm=>({...fm,logo:ev.target.result}));r.readAsDataURL(f);}}/>
                   <label htmlFor="ab-logo-add" className="btn btn-ghost" style={{cursor:"pointer",fontSize:13}}>📁 Upload Logo</label>
-                  {abForm.logo && <button className="btn btn-ghost" style={{marginLeft:6,fontSize:12,color:"var(--accent-rose)"}} onClick={()=>setAbForm(f=>({...f,logo:""}))}>Remove</button>}
+                  {abForm.logo && <button type="button" className="btn btn-ghost" style={{marginLeft:6,fontSize:12}} onClick={()=>openDataUrlInNewTab(abForm.logo, `${abForm.name||"award-body"}-logo.png`)}>👁 View</button>}
+                  {abForm.logo && <button type="button" className="btn btn-ghost" style={{marginLeft:6,fontSize:12,color:"var(--accent-blue)"}} onClick={()=>downloadDataUrl(abForm.logo, `${abForm.name||"award-body"}-logo.png`)}>↓ Download</button>}
+                  {abForm.logo && <button type="button" className="btn btn-ghost" style={{marginLeft:6,fontSize:12,color:"var(--accent-rose)"}} onClick={()=>setAbForm(f=>({...f,logo:""}))}>Remove</button>}
                   <div style={{fontSize:11,color:"#94A3B8",marginTop:4}}>PNG, JPG — shown on Application Form</div>
                 </div>
               </div>
@@ -868,7 +870,9 @@ export default function ProgramsModule({ data, setData, user, effectiveUser, emb
                 <div>
                   <input type="file" accept="image/*" style={{display:"none"}} id="ab-logo-edit" onChange={e=>{const f=e.target.files?.[0];if(!f)return;const r=new FileReader();r.onload=ev=>setAbForm(fm=>({...fm,logo:ev.target.result}));r.readAsDataURL(f);}}/>
                   <label htmlFor="ab-logo-edit" className="btn btn-ghost" style={{cursor:"pointer",fontSize:13}}>📁 Upload Logo</label>
-                  {abForm.logo && <button className="btn btn-ghost" style={{marginLeft:6,fontSize:12,color:"var(--accent-rose)"}} onClick={()=>setAbForm(f=>({...f,logo:""}))}>Remove</button>}
+                  {abForm.logo && <button type="button" className="btn btn-ghost" style={{marginLeft:6,fontSize:12}} onClick={()=>openDataUrlInNewTab(abForm.logo, `${abForm.name||"award-body"}-logo.png`)}>👁 View</button>}
+                  {abForm.logo && <button type="button" className="btn btn-ghost" style={{marginLeft:6,fontSize:12,color:"var(--accent-blue)"}} onClick={()=>downloadDataUrl(abForm.logo, `${abForm.name||"award-body"}-logo.png`)}>↓ Download</button>}
+                  {abForm.logo && <button type="button" className="btn btn-ghost" style={{marginLeft:6,fontSize:12,color:"var(--accent-rose)"}} onClick={()=>setAbForm(f=>({...f,logo:""}))}>Remove</button>}
                   <div style={{fontSize:11,color:"#94A3B8",marginTop:4}}>PNG, JPG — shown on Application Form</div>
                 </div>
               </div>

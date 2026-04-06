@@ -36,6 +36,12 @@ const PhotoUpload = ({ photo, onChange }) => {
   return displaySrc && !uploading ? (
     <div style={{ position: "relative", display: "inline-block" }}>
       <img src={displaySrc} className="photo-preview" alt="Student" />
+      <button type="button" className="btn-icon"
+        onClick={() => downloadDataUrl(displaySrc, (photo?.name) || "student-photo.jpg")}
+        title="Download photo"
+        style={{ position: "absolute", bottom: -6, right: -6, background: "var(--bg-card)", color: "var(--accent-blue)", borderRadius: "50%", padding: 3 }}>
+        <Icon name="download" size={12}/>
+      </button>
       <button type="button" className="btn-icon" onClick={removePhoto} style={{ position: "absolute", top: -6, right: -6, background: "var(--bg-card)", color: "var(--accent-rose)", borderRadius: "50%", padding: 3 }}><Icon name="x" size={12} /></button>
     </div>
   ) : (
