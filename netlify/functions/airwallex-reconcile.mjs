@@ -251,62 +251,71 @@ async function reconcileJE(token, je, data, coa) {
 }
 
 // ═══════════════════════════════════════════
-// HANDLER
+// HANDLER — modern Netlify function format (required for scheduled triggers)
 // ═══════════════════════════════════════════
 // Supports two invocation modes:
 //   1. Manual POST from UI button — body: {action: "reconcile"}
-//   2. Scheduled cron via Netlify Scheduled Functions — event.headers contains cron metadata,
-//      we also accept explicit scheduled=true param in body
+//   2. Scheduled invocation — body: {next_run: "<ISO timestamp>"}
 //
-// For scheduled invocations, Netlify passes a special event with no httpMethod or with
-// next_run info. We detect this by checking for the absence of httpMethod or presence of
-// `event.next_run` (scheduled function signature).
-export const handler = async (event) => {
-  const headers = {
+// Scheduled functions REQUIRE modern format (Request/Response, export default).
+// Legacy handler-style (event.httpMethod + statusCode body) does NOT register schedules.
+export default async (req, context) => {
+  const respHeaders = {
     "Content-Type": "application/json",
     "Access-Control-Allow-Origin": "*",
     "Access-Control-Allow-Headers": "Content-Type",
     "Access-Control-Allow-Methods": "POST, OPTIONS",
   };
 
-  // Detect scheduled invocation — Netlify Scheduled Functions pass different event shape
-  const isScheduled = !event.httpMethod || event.next_run !== undefined;
+  // CORS preflight
+  if (req.method === "OPTIONS") {
+    return new Response("", { status: 204, headers: respHeaders });
+  }
 
-  if (!isScheduled) {
-    if (event.httpMethod === "OPTIONS") {
-      return { statusCode: 204, headers, body: "" };
-    }
-    if (event.httpMethod !== "POST") {
-      return { statusCode: 405, headers, body: JSON.stringify({ error: "Method not allowed" }) };
-    }
-    // Parse body for action validation (light protection vs accidental GETs)
-    let body = {};
-    try {
-      body = JSON.parse(event.body || "{}");
-    } catch {
-      return { statusCode: 400, headers, body: JSON.stringify({ error: "Invalid JSON body" }) };
-    }
-    if (body.action !== "reconcile") {
-      return { statusCode: 400, headers, body: JSON.stringify({ error: "Expected action: reconcile" }) };
-    }
-  } else {
-    console.log("[Reconcile] Scheduled invocation");
+  if (req.method !== "POST") {
+    return new Response(
+      JSON.stringify({ error: "Method not allowed" }),
+      { status: 405, headers: respHeaders }
+    );
+  }
+
+  // Parse body once — detect manual vs scheduled based on body shape
+  let body = {};
+  try {
+    const text = await req.text();
+    body = text ? JSON.parse(text) : {};
+  } catch {
+    return new Response(
+      JSON.stringify({ error: "Invalid JSON body" }),
+      { status: 400, headers: respHeaders }
+    );
+  }
+
+  // Scheduled invocations have `next_run` field (ISO timestamp of next run)
+  // Manual invocations have `action: "reconcile"`
+  const isScheduled = typeof body.next_run === "string";
+  if (!isScheduled && body.action !== "reconcile") {
+    return new Response(
+      JSON.stringify({ error: "Expected action: reconcile (or scheduled invocation)" }),
+      { status: 400, headers: respHeaders }
+    );
+  }
+  if (isScheduled) {
+    console.log(`[Reconcile] Scheduled invocation — next run: ${body.next_run}`);
   }
 
   // Environment sanity check
   if (!CLIENT_ID || !API_KEY) {
-    return {
-      statusCode: 500,
-      headers,
-      body: JSON.stringify({ error: "Airwallex credentials not configured" }),
-    };
+    return new Response(
+      JSON.stringify({ error: "Airwallex credentials not configured" }),
+      { status: 500, headers: respHeaders }
+    );
   }
   if (!SITE_ID || !NETLIFY_TOKEN) {
-    return {
-      statusCode: 500,
-      headers,
-      body: JSON.stringify({ error: "Netlify credentials not configured" }),
-    };
+    return new Response(
+      JSON.stringify({ error: "Netlify credentials not configured" }),
+      { status: 500, headers: respHeaders }
+    );
   }
 
   try {
@@ -321,10 +330,8 @@ export const handler = async (event) => {
     console.log(`[Reconcile] Found ${pendingJEs.length} pending JEs`);
 
     if (pendingJEs.length === 0) {
-      return {
-        statusCode: 200,
-        headers,
-        body: JSON.stringify({
+      return new Response(
+        JSON.stringify({
           reconciled: 0,
           stillPending: 0,
           errors: [],
@@ -332,7 +339,8 @@ export const handler = async (event) => {
           message: "No pending JEs to reconcile",
           scheduled: isScheduled,
         }),
-      };
+        { status: 200, headers: respHeaders }
+      );
     }
 
     // 2. Get Airwallex token
@@ -394,23 +402,21 @@ export const handler = async (event) => {
       console.log(`[Reconcile] Wrote ${jeUpdates.size} JE updates + ${newFeeJEs.length} new fee JEs`);
     }
 
-    return {
-      statusCode: 200,
-      headers,
-      body: JSON.stringify(results),
-    };
+    return new Response(
+      JSON.stringify(results),
+      { status: 200, headers: respHeaders }
+    );
 
   } catch (err) {
     console.error("[Reconcile] Fatal error:", err.message, err.stack);
-    return {
-      statusCode: 500,
-      headers,
-      body: JSON.stringify({ error: err.message }),
-    };
+    return new Response(
+      JSON.stringify({ error: err.message }),
+      { status: 500, headers: respHeaders }
+    );
   }
 };
 
-// Netlify Scheduled Functions: export schedule config
+// Netlify Scheduled Functions: schedule config
 // Runs daily at 03:00 UTC (10:00 Bangkok / 11:00 Hong Kong) — well after typical T+1 settlement window
 export const config = {
   schedule: "0 3 * * *"
