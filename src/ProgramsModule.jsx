@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { genId } from "./utils.js";
 import { Icon, Badge, PagePanel } from "./components.jsx";
+import AwardBodyPortal from "./AwardBodyPortal.jsx";
 
 const PREDEFINED_DOCS = [
   { group: "Personal Document", items: [
@@ -235,14 +236,22 @@ const ManageUnitsModal = ({ selected, unitForm, setUnitForm, data, results, getP
   );
 };
 
-export default function ProgramsModule({ data, setData, user, embedded, showResults }) {
+export default function ProgramsModule({ data, setData, user, effectiveUser, embedded, showResults }) {
   const isAdmin = user.role === "admin" || user.role === "awardBody";
   const [modal, setModal] = useState(null);
   const [form, setForm] = useState({});
   const [selected, setSelected] = useState(null); // selected program for unit editing
   const [unitForm, setUnitForm] = useState({});
   const [abForm, setAbForm] = useState({});
-  const [tab, setTab] = useState(showResults ? "results" : "programs"); // programs | awardBodies | frameworks | results
+  // Role detection for tab visibility
+  const viewer = effectiveUser || user || {};
+  const isAwardBodyRole = viewer.role === "awardBody" || (viewer.roles || []).includes("awardBody");
+
+  const [tab, setTab] = useState(
+    showResults ? "results" :
+    isAwardBodyRole ? "studentRecords" :
+    "programs"
+  ); // programs | awardBodies | frameworks | results | studentRecords
   const [progSearch, setProgSearch] = useState("");
   const [search, setSearch] = useState("");
   const [stuSearch, setStuSearch] = useState(""); // for Add Result student search
@@ -495,10 +504,16 @@ export default function ProgramsModule({ data, setData, user, embedded, showResu
       {!embedded&&(<div className="page-header"><h1>Programs</h1><p>Manage programs, award bodies, and units</p></div>)}
 
       {!showResults && <div className="toolbar" style={{ marginBottom: 20 }}>
-        <div style={{ display: "flex", gap: 4 }}>
-          {["programs", "awardBodies", "frameworks"].map(t => (
+        <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
+          {(isAwardBodyRole
+            ? ["studentRecords"]
+            : ["programs", "awardBodies", "frameworks", "studentRecords"]
+          ).map(t => (
             <button key={t} className={`btn btn-sm ${tab === t ? "btn-primary" : "btn-ghost"}`} onClick={() => setTab(t)}>
-              {t === "programs" ? "Programs & Units" : t === "awardBodies" ? "Award Bodies" : "Frameworks"}
+              {t === "programs" ? "Programs & Units"
+                : t === "awardBodies" ? "Award Bodies"
+                : t === "frameworks" ? "Frameworks"
+                : "📊 Student Records"}
             </button>
           ))}
         </div>
@@ -644,6 +659,11 @@ export default function ProgramsModule({ data, setData, user, embedded, showResu
             </div>
           </div>
         </div>
+      )}
+
+      {/* ── Student Records Tab (Award Body Portal) ── */}
+      {tab === "studentRecords" && (
+        <AwardBodyPortal data={data} user={user} effectiveUser={effectiveUser} />
       )}
 
       {/* ── Student Results Tab ── */}

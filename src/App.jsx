@@ -792,10 +792,10 @@ const StudentRecordsModule = ({ data, setData, onLog, onEmail, user, initialTab 
 // FinanceAccountingModule — imported from separate file
 
 /* ─────────────────────── PROGRAM MANAGEMENT (Programs + Moodle Sync) ─────────────────────── */
-const ProgramManagementModule = ({ data, setData, user, initialTab }) => {
+const ProgramManagementModule = ({ data, setData, user, effectiveUser, initialTab }) => {
   return (
     <div>
-      <ProgramsModule data={data} setData={setData} user={user} />
+      <ProgramsModule data={data} setData={setData} user={user} effectiveUser={effectiveUser} />
     </div>
   );
 };
@@ -1403,7 +1403,7 @@ export default function App() {
         }
         return <AgencyPortalUser data={data} setData={updateData} user={effectiveUser} />;
       }
-      case "programs": return <ProgramManagementModule data={data} setData={updateData} user={effectiveUser} />;
+      case "programs": return <ProgramManagementModule data={data} setData={updateData} user={effectiveUser} effectiveUser={effectiveUser} />;
       case "forms": return <FormsModule data={data} setData={updateData} user={effectiveUser} saveData={saveToDrive} logoSrc={LOGO_BLUE} />;
       case "users":
       case "activityLog":
