@@ -778,6 +778,69 @@ function PaymentApprovalsPanel({ data, setData, fmtCur }) {
     </div>`;
   };
 
+  // Lazy-load html2pdf.js from CDN (cached in window after first load)
+  const loadHtml2Pdf = () => new Promise((resolve, reject) => {
+    if (window.html2pdf) return resolve(window.html2pdf);
+    const script = document.createElement("script");
+    script.src = "https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js";
+    script.onload = () => {
+      if (window.html2pdf) resolve(window.html2pdf);
+      else reject(new Error("html2pdf loaded but not available on window"));
+    };
+    script.onerror = () => reject(new Error("Failed to load html2pdf.js from CDN"));
+    document.head.appendChild(script);
+  });
+
+  // Generate + download PDF receipt from a pending payment record (pay)
+  // Used from: Review modal (Approved status) and approve() success handler
+  const downloadReceiptPDF = async (pay) => {
+    try {
+      const firstFee = (data.fees || []).find(f => (pay.feeIds || []).includes(f.id));
+      const prog = (data.programs || []).find(p => p.id === firstFee?.programId);
+      const be = prog ? (data.billingEntities || []).find(e => e.id === prog.billingEntityId) : null;
+      const student = (data.students || []).find(s => s.id === pay.studentId);
+      if (!student) {
+        alert("Student not found for this payment");
+        return;
+      }
+      const receiptNo = pay.receiptNo || `RCP-${pay.id}`;
+
+      // Build the receipt HTML (reuse existing template)
+      const receiptHTML = buildReceiptHTML(pay, student, prog, be, receiptNo);
+
+      // Create an offscreen container so html2canvas can render it
+      const container = document.createElement("div");
+      container.style.position = "fixed";
+      container.style.left = "-10000px";
+      container.style.top = "0";
+      container.style.width = "640px";
+      container.style.background = "#ffffff";
+      container.innerHTML = receiptHTML;
+      document.body.appendChild(container);
+
+      // Load html2pdf (lazy)
+      const html2pdf = await loadHtml2Pdf();
+
+      // Generate + save
+      await html2pdf()
+        .set({
+          filename: `ADVEX-Receipt-${receiptNo}.pdf`,
+          margin: [10, 10, 10, 10],
+          image: { type: "jpeg", quality: 0.98 },
+          html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff" },
+          jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
+        })
+        .from(container)
+        .save();
+
+      // Cleanup
+      document.body.removeChild(container);
+    } catch (err) {
+      console.error("[PDF Receipt] failed:", err);
+      alert(`Failed to generate PDF receipt:\n${err.message}\n\nTry again, or check your internet connection (html2pdf.js loads from CDN).`);
+    }
+  };
+
   const approve = async (pay) => {
     // Determine settlement details (FX conversion if needed)
     const originalAmount = Number(pay.amount);
@@ -1008,6 +1071,17 @@ function PaymentApprovalsPanel({ data, setData, fmtCur }) {
                   title={needsFxConversion && !fxConvertedAmount ? "Enter the actual deposited amount in " + entityCurrency + " first" : ""}
                 >
                   {busy ? "Processing..." : "✓ Approve & Send Receipt"}
+                </button>
+              </>
+            ) : viewing.status === "Approved" ? (
+              <>
+                <button className="btn btn-ghost" onClick={closeModal}>Close</button>
+                <button
+                  className="btn btn-primary"
+                  onClick={() => downloadReceiptPDF(viewing)}
+                  title="Download a PDF copy of the receipt"
+                >
+                  📄 Download Receipt PDF
                 </button>
               </>
             ) : (
