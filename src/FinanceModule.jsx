@@ -1,7 +1,7 @@
 // FinanceModule.jsx — Fee management, finance & accounting
 // Extracted from App.jsx
 import { useState, useMemo, useEffect } from "react";
-import { genId, formatCurrency } from "./utils.js";
+import { genId, formatCurrency, downloadDataUrl, openDataUrlInNewTab } from "./utils.js";
 import { Icon, Badge, PagePanel, FileUpload } from "./components.jsx";
 import AccountingModule from "./AccountingModule.jsx";
 
@@ -1239,7 +1239,26 @@ ${receiptBody}
 
           {/* Slip */}
           <div style={{ marginBottom: 20 }}>
-            <div style={{ fontSize: 11, color: "var(--text-muted)", textTransform: "uppercase", fontWeight: 600, marginBottom: 8 }}>Payment Slip</div>
+            <div style={{ display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom: 8 }}>
+              <div style={{ fontSize: 11, color: "var(--text-muted)", textTransform: "uppercase", fontWeight: 600 }}>Payment Slip</div>
+              {viewing.slip && (
+                <div style={{ display:"flex",gap:6 }}>
+                  <button className="btn btn-sm btn-ghost" style={{ fontSize:11 }}
+                    onClick={() => openDataUrlInNewTab(viewing.slip, `slip-${viewing.id || "payment"}.${viewing.slip.startsWith("data:application/pdf") ? "pdf" : "jpg"}`)}
+                    title="View in new tab">👁 View</button>
+                  <button className="btn btn-sm btn-primary" style={{ fontSize:11 }}
+                    onClick={() => {
+                      const ext = viewing.slip.startsWith("data:application/pdf") ? "pdf"
+                        : viewing.slip.startsWith("data:image/png") ? "png"
+                        : viewing.slip.startsWith("data:image/") ? "jpg"
+                        : "file";
+                      const stuName = viewing.studentName ? viewing.studentName.replace(/\s+/g,"_") : (viewing.studentId || "student");
+                      downloadDataUrl(viewing.slip, `slip-${stuName}-${viewing.id || Date.now()}.${ext}`);
+                    }}
+                    title="Download slip">↓ Download</button>
+                </div>
+              )}
+            </div>
             {viewing.slip ? (
               viewing.slip.startsWith("data:application/pdf") ? (
                 <a href={viewing.slip} target="_blank" rel="noreferrer" className="btn btn-ghost" style={{ textDecoration: "none" }}>📄 Open PDF Slip in New Tab</a>

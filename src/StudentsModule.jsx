@@ -1,6 +1,6 @@
 // StudentsModule.jsx — Student management (CRUD, profiles, documents)
 import { useState, useMemo } from "react";
-import { genId } from "./utils.js";
+import { genId, downloadDataUrl, openDataUrlInNewTab } from "./utils.js";
 import { formatCurrency } from "./utils.js";
 import { Icon, Badge, PagePanel, FileUpload } from "./components.jsx";
 
@@ -428,11 +428,66 @@ export default function StudentsModule({ data, setData, onLog, embedded }) {
               </>);
           })()}
           <hr className="divider" />
+          {/* Application Documents — inherited from applicant upload (base64 in Blobs) */}
+          {(() => {
+            const docEntries = Object.entries(selected.docs || {}).filter(([, f]) => f && (f.data || f.name));
+            if (docEntries.length === 0) return null;
+            const fmtSize = b => b > 1024*1024 ? (b/1024/1024).toFixed(1)+" MB" : Math.round((b||0)/1024)+" KB";
+            const labelFor = (docId) => {
+              const map = { id_card: "ID Card / Passport", photo: "Photo", transcript: "Transcript", cert: "Certificate" };
+              return map[docId] || docId.replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase());
+            };
+            return (
+              <>
+                <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:12}}>
+                  <h4 style={{fontSize:14,display:"flex",alignItems:"center",gap:8}}>
+                    <Icon name="file" size={16}/>Application Documents ({docEntries.length})
+                    <span style={{fontSize:11,color:"var(--text-muted)",fontWeight:400}}>— from applicant submission</span>
+                  </h4>
+                </div>
+                <div className="file-list">
+                  {docEntries.map(([docId, f]) => (
+                    <div key={docId} className="file-item">
+                      <div className="file-icon"><Icon name="file" size={20}/></div>
+                      <div className="file-info">
+                        <div className="file-name">{labelFor(docId)}</div>
+                        <div className="file-size">
+                          {f.name || "file"}{f.size ? ` · ${fmtSize(f.size)}` : ""}
+                          {f.uploadedAt ? ` · ${new Date(f.uploadedAt).toLocaleDateString("en-GB")}` : ""}
+                        </div>
+                      </div>
+                      <div className="file-actions" style={{display:"flex",gap:4}}>
+                        {f.data && (
+                          <>
+                            <button className="btn-icon" title="View in new tab"
+                              onClick={() => openDataUrlInNewTab(f.data, f.name)}>
+                              <Icon name="eye" size={14}/>
+                            </button>
+                            <button className="btn-icon" title="Download" style={{color:"var(--accent-blue)"}}
+                              onClick={() => downloadDataUrl(f.data, f.name || `${labelFor(docId)}.file`)}>
+                              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <hr className="divider" />
+              </>
+            );
+          })()}
           <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:12}}>
             <h4 style={{fontSize:14,display:"flex",alignItems:"center",gap:8}}><Icon name="file" size={16}/>Documents ({(selected.documents||[]).length})</h4>
-            {(selected.documents||[]).filter(f=>f.url).length > 1 && (
+            {(selected.documents||[]).filter(f=>f.url||f.key||f.data).length > 1 && (
               <button className="btn btn-sm btn-ghost" style={{fontSize:11,display:"flex",alignItems:"center",gap:5}}
-                onClick={()=>{ selected.documents.filter(f=>f.key||f.url).forEach((f,i)=>setTimeout(()=>window.open(f.key?Netlify.getFileUrl(f.key):f.url,"_blank"),i*300)); }}>
+                onClick={()=>{
+                  (selected.documents||[]).filter(f=>f.key||f.url||f.data).forEach((f,i)=>setTimeout(()=>{
+                    if (f.data) openDataUrlInNewTab(f.data, f.name);
+                    else if (f.key && typeof Netlify !== "undefined") window.open(Netlify.getFileUrl(f.key),"_blank");
+                    else if (f.url) window.open(f.url,"_blank");
+                  }, i*300));
+                }}>
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
                 Open All Files
               </button>
@@ -448,8 +503,21 @@ export default function StudentsModule({ data, setData, onLog, embedded }) {
                   <div className="file-size">{formatFileSize(f.size)} &bull; {f.uploadedAt ? new Date(f.uploadedAt).toLocaleDateString() : "—"}</div>
                 </div>
                 <div className="file-actions" style={{display:"flex",gap:4}}>
-                  {(f.key||f.url) && <a href={f.key?Netlify.getFileUrl(f.key):f.url} target="_blank" rel="noopener noreferrer" className="btn-icon" title="View file"><Icon name="eye" size={14} /></a>}
-                  {(f.key||f.url) && <a href={f.key?Netlify.getFileUrl(f.key):f.url} download={f.name} className="btn-icon" title="Download" style={{color:"var(--accent-blue)"}}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></a>}
+                  {f.data ? (
+                    <>
+                      <button className="btn-icon" title="View file"
+                        onClick={() => openDataUrlInNewTab(f.data, f.name)}><Icon name="eye" size={14}/></button>
+                      <button className="btn-icon" title="Download" style={{color:"var(--accent-blue)"}}
+                        onClick={() => downloadDataUrl(f.data, f.name)}>
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      {(f.key||f.url) && <a href={f.key && typeof Netlify !== "undefined" ? Netlify.getFileUrl(f.key) : f.url} target="_blank" rel="noopener noreferrer" className="btn-icon" title="View file"><Icon name="eye" size={14} /></a>}
+                      {(f.key||f.url) && <a href={f.key && typeof Netlify !== "undefined" ? Netlify.getFileUrl(f.key) : f.url} download={f.name} className="btn-icon" title="Download" style={{color:"var(--accent-blue)"}}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></a>}
+                    </>
+                  )}
                 </div>
               </div>
             ))}

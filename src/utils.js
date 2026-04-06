@@ -4,6 +4,72 @@ export const genId = (prefix) => `${prefix}-${String(Date.now()).slice(-4)}${Mat
 
 export const formatCurrency = (n) => "\u0E3F" + Number(n).toLocaleString();
 
+/* ───────────── File download helpers ─────────────
+   Works with base64 data URLs stored in Netlify Blobs
+   (student docs, application docs, payment slips, etc.) */
+
+// Programmatically download a base64 data URL as a file
+export const downloadDataUrl = (dataUrl, filename) => {
+  if (!dataUrl) { alert("No file data available to download."); return; }
+  try {
+    // For base64 data URLs, convert to Blob first — more reliable across browsers
+    // (esp. Safari iOS which sometimes ignores the download attribute on data: URIs)
+    if (dataUrl.startsWith("data:")) {
+      const [meta, b64] = dataUrl.split(",");
+      const mime = (meta.match(/data:([^;]+)/) || [, "application/octet-stream"])[1];
+      const bytes = atob(b64);
+      const arr = new Uint8Array(bytes.length);
+      for (let i = 0; i < bytes.length; i++) arr[i] = bytes.charCodeAt(i);
+      const blob = new Blob([arr], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename || "download";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } else {
+      // Regular URL — just trigger an anchor click
+      const a = document.createElement("a");
+      a.href = dataUrl;
+      a.download = filename || "download";
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    }
+  } catch (e) {
+    alert("Download failed: " + e.message);
+  }
+};
+
+// Open a base64 data URL (PDF or image) in a new browser tab for viewing
+export const openDataUrlInNewTab = (dataUrl, filename) => {
+  if (!dataUrl) { alert("No file data available to view."); return; }
+  try {
+    // Convert base64 → blob → object URL so the new tab gets a clean blob: URL
+    // (data: URIs in new-tab navigation are blocked by Chrome since 2017)
+    if (dataUrl.startsWith("data:")) {
+      const [meta, b64] = dataUrl.split(",");
+      const mime = (meta.match(/data:([^;]+)/) || [, "application/octet-stream"])[1];
+      const bytes = atob(b64);
+      const arr = new Uint8Array(bytes.length);
+      for (let i = 0; i < bytes.length; i++) arr[i] = bytes.charCodeAt(i);
+      const blob = new Blob([arr], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const w = window.open(url, "_blank");
+      if (!w) { alert("Please allow pop-ups to view this file."); URL.revokeObjectURL(url); return; }
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } else {
+      window.open(dataUrl, "_blank", "noopener,noreferrer");
+    }
+  } catch (e) {
+    alert("Could not open file: " + e.message);
+  }
+};
+
 export const printPaymentSchedulePDF = (rows, data) => {
   const fmtCur = n => `฿${Number(n||0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})}`;
   const printDate = new Date().toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"});

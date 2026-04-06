@@ -1,7 +1,7 @@
 // ApplicationsModule.jsx — Admin application review & management
 // Extracted from App.jsx — self-contained module
 import { useState } from "react";
-import { genId } from "./utils.js";
+import { genId, downloadDataUrl, openDataUrlInNewTab } from "./utils.js";
 import { Icon } from "./components.jsx";
 
 // Forms sync goes through server-side Netlify Function
@@ -132,6 +132,9 @@ export default function ApplicationsModule({ data, setData, onEmail, embedded })
       programId: prog?.id || "", intake: app.intake || "",
       status: "Active", agencyId: agency?.id || "",
       enrollDate: now, photo: null, documents: [],
+      // Inherit any documents uploaded with the application so admins can
+      // still view/download them from the student profile after conversion
+      docs: app.docs ? { ...app.docs } : {},
       applicationRef: app.ref || app.id,
     };
 
@@ -540,6 +543,58 @@ export default function ApplicationsModule({ data, setData, onEmail, embedded })
                       </div>
                     </div>
 
+                    {/* Uploaded Documents (from applicant) */}
+                    {(() => {
+                      const docEntries = Object.entries(app.docs || {}).filter(([, f]) => f && (f.data || f.name));
+                      if (docEntries.length === 0) return null;
+                      const fmtSize = b => b > 1024*1024 ? (b/1024/1024).toFixed(1)+" MB" : Math.round((b||0)/1024)+" KB";
+                      const labelFor = (docId) => {
+                        const rd = requiredDocs.find(d => d.id === docId);
+                        if (rd) return rd.label;
+                        // Fallback labels for common non-award-body docs
+                        const map = { id_card: "ID Card / Passport", photo: "Photo", transcript: "Transcript", cert: "Certificate" };
+                        return map[docId] || docId.replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase());
+                      };
+                      return (
+                        <div style={{ marginBottom:20 }}>
+                          <div style={{ fontSize:12,fontWeight:700,color:"var(--text-primary)",marginBottom:10,display:"flex",alignItems:"center",gap:6 }}>
+                            <Icon name="file" size={14}/> Uploaded Documents ({docEntries.length})
+                            <span style={{ fontSize:11,color:"var(--text-muted)",fontWeight:400 }}>— files submitted by applicant</span>
+                          </div>
+                          {docEntries.map(([docId, f]) => (
+                            <div key={docId} style={{
+                              display:"flex",alignItems:"center",gap:10,padding:"10px 14px",
+                              background:"rgba(16,185,129,0.06)",border:"1px solid rgba(16,185,129,0.25)",
+                              borderRadius:8,marginBottom:6
+                            }}>
+                              <span style={{ fontSize:16,flexShrink:0 }}>📎</span>
+                              <div style={{ flex:1,minWidth:0 }}>
+                                <div style={{ fontSize:13,fontWeight:600,color:"var(--text-primary)",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap" }}>
+                                  {labelFor(docId)}
+                                </div>
+                                <div style={{ fontSize:11,color:"var(--text-muted)",marginTop:1,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap" }}>
+                                  {f.name || "file"}{f.size ? ` · ${fmtSize(f.size)}` : ""}
+                                  {f.uploadedAt ? ` · ${new Date(f.uploadedAt).toLocaleDateString("en-GB")}` : ""}
+                                </div>
+                              </div>
+                              {f.data ? (
+                                <>
+                                  <button className="btn btn-sm btn-ghost" style={{ fontSize:11,flexShrink:0 }}
+                                    onClick={() => openDataUrlInNewTab(f.data, f.name)}
+                                    title="View in new tab">👁 View</button>
+                                  <button className="btn btn-sm btn-primary" style={{ fontSize:11,flexShrink:0 }}
+                                    onClick={() => downloadDataUrl(f.data, f.name || `${labelFor(docId)}.file`)}
+                                    title="Download file">↓ Download</button>
+                                </>
+                              ) : (
+                                <span style={{ fontSize:11,color:"var(--text-muted)",fontStyle:"italic" }}>No file data</span>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      );
+                    })()}
+
                     {/* Document Checklist */}
                     <div style={{ marginBottom:20 }}>
                       <div style={{ fontSize:12,fontWeight:700,color:"var(--text-primary)",marginBottom:10,display:"flex",alignItems:"center",gap:6 }}>
@@ -670,9 +725,21 @@ export default function ApplicationsModule({ data, setData, onEmail, embedded })
                             </span>
                           </div>
                           {hasEvid ? (
-                            <div style={{ display:"flex",alignItems:"center",gap:8,fontSize:12,color:"var(--text-secondary)" }}>
+                            <div style={{ display:"flex",alignItems:"center",gap:8,fontSize:12,color:"var(--text-secondary)",flexWrap:"wrap" }}>
                               <Icon name="file" size={12}/>
-                              📎 {inst.evidenceFile} · {inst.evidenceUploadedAt ? new Date(inst.evidenceUploadedAt).toLocaleDateString() : ""}
+                              <span style={{ overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",maxWidth:220 }}>
+                                📎 {inst.evidenceFile} · {inst.evidenceUploadedAt ? new Date(inst.evidenceUploadedAt).toLocaleDateString() : ""}
+                              </span>
+                              {inst.evidenceData && (
+                                <>
+                                  <button className="btn btn-sm btn-ghost" style={{ fontSize:11 }}
+                                    onClick={() => openDataUrlInNewTab(inst.evidenceData, inst.evidenceFile)}
+                                    title="View in new tab">👁 View</button>
+                                  <button className="btn btn-sm btn-ghost" style={{ fontSize:11 }}
+                                    onClick={() => downloadDataUrl(inst.evidenceData, inst.evidenceFile || `evidence-inst-${i+1}.file`)}
+                                    title="Download file">↓ Download</button>
+                                </>
+                              )}
                               <button className="btn btn-sm btn-ghost" style={{ fontSize:11,color:"var(--accent-rose)",marginLeft:"auto" }}
                                 onClick={() => {
                                   const updFP = { ...fp, installments: (fp.installments||[]).map((ii,j) => j===i ? { ...ii, evidenceFile:null,evidenceData:null,evidenceUploadedAt:null } : ii) };
