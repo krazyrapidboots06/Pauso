@@ -1,6 +1,6 @@
 // FinanceModule.jsx — Fee management, finance & accounting
 // Extracted from App.jsx
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { genId, formatCurrency } from "./utils.js";
 import { Icon, Badge, PagePanel, FileUpload } from "./components.jsx";
 import AccountingModule from "./AccountingModule.jsx";
@@ -638,6 +638,10 @@ function PaymentApprovalsPanel({ data, setData, fmtCur }) {
   const [rejectNote, setRejectNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [fxConvertedAmount, setFxConvertedAmount] = useState(""); // HKD/entity-native amount for bank transfers in foreign currency
+  const [fxFetching, setFxFetching] = useState(false);
+  const [fxRateSource, setFxRateSource] = useState(null); // "airwallex" | "manual" | null
+  const [fxFetchedRate, setFxFetchedRate] = useState(null); // { rate, currencyPair, buyAmount } from API
+  const [fxFetchError, setFxFetchError] = useState(null);
 
   const pendingPayments = data.pendingPayments || [];
   const filtered = pendingPayments
@@ -669,6 +673,66 @@ function PaymentApprovalsPanel({ data, setData, fmtCur }) {
     setViewing(null);
     setRejectNote("");
     setFxConvertedAmount("");
+    setFxRateSource(null);
+    setFxFetchedRate(null);
+    setFxFetchError(null);
+    setFxFetching(false);
+  };
+
+  // Fetch Airwallex FX rate for auto-fill
+  const fetchAirwallexRate = async () => {
+    if (!viewing || !needsFxConversion) return;
+    setFxFetching(true);
+    setFxFetchError(null);
+    try {
+      const resp = await fetch("/.netlify/functions/get-airwallex-fx-rate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sellCurrency: viewingCurrency,
+          buyCurrency: entityCurrency,
+          sellAmount: Number(viewing.amount),
+        }),
+      });
+      const result = await resp.json();
+      if (!resp.ok) {
+        throw new Error(result.error || `HTTP ${resp.status}`);
+      }
+      if (result.buyAmount && result.buyAmount > 0) {
+        setFxConvertedAmount(result.buyAmount.toFixed(2));
+        setFxRateSource("airwallex");
+        setFxFetchedRate({
+          rate: result.rate,
+          currencyPair: result.currencyPair,
+          buyAmount: result.buyAmount,
+        });
+      } else {
+        throw new Error("No buyAmount in response");
+      }
+    } catch (err) {
+      console.error("[FX Fetch] failed:", err);
+      setFxFetchError(err.message);
+      setFxRateSource(null);
+    } finally {
+      setFxFetching(false);
+    }
+  };
+
+  // Auto-fetch when opening modal for a pending foreign-currency payment
+  useEffect(() => {
+    if (viewing && viewing.status === "Pending" && needsFxConversion && !fxConvertedAmount && !fxFetching && !fxFetchError) {
+      fetchAirwallexRate();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [viewing?.id, needsFxConversion]);
+
+  // Detect manual override — if user types a value different from fetched, flip source to "manual"
+  const handleFxAmountChange = (e) => {
+    const val = e.target.value;
+    setFxConvertedAmount(val);
+    if (fxRateSource === "airwallex" && fxFetchedRate && Number(val).toFixed(2) !== fxFetchedRate.buyAmount.toFixed(2)) {
+      setFxRateSource("manual");
+    }
   };
 
   const buildReceiptHTML = (pay, student, prog, be, receiptNo) => {
@@ -739,7 +803,15 @@ function PaymentApprovalsPanel({ data, setData, fmtCur }) {
         // e.g. THB 43 / HKD 1 → rate = 43
         fxRate: originalAmount / hkdAmount,
         currencyPair: `${originalCurrency}/${entityCurrency}`,
-        source: "manual-bank-conversion",
+        source: fxRateSource === "airwallex"
+          ? "airwallex-fx-api"
+          : fxRateSource === "manual"
+          ? "manual-override"
+          : "manual-bank-conversion",
+        ...(fxRateSource === "airwallex" && fxFetchedRate && {
+          airwallexRate: fxFetchedRate.rate,
+          airwallexCurrencyPair: fxFetchedRate.currencyPair,
+        }),
         recordedAt: new Date().toISOString(),
       };
     }
@@ -983,30 +1055,58 @@ function PaymentApprovalsPanel({ data, setData, fmtCur }) {
           {/* FX Conversion — shown only when transaction currency differs from entity native currency */}
           {needsFxConversion && viewing.status === "Pending" && (
             <div style={{ marginBottom: 20, padding: 16, background: "rgba(59,130,246,0.08)", border: "1px solid rgba(59,130,246,0.35)", borderRadius: 10 }}>
-              <div style={{ fontSize: 12, fontWeight: 700, color: "#1D4ED8", marginBottom: 4, display: "flex", alignItems: "center", gap: 6 }}>
-                💱 Currency Conversion Required
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 4 }}>
+                <div style={{ fontSize: 12, fontWeight: 700, color: "#1D4ED8", display: "flex", alignItems: "center", gap: 6 }}>
+                  💱 Currency Conversion Required
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-ghost"
+                  onClick={fetchAirwallexRate}
+                  disabled={fxFetching}
+                  style={{ fontSize: 11, padding: "4px 10px" }}
+                  title="Re-fetch current rate from Airwallex"
+                >
+                  {fxFetching ? "⏳ Fetching..." : "🔄 Refresh rate"}
+                </button>
               </div>
               <div style={{ fontSize: 12, color: "var(--text-muted)", marginBottom: 12 }}>
                 Student paid in <strong>{viewingCurrency}</strong>, but the billing entity ({viewingEntity?.name || "entity"}) settles in <strong>{entityCurrency}</strong>.
-                Enter the actual amount deposited in the {entityCurrency} bank account (from your bank statement).
+                {fxRateSource === "airwallex" && " Rate pre-filled from Airwallex — override if your bank used a different rate."}
+                {fxRateSource === "manual" && " You've entered a custom amount (overrides Airwallex rate)."}
+                {!fxRateSource && !fxFetching && " Enter the actual amount deposited in the entity's bank account."}
               </div>
+
+              {fxFetchError && (
+                <div style={{ padding: "8px 12px", background: "rgba(239,68,68,0.1)", border: "1px solid rgba(239,68,68,0.3)", borderRadius: 6, fontSize: 12, color: "#B91C1C", marginBottom: 10 }}>
+                  ⚠ Could not fetch Airwallex rate: {fxFetchError}. Please enter the amount manually from your bank statement.
+                </div>
+              )}
+
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 12 }}>
                 <div>
                   <div style={{ fontSize: 10, color: "var(--text-muted)", textTransform: "uppercase", fontWeight: 600, marginBottom: 4 }}>Original (from slip)</div>
                   <div style={{ fontSize: 15, fontWeight: 700 }}>{viewingCurrency} {Number(viewing.amount).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
                 </div>
                 <div>
-                  <div style={{ fontSize: 10, color: "var(--text-muted)", textTransform: "uppercase", fontWeight: 600, marginBottom: 4 }}>
-                    Deposited amount in {entityCurrency} <span style={{ color: "var(--accent-rose)" }}>*</span>
+                  <div style={{ fontSize: 10, color: "var(--text-muted)", textTransform: "uppercase", fontWeight: 600, marginBottom: 4, display: "flex", alignItems: "center", gap: 4 }}>
+                    Deposited in {entityCurrency} <span style={{ color: "var(--accent-rose)" }}>*</span>
+                    {fxRateSource === "airwallex" && (
+                      <span style={{ fontSize: 9, background: "rgba(16,185,129,0.15)", color: "#047857", padding: "1px 6px", borderRadius: 10, fontWeight: 700, letterSpacing: 0.3 }}>AIRWALLEX</span>
+                    )}
+                    {fxRateSource === "manual" && (
+                      <span style={{ fontSize: 9, background: "rgba(251,191,36,0.2)", color: "#B45309", padding: "1px 6px", borderRadius: 10, fontWeight: 700, letterSpacing: 0.3 }}>OVERRIDE</span>
+                    )}
                   </div>
                   <input
                     type="number"
                     step="0.01"
                     min="0"
-                    placeholder={`e.g. ${(Number(viewing.amount) * 0.23).toFixed(2)}`}
+                    placeholder={fxFetching ? "Fetching..." : `e.g. ${(Number(viewing.amount) * 0.23).toFixed(2)}`}
                     value={fxConvertedAmount}
-                    onChange={(e) => setFxConvertedAmount(e.target.value)}
-                    style={{ width: "100%", padding: "6px 10px", border: "1px solid var(--border)", borderRadius: 6, fontSize: 14, fontWeight: 600 }}
+                    onChange={handleFxAmountChange}
+                    disabled={fxFetching}
+                    style={{ width: "100%", padding: "6px 10px", border: "1px solid var(--border)", borderRadius: 6, fontSize: 14, fontWeight: 600, opacity: fxFetching ? 0.6 : 1 }}
                   />
                 </div>
                 <div>
@@ -1019,7 +1119,7 @@ function PaymentApprovalsPanel({ data, setData, fmtCur }) {
                 </div>
               </div>
               <div style={{ fontSize: 11, color: "var(--text-muted)", marginTop: 10, fontStyle: "italic" }}>
-                💡 The Journal Entry will be booked in {entityCurrency} using this rate. Student fees remain recorded in their original {viewingCurrency} amount.
+                💡 JE จะถูกบันทึกใน {entityCurrency} ตาม rate นี้ — fee ของนักเรียนยังคงเป็น {viewingCurrency} ตามเดิม
               </div>
             </div>
           )}
