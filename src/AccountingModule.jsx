@@ -65,6 +65,58 @@ const formatEntityCurrency = (amount, currency) => {
   return `${sym}${Number(amount || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 };
 
+// ═══════════════════════════════════════════════════
+//  SCHEMA HELPERS — backward-compat for mixed JE formats
+//  (supports both new `entity`/`accountCode` and old `billingEntityId`/`account`)
+// ═══════════════════════════════════════════════════
+
+// Resolve a JE's entity code ("TH" | "HK" | "all" | null)
+// New format: je.entity === "TH"|"HK"|"all"
+// Old format: je.billingEntityId === "BE-001" (look up via billingEntities → country)
+const getJEEntityCode = (je, billingEntities) => {
+  if (!je) return null;
+  if (je.entity === "all") return "all";
+  if (je.entity) return je.entity;
+  if (je.billingEntityId) {
+    const be = (billingEntities || []).find(e => e.id === je.billingEntityId);
+    return be?.country || null;
+  }
+  return null; // unassigned — treated as "all entities"
+};
+
+// Read a JE line's account code from either `accountCode` (new) or `account` (old)
+const getLineAccountCode = (line) => line?.accountCode || line?.account || "";
+
+// Resolve fee's entity code via fee → program → billingEntity → country
+const getFeeEntityCode = (fee, programs, billingEntities) => {
+  const prog = (programs || []).find(p => p.id === fee?.programId);
+  if (!prog) return null;
+  const be = (billingEntities || []).find(e => e.id === prog.billingEntityId);
+  return be?.country || null;
+};
+
+// Resolve student's entity code via student → program → billingEntity → country
+const getStudentEntityCode = (student, programs, billingEntities) => {
+  const progId = student?.programId || student?.enrollment?.programId;
+  if (!progId) return null;
+  const prog = (programs || []).find(p => p.id === progId);
+  if (!prog) return null;
+  const be = (billingEntities || []).find(e => e.id === prog.billingEntityId);
+  return be?.country || null;
+};
+
+// JE "Posted" filter — accepts explicit "Posted" AND backward-compat: no status field at all
+// (Rejects explicit Draft/Voided; accepts undefined/null/"Posted"/"SUCCESS")
+const isJEPosted = (je) => {
+  if (!je?.status) return true; // backward compat for JEs without status field
+  return je.status === "Posted" || je.status === "SUCCESS";
+};
+
+// Check if a JE is pending FX reconciliation (from Airwallex webhook)
+const isJEPendingReconciliation = (je) => {
+  return je?.pendingReconciliation === true;
+};
+
 const EntitySelector = ({ entity, setEntity, billingEntities, consolidated }) => (
   <div style={{ display: "flex", gap: 4, alignItems: "center" }}>
     {[
@@ -87,25 +139,37 @@ const BalanceSheetTab = ({ data }) => {
 
   const sheet = useMemo(() => {
     const fees = data.fees || [];
-    const je = (data.journalEntries || []).filter(e => e.status === "Posted" && e.date <= asOfDate);
+    const je = (data.journalEntries || []).filter(e => isJEPosted(e) && e.date <= asOfDate);
     const coa = data.chartOfAccounts || [];
 
-    // Entity filter
-    const filterByEntity = (items) => {
+    // Entity filter — resolves through billingEntities relationships (backward compat)
+    const filterJEByEntity = (items) => {
       if (entity === "consolidated") return items;
-      return items.filter(item => !item.entity || item.entity === "all" || item.entity === entity);
+      return items.filter(item => {
+        const code = getJEEntityCode(item, data.billingEntities);
+        return code === "all" || code === entity || code === null; // null = unassigned, include as fallback
+      });
+    };
+    const filterFeesByEntity = (items) => {
+      if (entity === "consolidated") return items;
+      return items.filter(fee => {
+        const code = getFeeEntityCode(fee, data.programs, data.billingEntities);
+        return code === entity || code === null;
+      });
     };
 
-    const filteredJE = filterByEntity(je);
-    const filteredFees = filterByEntity(fees).filter(f => !FEE_EXCLUDED_STATUSES.includes(f.status));
+    const filteredJE = filterJEByEntity(je);
+    const filteredFees = filterFeesByEntity(fees).filter(f => !FEE_EXCLUDED_STATUSES.includes(f.status));
 
     // Build account balances from journal entry lines
     const acctBalances = {};
     filteredJE.forEach(entry => {
       (entry.lines || []).forEach(line => {
-        if (!acctBalances[line.accountCode]) acctBalances[line.accountCode] = { debit: 0, credit: 0 };
-        acctBalances[line.accountCode].debit += Number(line.debit || 0);
-        acctBalances[line.accountCode].credit += Number(line.credit || 0);
+        const code = getLineAccountCode(line);
+        if (!code) return;
+        if (!acctBalances[code]) acctBalances[code] = { debit: 0, credit: 0 };
+        acctBalances[code].debit += Number(line.debit || 0);
+        acctBalances[code].credit += Number(line.credit || 0);
       });
     });
 
@@ -303,17 +367,31 @@ const FinancialSummaryTab = ({ data }) => {
 
   const summary = useMemo(() => {
     const fees = data.fees || [];
-    const je = (data.journalEntries || []).filter(e => e.status === "Posted");
+    const je = (data.journalEntries || []).filter(isJEPosted);
     const coa = data.chartOfAccounts || [];
 
-    // Entity filter
-    const filterByEntity = (items) => {
+    // Entity filter — resolves through billingEntities relationships (backward compat)
+    const filterJEByEntity = (items) => {
       if (entity === "consolidated") return items;
-      return items.filter(item => !item.entity || item.entity === "all" || item.entity === entity);
+      return items.filter(item => {
+        const code = getJEEntityCode(item, data.billingEntities);
+        return code === "all" || code === entity || code === null;
+      });
+    };
+    const filterFeesByEntity = (items) => {
+      if (entity === "consolidated") return items;
+      return items.filter(fee => {
+        const code = getFeeEntityCode(fee, data.programs, data.billingEntities);
+        return code === entity || code === null;
+      });
     };
 
-    const filteredJE = filterByEntity(je);
-    const filteredFees = filterByEntity(fees).filter(f => !FEE_EXCLUDED_STATUSES.includes(f.status));
+    const filteredJE = filterJEByEntity(je);
+    const filteredFees = filterFeesByEntity(fees).filter(f => !FEE_EXCLUDED_STATUSES.includes(f.status));
+
+    // Separate JEs by currency match: entity-native currency vs foreign (pending reconciliation)
+    const nativeJE = filteredJE.filter(e => !e.currency || e.currency === activeCurrency);
+    const pendingFxJE = filteredJE.filter(e => e.currency && e.currency !== activeCurrency);
 
     // Period filter
     let startDate;
@@ -336,7 +414,8 @@ const FinancialSummaryTab = ({ data }) => {
       let total = 0;
       entries.forEach(entry => {
         (entry.lines || []).forEach(line => {
-          const acct = coaMap[line.accountCode];
+          const code = getLineAccountCode(line);
+          const acct = coaMap[code];
           if (acct?.type === accountType) {
             // Revenue: credit-normal; Expense: debit-normal
             if (accountType === "Revenue") total += Number(line.credit || 0) - Number(line.debit || 0);
@@ -347,7 +426,8 @@ const FinancialSummaryTab = ({ data }) => {
       return total;
     };
 
-    const periodJE = filteredJE.filter(e => e.date >= startDate);
+    // Main totals only from native-currency JEs (pending FX shown separately)
+    const periodJE = nativeJE.filter(e => e.date >= startDate);
     const periodIncome = sumFromJE(periodJE, "Revenue");
     const periodExpense = sumFromJE(periodJE, "Expense");
 
@@ -356,11 +436,17 @@ const FinancialSummaryTab = ({ data }) => {
     const adjustedIncome = periodIncome + feeRevenueAccrual;
     const netIncome = adjustedIncome - periodExpense;
 
-    // All-time cash balance from JE (account 1000)
+    // All-time cash balance from JE — check both accountCode & account (backward compat)
+    // Match any cash-type account by COA lookup, fallback to literal "1000"
     let cashBalance = 0;
-    filteredJE.forEach(entry => {
+    nativeJE.forEach(entry => {
       (entry.lines || []).forEach(line => {
-        if (line.accountCode === "1000") cashBalance += Number(line.debit || 0) - Number(line.credit || 0);
+        const code = getLineAccountCode(line);
+        const acct = coaMap[code];
+        const isCash = code === "1000" || /cash|bank/i.test(acct?.name || "");
+        if (isCash && acct?.type === "Asset") {
+          cashBalance += Number(line.debit || 0) - Number(line.credit || 0);
+        }
       });
     });
 
@@ -377,9 +463,10 @@ const FinancialSummaryTab = ({ data }) => {
     const incomeCats = {};
     periodJE.forEach(entry => {
       (entry.lines || []).forEach(line => {
-        const acct = coaMap[line.accountCode];
+        const code = getLineAccountCode(line);
+        const acct = coaMap[code];
         if (acct?.type === "Revenue" && Number(line.credit || 0) > 0) {
-          const name = acct.name || line.accountCode;
+          const name = acct.name || code;
           incomeCats[name] = (incomeCats[name] || 0) + Number(line.credit || 0);
         }
       });
@@ -389,20 +476,21 @@ const FinancialSummaryTab = ({ data }) => {
     const expenseCats = {};
     periodJE.forEach(entry => {
       (entry.lines || []).forEach(line => {
-        const acct = coaMap[line.accountCode];
+        const code = getLineAccountCode(line);
+        const acct = coaMap[code];
         if (acct?.type === "Expense" && Number(line.debit || 0) > 0) {
-          const name = acct.name || line.accountCode;
+          const name = acct.name || code;
           expenseCats[name] = (expenseCats[name] || 0) + Number(line.debit || 0);
         }
       });
     });
 
-    // Monthly trend (last 6 months)
+    // Monthly trend (last 6 months) — native JE only
     const monthlyTrend = [];
     for (let i = 5; i >= 0; i--) {
       const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
       const mStart = d.toISOString().slice(0, 7);
-      const mJE = filteredJE.filter(e => e.date.startsWith(mStart));
+      const mJE = nativeJE.filter(e => e.date.startsWith(mStart));
       const mIn = sumFromJE(mJE, "Revenue");
       const mOut = sumFromJE(mJE, "Expense");
       monthlyTrend.push({
@@ -411,13 +499,37 @@ const FinancialSummaryTab = ({ data }) => {
       });
     }
 
-    // Students stats
+    // Students stats — filter by entity via program lookup
     const students = data.students || [];
-    const activeStudents = students.filter(s => s.status === "Active" || s.status === "Enrolled").length;
-    const totalStudents = students.length;
+    const entityStudents = entity === "consolidated"
+      ? students
+      : students.filter(s => {
+          const code = getStudentEntityCode(s, data.programs, data.billingEntities);
+          return code === entity || code === null;
+        });
+    const activeStudents = entityStudents.filter(s => s.status === "Active" || s.status === "Enrolled").length;
+    const totalStudents = entityStudents.length;
 
-    return { periodIncome: adjustedIncome, periodExpense, netIncome, cashBalance, arTotal, arOverdue, collectionRate, incomeCats, expenseCats, monthlyTrend, activeStudents, totalStudents, feeRevenueAccrual };
-  }, [data, period, entity]);
+    // Pending FX reconciliation summary — group by original currency
+    const pendingFxSummary = {};
+    pendingFxJE.forEach(e => {
+      const curr = e.currency || "UNKNOWN";
+      if (!pendingFxSummary[curr]) pendingFxSummary[curr] = { count: 0, total: 0, entries: [] };
+      // Sum "cash in" amount (debit to cash-like accounts)
+      let cashIn = 0;
+      (e.lines || []).forEach(line => {
+        const code = getLineAccountCode(line);
+        const acct = coaMap[code];
+        const isCash = code === "1000" || /cash|bank/i.test(acct?.name || "");
+        if (isCash) cashIn += Number(line.debit || 0);
+      });
+      pendingFxSummary[curr].count += 1;
+      pendingFxSummary[curr].total += cashIn;
+      pendingFxSummary[curr].entries.push(e);
+    });
+
+    return { periodIncome: adjustedIncome, periodExpense, netIncome, cashBalance, arTotal, arOverdue, collectionRate, incomeCats, expenseCats, monthlyTrend, activeStudents, totalStudents, feeRevenueAccrual, pendingFxSummary, pendingFxCount: pendingFxJE.length };
+  }, [data, period, entity, activeCurrency]);
 
   const StatCard = ({ label, value, color, sub }) => (
     <div style={{ background: "var(--bg-secondary)", border: "1px solid var(--border-default)", borderRadius: 12, padding: "18px 20px" }}>
@@ -430,6 +542,32 @@ const FinancialSummaryTab = ({ data }) => {
   const maxBar = Math.max(...summary.monthlyTrend.map(m => Math.max(m.income, m.expense)), 1);
 
   const periodLabels = { month: "This Month", quarter: "This Quarter", year: "This Year", all: "All Time" };
+
+  // Airwallex reconciliation handler
+  const [reconciling, setReconciling] = useState(false);
+  const [reconcileResult, setReconcileResult] = useState(null);
+  const handleReconcile = async () => {
+    if (reconciling) return;
+    setReconciling(true);
+    setReconcileResult(null);
+    try {
+      const res = await fetch("/.netlify/functions/airwallex-reconcile", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "reconcile" }),
+      });
+      const result = await res.json();
+      setReconcileResult(result);
+      if (result.reconciled > 0) {
+        // Reload page to refresh JE data (blobs were updated server-side)
+        setTimeout(() => window.location.reload(), 2000);
+      }
+    } catch (e) {
+      setReconcileResult({ error: e.message });
+    } finally {
+      setReconciling(false);
+    }
+  };
 
   return (
     <div>
@@ -450,6 +588,43 @@ const FinancialSummaryTab = ({ data }) => {
           ))}
         </div>
       </div>
+
+      {/* Pending FX Reconciliation banner */}
+      {summary.pendingFxCount > 0 && (
+        <div style={{ background: "var(--accent-amber-soft, #FEF3C7)", border: "1px solid var(--accent-amber, #F59E0B)", borderRadius: 12, padding: "14px 18px", marginBottom: 16, display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
+          <div style={{ fontSize: 22 }}>⏳</div>
+          <div style={{ flex: 1, minWidth: 260 }}>
+            <div style={{ fontSize: 13, fontWeight: 700, color: "#92400E", marginBottom: 2 }}>
+              {summary.pendingFxCount} รายการ รอ reconcile จาก Airwallex
+            </div>
+            <div style={{ fontSize: 12, color: "#78350F" }}>
+              รายการเหล่านี้บันทึกในสกุลเงินต้นทาง (ไม่นับรวมในยอด {activeCurrency}) · กด reconcile เพื่อดึง rate จริงจาก Airwallex:
+              {" "}
+              {Object.entries(summary.pendingFxSummary).map(([curr, s]) => (
+                <span key={curr} style={{ fontWeight: 600, marginLeft: 6 }}>
+                  {formatEntityCurrency(s.total, curr)} ({s.count})
+                </span>
+              ))}
+            </div>
+          </div>
+          <button
+            className="btn btn-primary btn-sm"
+            onClick={handleReconcile}
+            disabled={reconciling}
+            style={{ whiteSpace: "nowrap" }}
+          >
+            {reconciling ? "⏳ Reconciling…" : "🔄 Reconcile with Airwallex"}
+          </button>
+        </div>
+      )}
+      {reconcileResult && (
+        <div style={{ background: reconcileResult.error ? "#FEE2E2" : "#D1FAE5", border: `1px solid ${reconcileResult.error ? "#DC2626" : "#059669"}`, borderRadius: 8, padding: "10px 14px", marginBottom: 16, fontSize: 12 }}>
+          {reconcileResult.error
+            ? <>❌ <strong>Reconcile failed:</strong> {reconcileResult.error}</>
+            : <>✅ <strong>Reconcile complete:</strong> {reconcileResult.reconciled || 0} reconciled, {reconcileResult.stillPending || 0} still pending, {(reconcileResult.errors || []).length} errors{reconcileResult.reconciled > 0 && " — refreshing…"}</>
+          }
+        </div>
+      )}
 
       {/* Key metrics */}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 12, marginBottom: 24 }}>
@@ -576,19 +751,24 @@ const TrialBalanceTab = ({ data }) => {
   const fmtC = (amount) => formatEntityCurrency(amount, activeCurrency);
 
   const tb = useMemo(() => {
-    const je = (data.journalEntries || []).filter(e =>
-      e.status === "Posted" && e.date >= fromDate && e.date <= toDate &&
-      (entity === "consolidated" || !e.entity || e.entity === entity)
-    );
+    const je = (data.journalEntries || []).filter(e => {
+      if (!isJEPosted(e)) return false;
+      if (e.date < fromDate || e.date > toDate) return false;
+      if (entity === "consolidated") return true;
+      const code = getJEEntityCode(e, data.billingEntities);
+      return code === "all" || code === entity || code === null;
+    });
     const coa = data.chartOfAccounts || [];
 
     // Accumulate debits/credits per account code
     const accts = {};
     je.forEach(entry => {
       (entry.lines || []).forEach(line => {
-        if (!accts[line.accountCode]) accts[line.accountCode] = { debit: 0, credit: 0 };
-        accts[line.accountCode].debit += Number(line.debit || 0);
-        accts[line.accountCode].credit += Number(line.credit || 0);
+        const code = getLineAccountCode(line);
+        if (!code) return;
+        if (!accts[code]) accts[code] = { debit: 0, credit: 0 };
+        accts[code].debit += Number(line.debit || 0);
+        accts[code].credit += Number(line.credit || 0);
       });
     });
 
@@ -746,19 +926,24 @@ const PeriodClosingTab = ({ data, setData }) => {
 
   // Preview: calculate revenue & expense balances in period
   const preview = useMemo(() => {
-    const je = (data.journalEntries || []).filter(e =>
-      e.status === "Posted" && e.date >= startDate && e.date <= endDate && e.entity === entity
-    );
+    const je = (data.journalEntries || []).filter(e => {
+      if (!isJEPosted(e)) return false;
+      if (e.date < startDate || e.date > endDate) return false;
+      const code = getJEEntityCode(e, data.billingEntities);
+      return code === "all" || code === entity || code === null;
+    });
 
     // Sum by account (only Revenue & Expense)
     const acctTotals = {};
     je.forEach(entry => {
       (entry.lines || []).forEach(line => {
-        const account = coa.find(a => a.code === line.accountCode);
+        const code = getLineAccountCode(line);
+        if (!code) return;
+        const account = coa.find(a => a.code === code);
         if (!account || (account.type !== "Revenue" && account.type !== "Expense")) return;
-        if (!acctTotals[line.accountCode]) acctTotals[line.accountCode] = { ...account, debit: 0, credit: 0 };
-        acctTotals[line.accountCode].debit += Number(line.debit || 0);
-        acctTotals[line.accountCode].credit += Number(line.credit || 0);
+        if (!acctTotals[code]) acctTotals[code] = { ...account, debit: 0, credit: 0 };
+        acctTotals[code].debit += Number(line.debit || 0);
+        acctTotals[code].credit += Number(line.credit || 0);
       });
     });
 

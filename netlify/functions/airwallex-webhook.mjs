@@ -171,17 +171,41 @@ async function processSuccessfulPayment({ metadata, amount, currency, paymentId,
   const settlementAmount = Number(amount);
   const settlementCurrency = currency;
 
+  // Resolve entity code ("TH"|"HK") from billing entity for AccountingModule compatibility
+  const entityCode = be?.country || null;
+
+  // Look up COA accounts dynamically instead of hardcoding 1000/1100
+  // (production COA may use different codes). Fall back to 1000/1100 if not found.
+  const coa = data.chartOfAccounts || [];
+  const cashAcct = coa.find(a =>
+    a.type === "Asset" && /cash|bank/i.test(a.name || "")
+  ) || coa.find(a => a.code === "1000") || { code: "1000", name: "Cash & Bank" };
+  const arAcct = coa.find(a =>
+    a.type === "Asset" && /receivable/i.test(a.name || "")
+  ) || coa.find(a => a.code === "1100") || { code: "1100", name: "Accounts Receivable — Student Fees" };
+
   const je = {
     id: `JE-${Date.now()}`,
     date: today,
     description: `Airwallex payment — ${student.firstName} ${student.lastName} (${receiptNo})`,
     reference: paymentId,
+    // Entity fields: new `entity` code for AccountingModule filter + old `billingEntityId` for backward compat
+    entity: entityCode,
     billingEntityId: prog?.billingEntityId || "",
     currency: settlementCurrency,
+    status: "Posted", // critical: AccountingModule filters by this
     source: "airwallex-webhook",
+    // Pending FX reconciliation flags — Reconcile button will use these
+    pendingReconciliation: true,
+    fxPending: {
+      originalCurrency: settlementCurrency,
+      originalAmount: settlementAmount,
+      settledAt: null, // populated by reconcile function when Airwallex settlement data available
+    },
+    // Double-write line fields: both new `accountCode` and old `account` for backward compat
     lines: [
-      { account: "1000", accountName: "Cash & Bank", debit: settlementAmount, credit: 0 },
-      { account: "1100", accountName: "Accounts Receivable — Student Fees", debit: 0, credit: settlementAmount },
+      { accountCode: cashAcct.code, account: cashAcct.code, accountName: cashAcct.name, debit: settlementAmount, credit: 0 },
+      { accountCode: arAcct.code,   account: arAcct.code,   accountName: arAcct.name,   debit: 0, credit: settlementAmount },
     ],
     createdAt: new Date().toISOString(),
   };

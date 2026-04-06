@@ -1,0 +1,347 @@
+// Airwallex Reconcile — pulls actual settlement data from Airwallex for pending JEs
+// and updates them with real HKD amounts + FX rates.
+//
+// Flow:
+//   1. Read data from Netlify Blobs
+//   2. Find JEs with pendingReconciliation=true AND source="airwallex-webhook"
+//   3. For each: call GET /api/v1/pa/settlement_records?payment_intent_id={reference}
+//      (fallback: GET /api/v1/financial_transactions?source_id={attemptId})
+//   4. If settled: update JE with settlement currency/amount + fxDetails
+//   5. Save data back
+//
+// Env vars: AIRWALLEX_CLIENT_ID, AIRWALLEX_API_KEY, AIRWALLEX_ENV, NETLIFY_SITE_ID, NETLIFY_TOKEN
+
+const SITE_ID       = process.env.NETLIFY_SITE_ID;
+const NETLIFY_TOKEN = process.env.NETLIFY_TOKEN;
+const CLIENT_ID     = process.env.AIRWALLEX_CLIENT_ID;
+const API_KEY       = process.env.AIRWALLEX_API_KEY;
+const AWX_ENV       = process.env.AIRWALLEX_ENV || "demo";
+
+const DATA_STORE = "advex-sms";
+const DATA_KEY   = "data.json";
+
+const getBaseUrl = () =>
+  AWX_ENV === "prod" ? "https://api.airwallex.com" : "https://api-demo.airwallex.com";
+
+// ── Blobs helpers (same URL pattern as airwallex-webhook) ──
+const blobURL = (store, key) => `https://api.netlify.com/api/v1/blobs/${SITE_ID}/${store}/${key}`;
+
+async function readData() {
+  const res = await fetch(blobURL(DATA_STORE, DATA_KEY), {
+    headers: { Authorization: `Bearer ${NETLIFY_TOKEN}` },
+  });
+  if (res.status === 404) return {};
+  if (!res.ok) throw new Error(`readData: ${res.status}`);
+  return await res.json();
+}
+
+async function writeData(data) {
+  const res = await fetch(blobURL(DATA_STORE, DATA_KEY), {
+    method: "PUT",
+    headers: { Authorization: `Bearer ${NETLIFY_TOKEN}`, "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+  if (!res.ok) throw new Error(`writeData: ${res.status}`);
+}
+
+// ── Airwallex auth (reuses pattern from create-airwallex-payment.mjs) ──
+async function getAccessToken() {
+  const res = await fetch(`${getBaseUrl()}/api/v1/authentication/login`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-client-id": CLIENT_ID,
+      "x-api-key": API_KEY,
+    },
+  });
+  if (!res.ok) {
+    const err = await res.text();
+    throw new Error(`Airwallex auth failed (${res.status}): ${err}`);
+  }
+  const data = await res.json();
+  return data.token;
+}
+
+// ── Fetch settlement records for a payment intent ──
+// Returns: { records: [], source: "settlement_records"|"financial_transactions", raw: ... }
+async function fetchSettlement(token, paymentIntentId) {
+  const base = getBaseUrl();
+
+  // Primary: GET /api/v1/pa/settlement_records?payment_intent_id=...
+  try {
+    const res = await fetch(
+      `${base}/api/v1/pa/settlement_records?payment_intent_id=${encodeURIComponent(paymentIntentId)}`,
+      { headers: { Authorization: `Bearer ${token}` } }
+    );
+    if (res.ok) {
+      const data = await res.json();
+      const records = data.items || data.records || data.data || [];
+      if (Array.isArray(records) && records.length > 0) {
+        return { records, source: "settlement_records", raw: data };
+      }
+    } else {
+      console.log(`[Reconcile] settlement_records returned ${res.status} for ${paymentIntentId}`);
+    }
+  } catch (e) {
+    console.warn(`[Reconcile] settlement_records fetch error: ${e.message}`);
+  }
+
+  // Fallback 1: fetch payment intent → get latest_payment_attempt.id → query financial_transactions
+  try {
+    const piRes = await fetch(
+      `${base}/api/v1/pa/payment_intents/${encodeURIComponent(paymentIntentId)}`,
+      { headers: { Authorization: `Bearer ${token}` } }
+    );
+    if (!piRes.ok) {
+      return { records: [], source: null, raw: null };
+    }
+    const pi = await piRes.json();
+    const attemptId = pi.latest_payment_attempt?.id;
+    if (!attemptId) {
+      return { records: [], source: null, raw: null };
+    }
+
+    const ftRes = await fetch(
+      `${base}/api/v1/financial_transactions?source_id=${encodeURIComponent(attemptId)}&status=SETTLED`,
+      { headers: { Authorization: `Bearer ${token}` } }
+    );
+    if (!ftRes.ok) {
+      return { records: [], source: null, raw: null };
+    }
+    const ftData = await ftRes.json();
+    const items = (ftData.items || []).filter(t =>
+      t.source_type === "PAYMENT_ATTEMPT" && t.status === "SETTLED"
+    );
+    if (items.length > 0) {
+      return { records: items, source: "financial_transactions", raw: ftData };
+    }
+  } catch (e) {
+    console.warn(`[Reconcile] financial_transactions fallback error: ${e.message}`);
+  }
+
+  return { records: [], source: null, raw: null };
+}
+
+// ── Extract settlement details from a record ──
+// Handles both settlement_records and financial_transactions response shapes (defensive).
+function extractSettlement(record, source) {
+  // Try common field names in order of likelihood
+  const settlementCurrency =
+    record.settlement_currency || record.currency || null;
+  const settlementAmount =
+    record.settlement_amount ||
+    record.net_settlement_amount ||
+    record.net ||
+    record.amount ||
+    null;
+  const fee = record.fee || record.total_fee || record.airwallex_fee || 0;
+  const fxRate = record.fx_rate || record.client_rate || null;
+  const currencyPair = record.currency_pair || null;
+  const settledAt = record.settled_at || record.created_at || null;
+  const status = record.status || null;
+
+  return {
+    settlementCurrency,
+    settlementAmount: settlementAmount != null ? Number(settlementAmount) : null,
+    fee: Number(fee || 0),
+    fxRate: fxRate != null ? Number(fxRate) : null,
+    currencyPair,
+    settledAt,
+    status,
+    source, // which endpoint gave us this
+  };
+}
+
+// ── Process a single pending JE ──
+async function reconcileJE(token, je, data) {
+  const paymentIntentId = je.reference;
+  if (!paymentIntentId) {
+    return { updated: false, reason: "no reference/payment intent id" };
+  }
+
+  const { records, source } = await fetchSettlement(token, paymentIntentId);
+  if (!records || records.length === 0) {
+    return { updated: false, reason: "no settlement data yet (still pending)" };
+  }
+
+  // Use the first record (there should only be one per payment intent for our use case)
+  const settlement = extractSettlement(records[0], source);
+
+  if (!settlement.settlementAmount || !settlement.settlementCurrency) {
+    return { updated: false, reason: `incomplete settlement data (amount=${settlement.settlementAmount}, currency=${settlement.settlementCurrency})` };
+  }
+
+  // Build updated JE lines — replace original amounts with settled amounts
+  const newAmount = settlement.settlementAmount;
+  const newCurrency = settlement.settlementCurrency;
+
+  const updatedLines = (je.lines || []).map(line => {
+    const origDebit = Number(line.debit || 0);
+    const origCredit = Number(line.credit || 0);
+    // Scale to new amount: if line had debit X, set to newAmount; if credit X, set to newAmount
+    return {
+      ...line,
+      debit: origDebit > 0 ? newAmount : 0,
+      credit: origCredit > 0 ? newAmount : 0,
+    };
+  });
+
+  const updatedJE = {
+    ...je,
+    currency: newCurrency,
+    lines: updatedLines,
+    pendingReconciliation: false,
+    reconciledAt: new Date().toISOString(),
+    fxPending: {
+      ...(je.fxPending || {}),
+      settledAt: settlement.settledAt,
+    },
+    fxDetails: {
+      originalCurrency: je.fxPending?.originalCurrency || je.currency,
+      originalAmount: je.fxPending?.originalAmount || null,
+      settlementCurrency: newCurrency,
+      settlementAmount: newAmount,
+      fxRate: settlement.fxRate,
+      currencyPair: settlement.currencyPair,
+      fee: settlement.fee,
+      source: settlement.source,
+    },
+    description: `${je.description} [reconciled: ${newCurrency} ${newAmount.toFixed(2)}${settlement.fxRate ? ` @ ${settlement.fxRate}` : ""}]`,
+  };
+
+  return { updated: true, updatedJE, settlement };
+}
+
+// ═══════════════════════════════════════════
+// HANDLER
+// ═══════════════════════════════════════════
+export const handler = async (event) => {
+  const headers = {
+    "Content-Type": "application/json",
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Headers": "Content-Type",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+  };
+
+  if (event.httpMethod === "OPTIONS") {
+    return { statusCode: 204, headers, body: "" };
+  }
+
+  if (event.httpMethod !== "POST") {
+    return { statusCode: 405, headers, body: JSON.stringify({ error: "Method not allowed" }) };
+  }
+
+  // Parse body for action validation (light protection vs accidental GETs)
+  let body = {};
+  try {
+    body = JSON.parse(event.body || "{}");
+  } catch {
+    return { statusCode: 400, headers, body: JSON.stringify({ error: "Invalid JSON body" }) };
+  }
+  if (body.action !== "reconcile") {
+    return { statusCode: 400, headers, body: JSON.stringify({ error: "Expected action: reconcile" }) };
+  }
+
+  // Environment sanity check
+  if (!CLIENT_ID || !API_KEY) {
+    return {
+      statusCode: 500,
+      headers,
+      body: JSON.stringify({ error: "Airwallex credentials not configured" }),
+    };
+  }
+  if (!SITE_ID || !NETLIFY_TOKEN) {
+    return {
+      statusCode: 500,
+      headers,
+      body: JSON.stringify({ error: "Netlify credentials not configured" }),
+    };
+  }
+
+  try {
+    // 1. Read data
+    const data = await readData();
+    const allJEs = data.journalEntries || [];
+    const pendingJEs = allJEs.filter(je =>
+      je.pendingReconciliation === true && je.source === "airwallex-webhook"
+    );
+
+    console.log(`[Reconcile] Found ${pendingJEs.length} pending JEs`);
+
+    if (pendingJEs.length === 0) {
+      return {
+        statusCode: 200,
+        headers,
+        body: JSON.stringify({
+          reconciled: 0,
+          stillPending: 0,
+          errors: [],
+          message: "No pending JEs to reconcile",
+        }),
+      };
+    }
+
+    // 2. Get Airwallex token
+    const token = await getAccessToken();
+
+    // 3. Process each pending JE
+    const results = {
+      reconciled: 0,
+      stillPending: 0,
+      errors: [],
+      details: [],
+    };
+
+    const jeUpdates = new Map(); // id → updated JE
+
+    for (const je of pendingJEs) {
+      try {
+        const result = await reconcileJE(token, je, data);
+        if (result.updated) {
+          jeUpdates.set(je.id, result.updatedJE);
+          results.reconciled++;
+          results.details.push({
+            id: je.id,
+            status: "reconciled",
+            originalCurrency: je.fxPending?.originalCurrency || je.currency,
+            originalAmount: je.fxPending?.originalAmount,
+            settlementCurrency: result.settlement.settlementCurrency,
+            settlementAmount: result.settlement.settlementAmount,
+            fxRate: result.settlement.fxRate,
+          });
+        } else {
+          results.stillPending++;
+          results.details.push({
+            id: je.id,
+            status: "still_pending",
+            reason: result.reason,
+          });
+        }
+      } catch (e) {
+        results.errors.push({ id: je.id, error: e.message });
+        console.error(`[Reconcile] JE ${je.id} error:`, e.message);
+      }
+    }
+
+    // 4. Apply updates + save
+    if (jeUpdates.size > 0) {
+      const updatedJEs = allJEs.map(je => jeUpdates.get(je.id) || je);
+      await writeData({ ...data, journalEntries: updatedJEs });
+      console.log(`[Reconcile] Wrote ${jeUpdates.size} JE updates back to Blobs`);
+    }
+
+    return {
+      statusCode: 200,
+      headers,
+      body: JSON.stringify(results),
+    };
+
+  } catch (err) {
+    console.error("[Reconcile] Fatal error:", err.message, err.stack);
+    return {
+      statusCode: 500,
+      headers,
+      body: JSON.stringify({ error: err.message }),
+    };
+  }
+};
