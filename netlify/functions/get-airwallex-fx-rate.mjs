@@ -182,14 +182,27 @@ export const handler = async (event) => {
 
     const data = await res.json();
 
-    // 4. Normalize response
+    // 4. Compute buyAmount if not present in response
+    // Some Airwallex API versions return buy_amount, others only return rate + currency_pair.
+    // When missing, compute from rate:
+    //   - pair "THBHKD" means rate = HKD per THB → buyAmount (HKD) = sellAmount (THB) * rate
+    //   - pair "HKDTHB" means rate = THB per HKD → buyAmount (HKD) = sellAmount (THB) / rate
+    let buyAmount = data.buy_amount;
+    if (!buyAmount && data.rate && amt && amt > 0) {
+      const pair = (data.currency_pair || "").toUpperCase();
+      const sellFirst = pair.startsWith(sellCurrency.toUpperCase());
+      buyAmount = sellFirst ? amt * Number(data.rate) : amt / Number(data.rate);
+      buyAmount = Number(buyAmount.toFixed(2));
+    }
+
+    // 5. Normalize response
     return {
       statusCode: 200,
       headers,
       body: JSON.stringify({
-        buyAmount: data.buy_amount,
+        buyAmount,
         buyCurrency: data.buy_currency,
-        sellAmount: data.sell_amount,
+        sellAmount: data.sell_amount || amt,
         sellCurrency: data.sell_currency,
         rate: data.rate,
         currencyPair: data.currency_pair,
