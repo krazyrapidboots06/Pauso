@@ -115,6 +115,7 @@ export const handler = async (event) => {
       headers: {
         Authorization: `Bearer ${token}`,
         Accept: "application/json",
+        "x-api-version": "2024-06-30",
       },
     });
 
@@ -128,7 +129,11 @@ export const handler = async (event) => {
         fallbackUrl.searchParams.set("sell_currency", sellCurrency);
         fallbackUrl.searchParams.set("buy_currency", buyCurrency);
         const fallbackRes = await fetch(fallbackUrl.toString(), {
-          headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
+          headers: {
+            Authorization: `Bearer ${token}`,
+            Accept: "application/json",
+            "x-api-version": "2024-06-30",
+          },
         });
         if (fallbackRes.ok) {
           const data = await fallbackRes.json();
