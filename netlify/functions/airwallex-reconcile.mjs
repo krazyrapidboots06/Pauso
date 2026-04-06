@@ -153,7 +153,9 @@ function extractSettlement(record, source) {
 }
 
 // ── Process a single pending JE ──
-async function reconcileJE(token, je, data) {
+// Returns { updated, updatedJE, feeJE?, settlement }
+// feeJE is an optional new JE for Airwallex fee expense (Dr Processing Fee Expense / Cr Cash)
+async function reconcileJE(token, je, data, coa) {
   const paymentIntentId = je.reference;
   if (!paymentIntentId) {
     return { updated: false, reason: "no reference/payment intent id" };
@@ -172,17 +174,19 @@ async function reconcileJE(token, je, data) {
   }
 
   // Build updated JE lines — replace original amounts with settled amounts
-  const newAmount = settlement.settlementAmount;
+  // Note: settlement.settlementAmount is the NET amount after fees. We want to book
+  // the gross amount in the main JE (so fee JE is separate). gross = net + fee.
+  const fee = Number(settlement.fee || 0);
+  const grossAmount = Number(settlement.settlementAmount) + fee;
   const newCurrency = settlement.settlementCurrency;
 
   const updatedLines = (je.lines || []).map(line => {
     const origDebit = Number(line.debit || 0);
     const origCredit = Number(line.credit || 0);
-    // Scale to new amount: if line had debit X, set to newAmount; if credit X, set to newAmount
     return {
       ...line,
-      debit: origDebit > 0 ? newAmount : 0,
-      credit: origCredit > 0 ? newAmount : 0,
+      debit: origDebit > 0 ? grossAmount : 0,
+      credit: origCredit > 0 ? grossAmount : 0,
     };
   });
 
@@ -200,21 +204,63 @@ async function reconcileJE(token, je, data) {
       originalCurrency: je.fxPending?.originalCurrency || je.currency,
       originalAmount: je.fxPending?.originalAmount || null,
       settlementCurrency: newCurrency,
-      settlementAmount: newAmount,
+      settlementAmount: grossAmount, // gross amount after FX conversion
+      netAmount: Number(settlement.settlementAmount), // net after Airwallex fee
       fxRate: settlement.fxRate,
       currencyPair: settlement.currencyPair,
-      fee: settlement.fee,
+      fee,
       source: settlement.source,
     },
-    description: `${je.description} [reconciled: ${newCurrency} ${newAmount.toFixed(2)}${settlement.fxRate ? ` @ ${settlement.fxRate}` : ""}]`,
+    description: `${je.description} [reconciled: ${newCurrency} ${grossAmount.toFixed(2)}${settlement.fxRate ? ` @ ${settlement.fxRate}` : ""}]`,
   };
 
-  return { updated: true, updatedJE, settlement };
+  // Create fee expense JE if Airwallex charged a fee
+  let feeJE = null;
+  if (fee > 0) {
+    // Look up COA accounts: Cash for credit, Processing Fee (or generic Expense) for debit
+    const cashAcct = coa.find(a => a.type === "Asset" && /cash|bank/i.test(a.name || "")) ||
+                     { code: "1000", name: "Cash & Bank" };
+    const feeAcct = coa.find(a =>
+                       a.type === "Expense" &&
+                       (/processing|payment|gateway|merchant|bank.*charge|transaction/i.test(a.name || ""))
+                     ) ||
+                     coa.find(a => a.type === "Expense" && /fee/i.test(a.name || "")) ||
+                     coa.find(a => a.type === "Expense") ||
+                     { code: "5900", name: "Payment Processing Fees" };
+
+    feeJE = {
+      id: `JE-${Date.now()}-FEE`,
+      date: new Date().toISOString().slice(0, 10),
+      description: `Airwallex fee — ${je.description.replace(/^Airwallex payment — /, "")}`,
+      reference: paymentIntentId,
+      entity: je.entity,
+      billingEntityId: je.billingEntityId,
+      currency: newCurrency,
+      status: "Posted",
+      source: "airwallex-reconcile",
+      lines: [
+        { accountCode: feeAcct.code, account: feeAcct.code, accountName: feeAcct.name, debit: fee, credit: 0 },
+        { accountCode: cashAcct.code, account: cashAcct.code, accountName: cashAcct.name, debit: 0, credit: fee },
+      ],
+      relatedJEId: je.id,
+      createdAt: new Date().toISOString(),
+    };
+  }
+
+  return { updated: true, updatedJE, feeJE, settlement };
 }
 
 // ═══════════════════════════════════════════
 // HANDLER
 // ═══════════════════════════════════════════
+// Supports two invocation modes:
+//   1. Manual POST from UI button — body: {action: "reconcile"}
+//   2. Scheduled cron via Netlify Scheduled Functions — event.headers contains cron metadata,
+//      we also accept explicit scheduled=true param in body
+//
+// For scheduled invocations, Netlify passes a special event with no httpMethod or with
+// next_run info. We detect this by checking for the absence of httpMethod or presence of
+// `event.next_run` (scheduled function signature).
 export const handler = async (event) => {
   const headers = {
     "Content-Type": "application/json",
@@ -223,23 +269,28 @@ export const handler = async (event) => {
     "Access-Control-Allow-Methods": "POST, OPTIONS",
   };
 
-  if (event.httpMethod === "OPTIONS") {
-    return { statusCode: 204, headers, body: "" };
-  }
+  // Detect scheduled invocation — Netlify Scheduled Functions pass different event shape
+  const isScheduled = !event.httpMethod || event.next_run !== undefined;
 
-  if (event.httpMethod !== "POST") {
-    return { statusCode: 405, headers, body: JSON.stringify({ error: "Method not allowed" }) };
-  }
-
-  // Parse body for action validation (light protection vs accidental GETs)
-  let body = {};
-  try {
-    body = JSON.parse(event.body || "{}");
-  } catch {
-    return { statusCode: 400, headers, body: JSON.stringify({ error: "Invalid JSON body" }) };
-  }
-  if (body.action !== "reconcile") {
-    return { statusCode: 400, headers, body: JSON.stringify({ error: "Expected action: reconcile" }) };
+  if (!isScheduled) {
+    if (event.httpMethod === "OPTIONS") {
+      return { statusCode: 204, headers, body: "" };
+    }
+    if (event.httpMethod !== "POST") {
+      return { statusCode: 405, headers, body: JSON.stringify({ error: "Method not allowed" }) };
+    }
+    // Parse body for action validation (light protection vs accidental GETs)
+    let body = {};
+    try {
+      body = JSON.parse(event.body || "{}");
+    } catch {
+      return { statusCode: 400, headers, body: JSON.stringify({ error: "Invalid JSON body" }) };
+    }
+    if (body.action !== "reconcile") {
+      return { statusCode: 400, headers, body: JSON.stringify({ error: "Expected action: reconcile" }) };
+    }
+  } else {
+    console.log("[Reconcile] Scheduled invocation");
   }
 
   // Environment sanity check
@@ -262,6 +313,7 @@ export const handler = async (event) => {
     // 1. Read data
     const data = await readData();
     const allJEs = data.journalEntries || [];
+    const coa = data.chartOfAccounts || [];
     const pendingJEs = allJEs.filter(je =>
       je.pendingReconciliation === true && je.source === "airwallex-webhook"
     );
@@ -276,7 +328,9 @@ export const handler = async (event) => {
           reconciled: 0,
           stillPending: 0,
           errors: [],
+          feeJEsCreated: 0,
           message: "No pending JEs to reconcile",
+          scheduled: isScheduled,
         }),
       };
     }
@@ -289,17 +343,24 @@ export const handler = async (event) => {
       reconciled: 0,
       stillPending: 0,
       errors: [],
+      feeJEsCreated: 0,
       details: [],
+      scheduled: isScheduled,
     };
 
     const jeUpdates = new Map(); // id → updated JE
+    const newFeeJEs = []; // fee expense JEs to append
 
     for (const je of pendingJEs) {
       try {
-        const result = await reconcileJE(token, je, data);
+        const result = await reconcileJE(token, je, data, coa);
         if (result.updated) {
           jeUpdates.set(je.id, result.updatedJE);
           results.reconciled++;
+          if (result.feeJE) {
+            newFeeJEs.push(result.feeJE);
+            results.feeJEsCreated++;
+          }
           results.details.push({
             id: je.id,
             status: "reconciled",
@@ -308,6 +369,8 @@ export const handler = async (event) => {
             settlementCurrency: result.settlement.settlementCurrency,
             settlementAmount: result.settlement.settlementAmount,
             fxRate: result.settlement.fxRate,
+            fee: result.settlement.fee,
+            feeJECreated: !!result.feeJE,
           });
         } else {
           results.stillPending++;
@@ -324,10 +387,11 @@ export const handler = async (event) => {
     }
 
     // 4. Apply updates + save
-    if (jeUpdates.size > 0) {
-      const updatedJEs = allJEs.map(je => jeUpdates.get(je.id) || je);
-      await writeData({ ...data, journalEntries: updatedJEs });
-      console.log(`[Reconcile] Wrote ${jeUpdates.size} JE updates back to Blobs`);
+    if (jeUpdates.size > 0 || newFeeJEs.length > 0) {
+      const updatedExisting = allJEs.map(je => jeUpdates.get(je.id) || je);
+      const finalJEs = [...updatedExisting, ...newFeeJEs];
+      await writeData({ ...data, journalEntries: finalJEs });
+      console.log(`[Reconcile] Wrote ${jeUpdates.size} JE updates + ${newFeeJEs.length} new fee JEs`);
     }
 
     return {
@@ -344,4 +408,10 @@ export const handler = async (event) => {
       body: JSON.stringify({ error: err.message }),
     };
   }
+};
+
+// Netlify Scheduled Functions: export schedule config
+// Runs daily at 03:00 UTC (10:00 Bangkok / 11:00 Hong Kong) — well after typical T+1 settlement window
+export const config = {
+  schedule: "0 3 * * *"
 };

@@ -711,18 +711,31 @@ function PaymentApprovalsPanel({ data, setData, fmtCur }) {
       const be = prog ? (data.billingEntities || []).find(e => e.id === prog.billingEntityId) : null;
       const student = (data.students || []).find(s => s.id === pay.studentId);
 
-      // Journal entry (Cash Dr / AR Cr)
+      // Look up COA accounts dynamically (don't hardcode 1000/1100)
+      const coa = data.chartOfAccounts || [];
+      const cashAcct = coa.find(a =>
+        a.type === "Asset" && /cash|bank/i.test(a.name || "")
+      ) || coa.find(a => a.code === "1000") || { code: "1000", name: "Cash & Bank" };
+      const arAcct = coa.find(a =>
+        a.type === "Asset" && /receivable/i.test(a.name || "")
+      ) || coa.find(a => a.code === "1100") || { code: "1100", name: "Accounts Receivable — Student Fees" };
+
+      // Journal entry (Cash Dr / AR Cr) — new schema with backward-compat fields
       const je = {
         id: `JE-${Date.now()}`,
         date: today,
         description: `Bank transfer payment — ${pay.studentName} (${receiptNo})`,
         reference: pay.bankRef || pay.id,
+        // Entity: new `entity` code + old `billingEntityId` for backward compat
+        entity: be?.country || null,
         billingEntityId: prog?.billingEntityId || "",
-        currency: pay.currency || "THB",
+        currency: pay.currency || be?.currency || "THB",
+        status: "Posted", // required by AccountingModule filter
         source: "payment-approval",
         lines: [
-          { account: "1000", accountName: "Cash & Bank", debit: pay.amount, credit: 0 },
-          { account: "1100", accountName: "Accounts Receivable — Student Fees", debit: 0, credit: pay.amount },
+          // Double-write accountCode (new) + account (old) for backward compat
+          { accountCode: cashAcct.code, account: cashAcct.code, accountName: cashAcct.name, debit: pay.amount, credit: 0 },
+          { accountCode: arAcct.code,   account: arAcct.code,   accountName: arAcct.name,   debit: 0, credit: pay.amount },
         ],
         createdAt: new Date().toISOString(),
       };
