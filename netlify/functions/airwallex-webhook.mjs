@@ -1,14 +1,21 @@
 // Airwallex Webhook — receives payment notifications
 // Listens for: payment_link.paid, payment_intent.succeeded
+// Security: verifies HMAC-SHA256 signature from Airwallex using AIRWALLEX_WEBHOOK_SECRET
 // Actions on success:
 //   1. Update fee.paid + fee.status = "Paid" (via metadata.studentId + metadata.feeIds)
 //   2. Create Journal Entry (Cash Dr / AR Cr) in settlement currency (HKD)
 //   3. Send receipt email to student + CC finance@ + admission@
 //   4. Idempotent — won't double-process the same payment
 
-const RESEND_API_KEY = process.env.RESEND_API_KEY;
-const SITE_ID        = process.env.NETLIFY_SITE_ID;
-const NETLIFY_TOKEN  = process.env.NETLIFY_TOKEN;
+import crypto from "crypto";
+
+const RESEND_API_KEY         = process.env.RESEND_API_KEY;
+const SITE_ID                = process.env.NETLIFY_SITE_ID;
+const NETLIFY_TOKEN          = process.env.NETLIFY_TOKEN;
+const AIRWALLEX_WEBHOOK_SECRET = process.env.AIRWALLEX_WEBHOOK_SECRET;
+
+// Max age of webhook signature to prevent replay attacks (5 minutes)
+const MAX_SIGNATURE_AGE_MS = 5 * 60 * 1000;
 
 const FINANCE_EMAIL  = "finance@advex.ac.th";
 const ADMISSION_EMAIL = "admission@advex.ac.th";
@@ -224,6 +231,64 @@ async function processSuccessfulPayment({ metadata, amount, currency, paymentId,
 }
 
 // ═══════════════════════════════════════════
+// SIGNATURE VERIFICATION
+// Airwallex webhook signature: HMAC-SHA256 of (timestamp + rawBody) using webhook secret
+// Headers: x-timestamp, x-signature
+// Spec: https://www.airwallex.com/docs/api#/Webhooks
+// ═══════════════════════════════════════════
+function verifyAirwallexSignature(rawBody, headers) {
+  if (!AIRWALLEX_WEBHOOK_SECRET) {
+    console.error("[Webhook] AIRWALLEX_WEBHOOK_SECRET not configured — rejecting");
+    return { valid: false, reason: "secret not configured" };
+  }
+
+  // Netlify normalizes headers to lowercase
+  const h = Object.fromEntries(
+    Object.entries(headers || {}).map(([k, v]) => [k.toLowerCase(), v])
+  );
+  const timestamp = h["x-timestamp"];
+  const signature = h["x-signature"];
+
+  if (!timestamp || !signature) {
+    return { valid: false, reason: "missing x-timestamp or x-signature header" };
+  }
+
+  // Replay protection: reject signatures older than MAX_SIGNATURE_AGE_MS
+  const tsNum = Number(timestamp);
+  if (!Number.isFinite(tsNum)) {
+    return { valid: false, reason: "invalid timestamp format" };
+  }
+  const ageMs = Math.abs(Date.now() - tsNum);
+  if (ageMs > MAX_SIGNATURE_AGE_MS) {
+    return { valid: false, reason: `timestamp too old (${Math.round(ageMs / 1000)}s)` };
+  }
+
+  // Compute HMAC-SHA256(timestamp + rawBody, secret) in hex
+  const valueToDigest = `${timestamp}${rawBody}`;
+  const expected = crypto
+    .createHmac("sha256", AIRWALLEX_WEBHOOK_SECRET)
+    .update(valueToDigest, "utf8")
+    .digest("hex");
+
+  // Constant-time comparison to prevent timing attacks
+  const expectedBuf = Buffer.from(expected, "hex");
+  let signatureBuf;
+  try {
+    signatureBuf = Buffer.from(signature, "hex");
+  } catch {
+    return { valid: false, reason: "signature not hex-encoded" };
+  }
+  if (expectedBuf.length !== signatureBuf.length) {
+    return { valid: false, reason: "signature length mismatch" };
+  }
+  if (!crypto.timingSafeEqual(expectedBuf, signatureBuf)) {
+    return { valid: false, reason: "signature mismatch" };
+  }
+
+  return { valid: true };
+}
+
+// ═══════════════════════════════════════════
 // HANDLER
 // ═══════════════════════════════════════════
 export const handler = async (event) => {
@@ -231,10 +296,21 @@ export const handler = async (event) => {
     return { statusCode: 405, body: "Method not allowed" };
   }
 
+  // ── Verify Airwallex signature BEFORE any processing ──
+  const rawBody = event.body || "";
+  const verification = verifyAirwallexSignature(rawBody, event.headers);
+  if (!verification.valid) {
+    console.error(`[Webhook] Signature verification failed: ${verification.reason}`);
+    return {
+      statusCode: 401,
+      body: JSON.stringify({ error: "signature verification failed", reason: verification.reason }),
+    };
+  }
+
   try {
-    const payload = JSON.parse(event.body || "{}");
+    const payload = JSON.parse(rawBody || "{}");
     const eventName = payload.name;
-    console.log(`[Webhook] Received: ${eventName}`);
+    console.log(`[Webhook] ✓ Verified, received: ${eventName}`);
 
     // ── payment_link.paid ──
     if (eventName === "payment_link.paid") {
