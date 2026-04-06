@@ -18,6 +18,17 @@ export default function UsersModule({ data, setData, onLog, embedded }) {
     applications: true, approvalQueue: true, results: true, activityLog: true,
   });
 
+  // Go-Live Reset state — one-time clean slate for production launch
+  const [goLiveConfirm, setGoLiveConfirm] = useState("");
+  const [goLiveDone, setGoLiveDone] = useState(false);
+  const [goLiveKeep, setGoLiveKeep] = useState({
+    programs: true,     // keep if Alex has entered real programs
+    awardBodies: true,  // keep if real award bodies entered
+    agencies: true,     // keep if real partner agencies entered
+    frameworks: true,   // system defaults — always keep
+    units: true,        // system defaults — always keep
+  });
+
   const inRange = (dateStr) => {
     if (!dateStr) return true;
     const d = dateStr.slice(0, 10);
@@ -51,6 +62,52 @@ export default function UsersModule({ data, setData, onLog, embedded }) {
     setResetDone(true);
     setResetConfirm("");
     setTimeout(() => { setModal(null); setResetDone(false); }, 2500);
+  };
+
+  // ═══════════════════════════════════════════════════════════════
+  // GO-LIVE RESET — one-time clean slate for production launch
+  // Always keeps: users, chartOfAccounts, billingEntities
+  // Optional keep: programs, awardBodies, agencies, frameworks, units
+  // Clears everything else: students, fees, transactions, journalEntries,
+  //   closedPeriods, applications, approvalQueue, results, activityLog,
+  //   dismissedApplicationRefs, feeRevenueAccrual, moodleSyncLog
+  // ═══════════════════════════════════════════════════════════════
+  const doGoLiveReset = () => {
+    if (goLiveConfirm !== "GO-LIVE") return;
+    setData(d => {
+      const next = { ...d };
+      // ALWAYS KEEP (critical system data)
+      next.users = d.users || [];
+      next.chartOfAccounts = d.chartOfAccounts || [];
+      next.billingEntities = d.billingEntities || [];
+      // OPTIONALLY KEEP
+      next.frameworks = goLiveKeep.frameworks ? (d.frameworks || []) : [];
+      next.units = goLiveKeep.units ? (d.units || []) : [];
+      next.programs = goLiveKeep.programs ? (d.programs || []) : [];
+      next.awardBodies = goLiveKeep.awardBodies ? (d.awardBodies || []) : [];
+      next.agencies = goLiveKeep.agencies ? (d.agencies || []) : [];
+      // CLEAR (operational/transactional data)
+      next.students = [];
+      next.fees = [];
+      next.transactions = [];
+      next.journalEntries = [];
+      next.closedPeriods = [];
+      next.applications = [];
+      next.approvalQueue = [];
+      next.results = [];
+      next.activityLog = [];
+      next.dismissedApplicationRefs = [];
+      next.feeRevenueAccrual = null;
+      next.moodleSyncLog = [];
+      // Preserve settings & misc system config
+      if (d.settings) next.settings = d.settings;
+      return next;
+    });
+    const kept = Object.entries(goLiveKeep).filter(([,v])=>v).map(([k])=>k).join(", ") || "none";
+    if (onLog) onLog("Go-Live Reset", `Production reset complete · Optional keep: ${kept}`);
+    setGoLiveDone(true);
+    setGoLiveConfirm("");
+    setTimeout(() => { setModal(null); setGoLiveDone(false); }, 3500);
   };
 
   const users = data.users || [];
@@ -169,9 +226,10 @@ export default function UsersModule({ data, setData, onLog, embedded }) {
       <div className="page-header">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
           {!embedded && <div><h1>User Management</h1><p>Manage staff accounts and access roles</p></div>}
-          <div style={{display:"flex",gap:8}}>
+          <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
             <button className="btn btn-primary" onClick={openAdd}><Icon name="plus" size={15} /> Add User</button>
             <button className="btn" style={{background:"rgba(244,63,94,0.1)",color:"var(--accent-rose)",border:"1px solid rgba(244,63,94,0.3)"}} onClick={()=>{setResetConfirm("");setResetDone(false);setModal("reset");}}>🗑 Reset Data</button>
+            <button className="btn" style={{background:"linear-gradient(135deg,rgba(16,185,129,0.15),rgba(59,130,246,0.15))",color:"var(--accent-emerald)",border:"1px solid rgba(16,185,129,0.4)",fontWeight:700}} onClick={()=>{setGoLiveConfirm("");setGoLiveDone(false);setModal("goLiveReset");}}>🚀 Go-Live Reset</button>
           </div>
         </div>
       </div>
@@ -341,6 +399,104 @@ export default function UsersModule({ data, setData, onLog, embedded }) {
                 <div style={{fontSize:40,marginBottom:12}}>✅</div>
                 <div style={{fontSize:16,fontWeight:700,color:"#10B981"}}>Reset Complete</div>
                 <div style={{fontSize:13,color:"var(--text-secondary)",marginTop:6}}>All operational data has been cleared. System is ready for live use.</div>
+              </div>
+            )}
+          </div>
+        </PagePanel>
+      )}
+      {modal === "goLiveReset" && (
+        <PagePanel title="🚀 Go-Live Reset — Production Launch" onClose={()=>setModal(null)}>
+          <div style={{padding:"10px 24px 24px"}}>
+            {/* Warning banner */}
+            <div style={{background:"linear-gradient(135deg,rgba(16,185,129,0.08),rgba(59,130,246,0.08))",border:"1px solid rgba(16,185,129,0.3)",borderRadius:10,padding:"14px 16px",marginBottom:18}}>
+              <div style={{fontSize:14,fontWeight:700,color:"var(--accent-emerald)",marginBottom:6}}>🧼 Clean slate for go-live</div>
+              <div style={{fontSize:12,color:"var(--text-secondary)",lineHeight:1.6}}>
+                Clears ALL test data in one click — students, fees, transactions, journal entries, closed periods, applications, approval queue, results, activity log, and dismissed refs. Use this only once, right before production launch.
+              </div>
+            </div>
+
+            {/* Always keep */}
+            <div style={{background:"rgba(16,185,129,0.06)",border:"1px solid rgba(16,185,129,0.2)",borderRadius:8,padding:"12px 14px",marginBottom:14}}>
+              <div style={{fontSize:12,fontWeight:700,color:"var(--accent-emerald)",marginBottom:8}}>✅ ALWAYS KEEP (critical system data)</div>
+              <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:8,fontSize:12,color:"var(--text-secondary)"}}>
+                <div>👥 Users ({(data.users||[]).length})</div>
+                <div>📊 Chart of Accounts ({(data.chartOfAccounts||[]).length})</div>
+                <div>🏦 Billing Entities ({(data.billingEntities||[]).length})</div>
+              </div>
+            </div>
+
+            {/* Optional keep */}
+            <div style={{background:"rgba(59,130,246,0.05)",border:"1px solid rgba(59,130,246,0.2)",borderRadius:8,padding:"12px 14px",marginBottom:14}}>
+              <div style={{fontSize:12,fontWeight:700,color:"var(--accent-blue)",marginBottom:10}}>⚙️ OPTIONAL KEEP (uncheck to clear)</div>
+              <div style={{display:"grid",gap:8}}>
+                {[
+                  { key:"frameworks",  label:"📐 Frameworks",   count:(data.frameworks||[]).length,  hint:"SCQF, AQRF (system defaults)" },
+                  { key:"units",       label:"📚 Units",        count:(data.units||[]).length,       hint:"Business Strategy, Marketing, etc." },
+                  { key:"programs",    label:"🎓 Programs",     count:(data.programs||[]).length,    hint:"Uncheck if all test data" },
+                  { key:"awardBodies", label:"🏆 Award Bodies", count:(data.awardBodies||[]).length, hint:"Uncheck if all test data" },
+                  { key:"agencies",    label:"🤝 Agencies",     count:(data.agencies||[]).length,    hint:"Partner agencies — uncheck if test" },
+                ].map(({key,label,count,hint}) => (
+                  <label key={key} style={{display:"flex",alignItems:"center",gap:10,cursor:"pointer"}}>
+                    <input type="checkbox" checked={goLiveKeep[key]} onChange={e=>setGoLiveKeep(k=>({...k,[key]:e.target.checked}))} style={{accentColor:"var(--accent-blue)",width:16,height:16,flexShrink:0}}/>
+                    <div style={{flex:1}}>
+                      <div style={{fontSize:13,fontWeight:600,color:goLiveKeep[key]?"var(--text-primary)":"var(--text-muted)"}}>{label} <span style={{fontSize:11,color:"var(--text-muted)",fontWeight:400}}>({count})</span></div>
+                      <div style={{fontSize:11,color:"var(--text-muted)"}}>{hint}</div>
+                    </div>
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            {/* Will clear list */}
+            <div style={{background:"rgba(244,63,94,0.05)",border:"1px solid rgba(244,63,94,0.2)",borderRadius:8,padding:"12px 14px",marginBottom:14}}>
+              <div style={{fontSize:12,fontWeight:700,color:"var(--accent-rose)",marginBottom:8}}>🗑 WILL BE CLEARED (all operational data)</div>
+              <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:6,fontSize:12,color:"var(--text-secondary)"}}>
+                <div>👤 Students ({(data.students||[]).length})</div>
+                <div>💵 Fees ({(data.fees||[]).length})</div>
+                <div>💳 Transactions ({(data.transactions||[]).length})</div>
+                <div>📒 Journal Entries ({(data.journalEntries||[]).length})</div>
+                <div>🔒 Closed Periods ({(data.closedPeriods||[]).length})</div>
+                <div>📝 Applications ({(data.applications||[]).length})</div>
+                <div>📥 Approval Queue ({(data.approvalQueue||[]).length})</div>
+                <div>🎯 Results ({(data.results||[]).length})</div>
+                <div>📋 Activity Log ({(data.activityLog||[]).length})</div>
+                <div>🚫 Dismissed Refs ({(data.dismissedApplicationRefs||[]).length})</div>
+              </div>
+            </div>
+
+            {/* Final warning + confirm */}
+            <div style={{background:"rgba(245,158,11,0.08)",border:"1px solid rgba(245,158,11,0.3)",borderRadius:8,padding:"10px 14px",marginBottom:14,fontSize:12,color:"var(--accent-amber)"}}>
+              ⚠️ <strong>Before clicking:</strong> close ALL other SMS tabs (including on other devices) to prevent stale state from overwriting the reset. Also clear Netlify Forms submissions at <strong>app.netlify.com/sites/advex-sms/forms</strong> — Sync pulls from there separately.
+            </div>
+
+            {!goLiveDone ? (
+              <div className="form-group">
+                <label style={{fontWeight:600,color:"var(--text-primary)"}}>
+                  Type <span style={{fontFamily:"monospace",background:"var(--bg-surface)",padding:"2px 8px",borderRadius:4,color:"var(--accent-emerald)"}}>GO-LIVE</span> to confirm
+                </label>
+                <input
+                  value={goLiveConfirm}
+                  onChange={e=>setGoLiveConfirm(e.target.value)}
+                  placeholder="Type GO-LIVE here..."
+                  style={{fontFamily:"monospace",fontSize:14,letterSpacing:2}}
+                />
+                <button
+                  className="btn"
+                  style={{marginTop:12,width:"100%",padding:"14px",background:goLiveConfirm==="GO-LIVE"?"linear-gradient(135deg,var(--accent-emerald),var(--accent-blue))":"var(--bg-surface)",color:goLiveConfirm==="GO-LIVE"?"#fff":"var(--text-muted)",border:"none",fontSize:15,fontWeight:700,borderRadius:8,cursor:goLiveConfirm==="GO-LIVE"?"pointer":"default",transition:"all 0.2s"}}
+                  onClick={doGoLiveReset}
+                  disabled={goLiveConfirm !== "GO-LIVE"}
+                >
+                  🚀 Execute Go-Live Reset
+                </button>
+              </div>
+            ) : (
+              <div style={{textAlign:"center",padding:"30px 0"}}>
+                <div style={{fontSize:48,marginBottom:12}}>🎉</div>
+                <div style={{fontSize:18,fontWeight:700,color:"var(--accent-emerald)"}}>Go-Live Reset Complete!</div>
+                <div style={{fontSize:13,color:"var(--text-secondary)",marginTop:8,lineHeight:1.6}}>
+                  System is now clean and ready for production.<br/>
+                  Don't forget to clear Netlify Forms submissions too.
+                </div>
               </div>
             )}
           </div>
