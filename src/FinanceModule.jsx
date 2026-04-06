@@ -637,6 +637,7 @@ function PaymentApprovalsPanel({ data, setData, fmtCur }) {
   const [viewing, setViewing] = useState(null); // pending payment currently being viewed
   const [rejectNote, setRejectNote] = useState("");
   const [busy, setBusy] = useState(false);
+  const [fxConvertedAmount, setFxConvertedAmount] = useState(""); // HKD/entity-native amount for bank transfers in foreign currency
 
   const pendingPayments = data.pendingPayments || [];
   const filtered = pendingPayments
@@ -647,6 +648,27 @@ function PaymentApprovalsPanel({ data, setData, fmtCur }) {
     Pending: pendingPayments.filter(p => p.status === "Pending").length,
     Approved: pendingPayments.filter(p => p.status === "Approved").length,
     Rejected: pendingPayments.filter(p => p.status === "Rejected").length,
+  };
+
+  // Helpers: compute entity + FX needs for the currently viewing payment
+  const getViewingEntity = () => {
+    if (!viewing) return null;
+    const firstFee = (data.fees || []).find(f => (viewing.feeIds || []).includes(f.id));
+    if (!firstFee) return null;
+    const prog = (data.programs || []).find(p => p.id === firstFee.programId);
+    if (!prog) return null;
+    return (data.billingEntities || []).find(e => e.id === prog.billingEntityId) || null;
+  };
+  const viewingEntity = viewing ? getViewingEntity() : null;
+  const viewingCurrency = viewing?.currency || "THB";
+  const entityCurrency = viewingEntity?.currency || viewingCurrency;
+  const needsFxConversion = viewingCurrency !== entityCurrency;
+
+  // Close modal and reset FX state
+  const closeModal = () => {
+    setViewing(null);
+    setRejectNote("");
+    setFxConvertedAmount("");
   };
 
   const buildReceiptHTML = (pay, student, prog, be, receiptNo) => {
@@ -693,13 +715,47 @@ function PaymentApprovalsPanel({ data, setData, fmtCur }) {
   };
 
   const approve = async (pay) => {
-    if (!window.confirm(`Approve payment of ${fmtCur(pay.amount)} from ${pay.studentName}?\n\nThis will mark all associated fees as PAID and email a receipt.`)) return;
+    // Determine settlement details (FX conversion if needed)
+    const originalAmount = Number(pay.amount);
+    const originalCurrency = pay.currency || "THB";
+    let settlementAmount = originalAmount;
+    let settlementCurrency = originalCurrency;
+    let fxDetails = null;
+
+    if (needsFxConversion) {
+      const hkdAmount = Number(fxConvertedAmount);
+      if (!hkdAmount || hkdAmount <= 0) {
+        alert(`⚠ This payment is in ${originalCurrency} but the billing entity is in ${entityCurrency}.\n\nPlease enter the actual deposit amount received in ${entityCurrency} (from your bank statement) before approving.`);
+        return;
+      }
+      settlementAmount = hkdAmount;
+      settlementCurrency = entityCurrency;
+      fxDetails = {
+        originalCurrency,
+        originalAmount,
+        settlementCurrency: entityCurrency,
+        settlementAmount: hkdAmount,
+        // FX rate expressed as: how many ORIGINAL units per 1 SETTLEMENT unit
+        // e.g. THB 43 / HKD 1 → rate = 43
+        fxRate: originalAmount / hkdAmount,
+        currencyPair: `${originalCurrency}/${entityCurrency}`,
+        source: "manual-bank-conversion",
+        recordedAt: new Date().toISOString(),
+      };
+    }
+
+    const confirmMsg = needsFxConversion
+      ? `Approve payment from ${pay.studentName}?\n\nOriginal: ${originalCurrency} ${originalAmount.toLocaleString()}\nSettled:  ${settlementCurrency} ${settlementAmount.toLocaleString()}\nImplied rate: 1 ${settlementCurrency} = ${fxDetails.fxRate.toFixed(4)} ${originalCurrency}\n\nFees will be marked PAID and a receipt emailed.`
+      : `Approve payment of ${fmtCur(originalAmount)} from ${pay.studentName}?\n\nThis will mark all associated fees as PAID and email a receipt.`;
+
+    if (!window.confirm(confirmMsg)) return;
     setBusy(true);
     try {
       const today = new Date().toISOString().slice(0, 10);
       const receiptNo = `RCP-${Date.now().toString(36).toUpperCase()}`;
 
-      // Update fees
+      // Update fees — fees stay in their original currency (what the student owes)
+      // The JE records the settlement amount in entity's native currency
       const updatedFees = (data.fees || []).map(f => {
         if (!pay.feeIds.includes(f.id)) return f;
         return { ...f, paid: f.amount, status: "Paid", paidDate: today, method: "Bank Transfer", gatewayRef: pay.bankRef, receiptNo };
@@ -720,22 +776,26 @@ function PaymentApprovalsPanel({ data, setData, fmtCur }) {
         a.type === "Asset" && /receivable/i.test(a.name || "")
       ) || coa.find(a => a.code === "1100") || { code: "1100", name: "Accounts Receivable — Student Fees" };
 
-      // Journal entry (Cash Dr / AR Cr) — new schema with backward-compat fields
+      // Journal entry (Cash Dr / AR Cr) — uses SETTLEMENT amount + currency (post-FX)
+      const descSuffix = fxDetails
+        ? ` [FX: ${originalCurrency} ${originalAmount.toFixed(2)} → ${settlementCurrency} ${settlementAmount.toFixed(2)} @ ${fxDetails.fxRate.toFixed(4)}]`
+        : "";
       const je = {
         id: `JE-${Date.now()}`,
         date: today,
-        description: `Bank transfer payment — ${pay.studentName} (${receiptNo})`,
+        description: `Bank transfer payment — ${pay.studentName} (${receiptNo})${descSuffix}`,
         reference: pay.bankRef || pay.id,
         // Entity: new `entity` code + old `billingEntityId` for backward compat
         entity: be?.country || null,
         billingEntityId: prog?.billingEntityId || "",
-        currency: pay.currency || be?.currency || "THB",
+        currency: settlementCurrency,
         status: "Posted", // required by AccountingModule filter
         source: "payment-approval",
+        ...(fxDetails && { fxDetails }),
         lines: [
           // Double-write accountCode (new) + account (old) for backward compat
-          { accountCode: cashAcct.code, account: cashAcct.code, accountName: cashAcct.name, debit: pay.amount, credit: 0 },
-          { accountCode: arAcct.code,   account: arAcct.code,   accountName: arAcct.name,   debit: 0, credit: pay.amount },
+          { accountCode: cashAcct.code, account: cashAcct.code, accountName: cashAcct.name, debit: settlementAmount, credit: 0 },
+          { accountCode: arAcct.code,   account: arAcct.code,   accountName: arAcct.name,   debit: 0, credit: settlementAmount },
         ],
         createdAt: new Date().toISOString(),
       };
@@ -863,16 +923,23 @@ function PaymentApprovalsPanel({ data, setData, fmtCur }) {
       {viewing && (
         <PagePanel
           title={`Payment Review — ${viewing.studentName}`}
-          onClose={() => { setViewing(null); setRejectNote(""); }}
+          onClose={closeModal}
           footer={
             viewing.status === "Pending" ? (
               <>
-                <button className="btn btn-ghost" onClick={() => { setViewing(null); setRejectNote(""); }}>Close</button>
+                <button className="btn btn-ghost" onClick={closeModal}>Close</button>
                 <button className="btn" style={{ background: "var(--accent-rose)", color: "#fff" }} onClick={() => reject(viewing)} disabled={busy}>Reject</button>
-                <button className="btn btn-primary" onClick={() => approve(viewing)} disabled={busy}>{busy ? "Processing..." : "✓ Approve & Send Receipt"}</button>
+                <button
+                  className="btn btn-primary"
+                  onClick={() => approve(viewing)}
+                  disabled={busy || (needsFxConversion && (!fxConvertedAmount || Number(fxConvertedAmount) <= 0))}
+                  title={needsFxConversion && !fxConvertedAmount ? "Enter the actual deposited amount in " + entityCurrency + " first" : ""}
+                >
+                  {busy ? "Processing..." : "✓ Approve & Send Receipt"}
+                </button>
               </>
             ) : (
-              <button className="btn btn-ghost" onClick={() => setViewing(null)}>Close</button>
+              <button className="btn btn-ghost" onClick={closeModal}>Close</button>
             )
           }
         >
@@ -912,6 +979,57 @@ function PaymentApprovalsPanel({ data, setData, fmtCur }) {
               </table>
             </div>
           </div>
+
+          {/* FX Conversion — shown only when transaction currency differs from entity native currency */}
+          {needsFxConversion && viewing.status === "Pending" && (
+            <div style={{ marginBottom: 20, padding: 16, background: "rgba(59,130,246,0.08)", border: "1px solid rgba(59,130,246,0.35)", borderRadius: 10 }}>
+              <div style={{ fontSize: 12, fontWeight: 700, color: "#1D4ED8", marginBottom: 4, display: "flex", alignItems: "center", gap: 6 }}>
+                💱 Currency Conversion Required
+              </div>
+              <div style={{ fontSize: 12, color: "var(--text-muted)", marginBottom: 12 }}>
+                Student paid in <strong>{viewingCurrency}</strong>, but the billing entity ({viewingEntity?.name || "entity"}) settles in <strong>{entityCurrency}</strong>.
+                Enter the actual amount deposited in the {entityCurrency} bank account (from your bank statement).
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 12 }}>
+                <div>
+                  <div style={{ fontSize: 10, color: "var(--text-muted)", textTransform: "uppercase", fontWeight: 600, marginBottom: 4 }}>Original (from slip)</div>
+                  <div style={{ fontSize: 15, fontWeight: 700 }}>{viewingCurrency} {Number(viewing.amount).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+                </div>
+                <div>
+                  <div style={{ fontSize: 10, color: "var(--text-muted)", textTransform: "uppercase", fontWeight: 600, marginBottom: 4 }}>
+                    Deposited amount in {entityCurrency} <span style={{ color: "var(--accent-rose)" }}>*</span>
+                  </div>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    placeholder={`e.g. ${(Number(viewing.amount) * 0.23).toFixed(2)}`}
+                    value={fxConvertedAmount}
+                    onChange={(e) => setFxConvertedAmount(e.target.value)}
+                    style={{ width: "100%", padding: "6px 10px", border: "1px solid var(--border)", borderRadius: 6, fontSize: 14, fontWeight: 600 }}
+                  />
+                </div>
+                <div>
+                  <div style={{ fontSize: 10, color: "var(--text-muted)", textTransform: "uppercase", fontWeight: 600, marginBottom: 4 }}>Implied FX rate</div>
+                  <div style={{ fontSize: 14, fontFamily: "monospace", paddingTop: 6 }}>
+                    {fxConvertedAmount && Number(fxConvertedAmount) > 0
+                      ? `1 ${entityCurrency} = ${(Number(viewing.amount) / Number(fxConvertedAmount)).toFixed(4)} ${viewingCurrency}`
+                      : "—"}
+                  </div>
+                </div>
+              </div>
+              <div style={{ fontSize: 11, color: "var(--text-muted)", marginTop: 10, fontStyle: "italic" }}>
+                💡 The Journal Entry will be booked in {entityCurrency} using this rate. Student fees remain recorded in their original {viewingCurrency} amount.
+              </div>
+            </div>
+          )}
+
+          {/* Show converted amount for already-approved payments with FX */}
+          {viewing.status === "Approved" && needsFxConversion && (
+            <div style={{ marginBottom: 20, padding: 12, background: "rgba(16,185,129,0.08)", border: "1px solid rgba(16,185,129,0.3)", borderRadius: 8, fontSize: 12, color: "var(--text-muted)" }}>
+              ℹ Payment was converted from {viewingCurrency} to {entityCurrency} at approval time. See Journal Entries for details.
+            </div>
+          )}
 
           {viewing.note && (
             <div style={{ marginBottom: 20 }}>

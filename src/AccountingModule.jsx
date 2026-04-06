@@ -389,9 +389,17 @@ const FinancialSummaryTab = ({ data }) => {
     const filteredJE = filterJEByEntity(je);
     const filteredFees = filterFeesByEntity(fees).filter(f => !FEE_EXCLUDED_STATUSES.includes(f.status));
 
-    // Separate JEs by currency match: entity-native currency vs foreign (pending reconciliation)
-    const nativeJE = filteredJE.filter(e => !e.currency || e.currency === activeCurrency);
-    const pendingFxJE = filteredJE.filter(e => e.currency && e.currency !== activeCurrency);
+    // Separate JEs:
+    //   - pendingFxJE  = JEs awaiting Airwallex settlement reconciliation (pendingReconciliation === true)
+    //   - nativeJE     = everything else, but only include in sums when currency matches entity
+    // Bank transfer JEs with manual FX conversion have currency already matching entity, so they go to nativeJE.
+    // Airwallex webhook JEs with pendingReconciliation=true are excluded from main totals until reconciled.
+    const pendingFxJE = filteredJE.filter(e => e.pendingReconciliation === true);
+    const nonPendingJE = filteredJE.filter(e => !e.pendingReconciliation);
+    // For main P&L totals, only include JEs whose currency matches the active entity currency
+    // (defensive: any cross-currency JE that isn't flagged for reconciliation is excluded from sums
+    //  but still visible in the Journal Entries tab)
+    const nativeJE = nonPendingJE.filter(e => !e.currency || e.currency === activeCurrency);
 
     // Period filter
     let startDate;
