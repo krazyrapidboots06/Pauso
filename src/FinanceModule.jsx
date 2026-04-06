@@ -778,88 +778,45 @@ function PaymentApprovalsPanel({ data, setData, fmtCur }) {
     </div>`;
   };
 
-  // Lazy-load html2pdf.js from CDN (cached in window after first load)
-  const loadHtml2Pdf = () => new Promise((resolve, reject) => {
-    if (window.html2pdf) return resolve(window.html2pdf);
-    const script = document.createElement("script");
-    script.src = "https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js";
-    script.onload = () => {
-      if (window.html2pdf) resolve(window.html2pdf);
-      else reject(new Error("html2pdf loaded but not available on window"));
-    };
-    script.onerror = () => reject(new Error("Failed to load html2pdf.js from CDN"));
-    document.head.appendChild(script);
-  });
-
   // Generate + download PDF receipt from a pending payment record (pay)
-  // Used from: Review modal (Approved status) and approve() success handler
-  const downloadReceiptPDF = async (pay) => {
-    let container = null;
-    try {
-      const firstFee = (data.fees || []).find(f => (pay.feeIds || []).includes(f.id));
-      const prog = (data.programs || []).find(p => p.id === firstFee?.programId);
-      const be = prog ? (data.billingEntities || []).find(e => e.id === prog.billingEntityId) : null;
-      const student = (data.students || []).find(s => s.id === pay.studentId);
-      if (!student) {
-        alert("Student not found for this payment");
-        return;
-      }
-      const receiptNo = pay.receiptNo || `RCP-${pay.id}`;
-
-      // Build the receipt HTML (reuse existing template)
-      const receiptHTML = buildReceiptHTML(pay, student, prog, be, receiptNo);
-
-      // Create a rendering container that's in the layout tree but visually hidden.
-      // IMPORTANT: do NOT use `display:none` or `position:fixed; left:-10000px` —
-      // html2canvas needs the element to have computed dimensions to capture it.
-      container = document.createElement("div");
-      container.id = "pdf-receipt-container-" + Date.now();
-      container.style.cssText = [
-        "position: absolute",
-        "top: 0",
-        "left: 0",
-        "width: 640px",
-        "background: #ffffff",
-        "z-index: -9999",
-        "opacity: 0",
-        "pointer-events: none",
-        "overflow: visible",
-      ].join(";");
-      container.innerHTML = receiptHTML;
-      document.body.appendChild(container);
-
-      // Wait for layout / paint before capture
-      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-
-      // Load html2pdf (lazy)
-      const html2pdf = await loadHtml2Pdf();
-
-      // Generate + save
-      await html2pdf()
-        .set({
-          filename: `ADVEX-Receipt-${receiptNo}.pdf`,
-          margin: [10, 10, 10, 10],
-          image: { type: "jpeg", quality: 0.98 },
-          html2canvas: {
-            scale: 2,
-            useCORS: true,
-            backgroundColor: "#ffffff",
-            logging: false,
-            windowWidth: 640,
-          },
-          jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
-        })
-        .from(container)
-        .save();
-    } catch (err) {
-      console.error("[PDF Receipt] failed:", err);
-      alert(`Failed to generate PDF receipt:\n${err.message}\n\nTry again, or check your internet connection (html2pdf.js loads from CDN).`);
-    } finally {
-      // Cleanup container regardless of success/fail
-      if (container && container.parentNode) {
-        container.parentNode.removeChild(container);
-      }
+  // Uses the same window.open + window.print() pattern as FeeReport/StudentPaymentReport
+  // Browser's native "Save as PDF" handles the conversion — no external libs needed.
+  const downloadReceiptPDF = (pay) => {
+    const firstFee = (data.fees || []).find(f => (pay.feeIds || []).includes(f.id));
+    const prog = (data.programs || []).find(p => p.id === firstFee?.programId);
+    const be = prog ? (data.billingEntities || []).find(e => e.id === prog.billingEntityId) : null;
+    const student = (data.students || []).find(s => s.id === pay.studentId);
+    if (!student) {
+      alert("Student not found for this payment");
+      return;
     }
+    const receiptNo = pay.receiptNo || `RCP-${pay.id}`;
+
+    // Build the receipt body HTML (reuse existing template)
+    const receiptBody = buildReceiptHTML(pay, student, prog, be, receiptNo);
+
+    // Wrap in full HTML document with print styles + auto-print trigger
+    const html = `<!DOCTYPE html><html><head><meta charset="utf-8">
+<title>ADVEX Receipt — ${receiptNo}</title>
+<style>
+  body { margin: 0; padding: 20px; background: #fff; font-family: Arial, Helvetica, sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  @media print {
+    body { padding: 0; }
+    @page { margin: 10mm; size: A4; }
+  }
+</style>
+</head><body>
+${receiptBody}
+<script>window.onload=()=>{setTimeout(()=>window.print(),300);};</script>
+</body></html>`;
+
+    const w = window.open("", "_blank");
+    if (!w) {
+      alert("Please allow pop-ups to download the receipt PDF.");
+      return;
+    }
+    w.document.write(html);
+    w.document.close();
   };
 
   const approve = async (pay) => {
