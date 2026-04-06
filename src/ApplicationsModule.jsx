@@ -221,6 +221,24 @@ export default function ApplicationsModule({ data, setData, onEmail, embedded })
     setFetching(false);
   };
 
+  // Delete ALL current applications + add their refs to dismissed list (prevents re-import)
+  const deleteAllAndDismiss = () => {
+    const count = (data.applications || []).length;
+    if (count === 0) { alert("No applications to delete."); return; }
+    if (!confirm(`Delete ALL ${count} application(s) and mark them as dismissed?\n\nThis cannot be undone. Dismissed refs will NOT be re-imported on next Sync from Netlify Forms.`)) return;
+    setData(d => {
+      const refsToDismiss = (d.applications || []).map(a => a.ref || a.id).filter(Boolean);
+      const dismissed = new Set([...(d.dismissedApplicationRefs || []), ...refsToDismiss]);
+      return {
+        ...d,
+        applications: [],
+        dismissedApplicationRefs: Array.from(dismissed),
+      };
+    });
+    setModal(null);
+    alert(`✓ Deleted ${count} application(s) and added to dismissed list`);
+  };
+
   // Clear dismissed refs — allows re-importing previously deleted applications
   const clearDismissedRefs = () => {
     const count = (data.dismissedApplicationRefs || []).length;
@@ -355,6 +373,11 @@ export default function ApplicationsModule({ data, setData, onEmail, embedded })
             <button className="btn btn-ghost btn-sm" onClick={dismissAllFormSubmissions} disabled={fetching} title="Mark all Netlify Forms submissions as dismissed (use after reset)" style={{ fontSize:11 }}>
               🚫 Dismiss All
             </button>
+            {apps.length > 0 && (
+              <button className="btn btn-ghost btn-sm" onClick={deleteAllAndDismiss} title="Delete all visible applications AND dismiss their refs (prevents re-import)" style={{ fontSize:11, color:"var(--accent-rose)" }}>
+                🗑️ Delete All ({apps.length})
+              </button>
+            )}
             {(data.dismissedApplicationRefs || []).length > 0 && (
               <button className="btn btn-ghost btn-sm" onClick={clearDismissedRefs} title={`${(data.dismissedApplicationRefs||[]).length} refs currently dismissed — click to clear`} style={{ fontSize:11 }}>
                 ♻️ Clear Dismissed ({(data.dismissedApplicationRefs||[]).length})
