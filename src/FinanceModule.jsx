@@ -739,11 +739,27 @@ function PaymentApprovalsPanel({ data, setData, fmtCur }) {
     const css = `font-family:Arial,Helvetica,sans-serif;max-width:620px;margin:0 auto;color:#1E293B;`;
     const currency = pay.currency || "THB";
     const fmt = (n) => `${currency} ${Number(n||0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})}`;
+    // Show each fee's FULL amount (what was paid), not remaining balance
     const feeRows = (pay.feeIds || []).map(fid => {
       const f = (data.fees || []).find(x => x.id === fid);
       if (!f) return "";
-      return `<tr><td style="padding:10px 12px;font-size:12px;border-bottom:1px solid #F1F5F9">${f.description}</td><td style="padding:10px 12px;font-size:12px;border-bottom:1px solid #F1F5F9;color:#64748B">${f.dueDate||"—"}</td><td style="padding:10px 12px;font-size:12px;border-bottom:1px solid #F1F5F9;text-align:right;font-weight:600;color:#16A34A">${fmt(f.amount - (f.paid||0))}</td></tr>`;
+      return `<tr><td style="padding:10px 12px;font-size:12px;border-bottom:1px solid #F1F5F9">${f.description}</td><td style="padding:10px 12px;font-size:12px;border-bottom:1px solid #F1F5F9;color:#64748B">${f.dueDate||"—"}</td><td style="padding:10px 12px;font-size:12px;border-bottom:1px solid #F1F5F9;text-align:right;font-weight:600;color:#16A34A">${fmt(f.amount)}</td></tr>`;
     }).join("");
+
+    // Optional FX conversion section — shown only if pay has fxDetails (from approval-time conversion)
+    // or if pay itself has fxDetails (legacy) — checks both pay.fxDetails and latest-approved info
+    const fxd = pay.fxDetails || null;
+    const fxSection = fxd ? `
+      <div style="background:#EFF6FF;border:1px solid #BFDBFE;border-radius:10px;padding:14px 16px;margin:0 0 20px">
+        <div style="font-size:12px;font-weight:700;color:#1D4ED8;margin-bottom:8px">💱 Currency Conversion</div>
+        <table style="width:100%;border-collapse:collapse;font-size:12px">
+          <tr><td style="padding:3px 0;color:#64748B;width:150px">Original amount</td><td style="padding:3px 0;font-weight:600">${fxd.originalCurrency} ${Number(fxd.originalAmount).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})}</td></tr>
+          <tr><td style="padding:3px 0;color:#64748B">Settled as</td><td style="padding:3px 0;font-weight:600;color:#1D4ED8">${fxd.settlementCurrency} ${Number(fxd.settlementAmount).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})}</td></tr>
+          <tr><td style="padding:3px 0;color:#64748B">Exchange rate</td><td style="padding:3px 0;font-family:monospace">1 ${fxd.settlementCurrency} = ${Number(fxd.fxRate).toFixed(4)} ${fxd.originalCurrency}</td></tr>
+          ${fxd.source ? `<tr><td style="padding:3px 0;color:#64748B">Rate source</td><td style="padding:3px 0;font-size:11px;color:#64748B">${fxd.source === "airwallex-fx-api" ? "Airwallex FX API" : fxd.source === "manual-override" ? "Manual override" : "Bank conversion"}</td></tr>` : ""}
+        </table>
+      </div>` : "";
+
     return `<div style="${css}">
       <div style="background:#1E2D5A;padding:24px 32px;text-align:center">
         <div style="font-size:18px;font-weight:700;color:#fff">ADVEX Management School</div>
@@ -764,6 +780,7 @@ function PaymentApprovalsPanel({ data, setData, fmtCur }) {
           <tr><td style="padding:6px 0;font-size:12px;color:#64748B">Bank Reference</td><td style="padding:6px 0;font-size:13px;font-family:monospace">${pay.bankRef||"—"}</td></tr>
           <tr><td style="padding:6px 0;font-size:12px;color:#64748B">Payment Date</td><td style="padding:6px 0;font-size:13px">${pay.paymentDate||"—"}</td></tr>
         </table>
+        ${fxSection}
         <div style="border-top:2px solid #1E2D5A;padding-top:12px">
           <div style="font-size:13px;font-weight:700;color:#1E2D5A;margin-bottom:10px">Items Paid</div>
           <table style="width:100%;border-collapse:collapse;background:#fff;border:1px solid #E2E8F0;border-radius:8px;overflow:hidden">
@@ -781,6 +798,11 @@ function PaymentApprovalsPanel({ data, setData, fmtCur }) {
   // Generate + download PDF receipt from a pending payment record (pay)
   // Uses the same window.open + window.print() pattern as FeeReport/StudentPaymentReport
   // Browser's native "Save as PDF" handles the conversion — no external libs needed.
+  //
+  // Note: Browser print dialog shows Headers/Footers (URL, timestamp) by default — this is a
+  // browser chrome feature that CANNOT be disabled via CSS/JS. Users should uncheck
+  // "Headers and footers" in the print dialog's "More settings" for cleanest output.
+  // We mitigate by: (1) using blob URL instead of about:blank, (2) setting a clean document title.
   const downloadReceiptPDF = (pay) => {
     const firstFee = (data.fees || []).find(f => (pay.feeIds || []).includes(f.id));
     const prog = (data.programs || []).find(p => p.id === firstFee?.programId);
@@ -797,26 +819,41 @@ function PaymentApprovalsPanel({ data, setData, fmtCur }) {
 
     // Wrap in full HTML document with print styles + auto-print trigger
     const html = `<!DOCTYPE html><html><head><meta charset="utf-8">
-<title>ADVEX Receipt — ${receiptNo}</title>
+<title>ADVEX Receipt ${receiptNo}</title>
 <style>
-  body { margin: 0; padding: 20px; background: #fff; font-family: Arial, Helvetica, sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  html, body { margin: 0; padding: 0; background: #fff; font-family: Arial, Helvetica, sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; color-adjust: exact; }
+  body { padding: 20px 0; }
+  @page {
+    margin: 10mm;
+    size: A4;
+  }
   @media print {
+    html, body { background: #fff !important; }
     body { padding: 0; }
-    @page { margin: 10mm; size: A4; }
   }
 </style>
 </head><body>
 ${receiptBody}
-<script>window.onload=()=>{setTimeout(()=>window.print(),300);};</script>
+<script>
+  window.onload = function() {
+    setTimeout(function() {
+      window.print();
+    }, 300);
+  };
+</script>
 </body></html>`;
 
-    const w = window.open("", "_blank");
+    // Use blob URL for cleaner print dialog header (shows "blob:https://..." instead of "about:blank")
+    const blob = new Blob([html], { type: "text/html" });
+    const blobUrl = URL.createObjectURL(blob);
+    const w = window.open(blobUrl, "_blank");
     if (!w) {
-      alert("Please allow pop-ups to download the receipt PDF.");
+      URL.revokeObjectURL(blobUrl);
+      alert("Please allow pop-ups to download the receipt PDF.\n\nTip: In the print dialog, uncheck 'Headers and footers' under 'More settings' for a cleaner PDF.");
       return;
     }
-    w.document.write(html);
-    w.document.close();
+    // Release the blob URL after the print dialog has had time to load
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
   };
 
   const approve = async (pay) => {
@@ -913,9 +950,19 @@ ${receiptBody}
         createdAt: new Date().toISOString(),
       };
 
-      // Update pending record
+      // Build enriched pay object with approval metadata + fxDetails (for receipt display)
+      const enrichedPay = {
+        ...pay,
+        status: "Approved",
+        approvedAt: new Date().toISOString(),
+        approvedBy: "staff",
+        receiptNo,
+        ...(fxDetails && { fxDetails }),
+      };
+
+      // Update pending record with enriched data (fxDetails included for later re-download)
       const updatedPending = pendingPayments.map(p =>
-        p.id === pay.id ? { ...p, status: "Approved", approvedAt: new Date().toISOString(), approvedBy: "staff", receiptNo } : p
+        p.id === pay.id ? enrichedPay : p
       );
 
       setData(d => ({
@@ -925,7 +972,7 @@ ${receiptBody}
         pendingPayments: updatedPending,
       }));
 
-      // Send receipt email via form-email function
+      // Send receipt email via form-email function (uses enrichedPay so FX shows in email too)
       if (student && pay.studentEmail) {
         try {
           await fetch("/api/form-email", {
@@ -935,7 +982,7 @@ ${receiptBody}
               action: "send-receipt",
               email: pay.studentEmail,
               subject: `[ADVEX] Payment Receipt ${receiptNo}`,
-              receiptHtml: buildReceiptHTML(pay, student, prog, be, receiptNo),
+              receiptHtml: buildReceiptHTML(enrichedPay, student, prog, be, receiptNo),
             }),
           });
         } catch (e) {
