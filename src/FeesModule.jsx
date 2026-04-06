@@ -172,27 +172,18 @@ const FeesModule = ({ data, setData, onLog, embedded }) => {
             </td>
             <td>{f.dueDate}</td>
             <td><Badge type={f.status.toLowerCase()}>{f.status}</Badge></td>
-            <td>{f.receipt ? (
+            <td>{f.receipt && (f.receipt.data || f.receipt.url) ? (
               <div style={{display:"flex",gap:2,alignItems:"center"}}>
-                {(f.receipt.data || f.receipt.url) && (
-                  <button type="button" className="btn-icon" title="View receipt" style={{color:"var(--accent-emerald)"}}
-                    onClick={() => f.receipt.data ? openDataUrlInNewTab(f.receipt.data, f.receipt.name) : window.open(f.receipt.url,"_blank","noopener,noreferrer")}>
-                    <Icon name="eye" size={14}/>
-                  </button>
-                )}
-                {(f.receipt.data || f.receipt.url) && (
-                  <button type="button" className="btn-icon" title="Download receipt" style={{color:"var(--accent-blue)"}}
-                    onClick={() => f.receipt.data
-                      ? downloadDataUrl(f.receipt.data, f.receipt.name || `receipt-${f.id}.file`)
-                      : (() => { const a = document.createElement("a"); a.href = f.receipt.url; a.download = f.receipt.name || `receipt-${f.id}`; a.target = "_blank"; a.rel = "noopener noreferrer"; document.body.appendChild(a); a.click(); document.body.removeChild(a); })()}>
-                    <Icon name="download" size={14}/>
-                  </button>
-                )}
-                {!(f.receipt.data || f.receipt.url) && (
-                  <span title={f.receipt.name || "Receipt (no file data)"} style={{color:"var(--text-muted)",fontSize:12}}>
-                    <Icon name="file" size={14}/>
-                  </span>
-                )}
+                <button type="button" className="btn-icon" title="View receipt" style={{color:"var(--accent-emerald)"}}
+                  onClick={() => f.receipt.data ? openDataUrlInNewTab(f.receipt.data, f.receipt.name) : window.open(f.receipt.url,"_blank","noopener,noreferrer")}>
+                  <Icon name="eye" size={14}/>
+                </button>
+                <button type="button" className="btn-icon" title="Download receipt" style={{color:"var(--accent-blue)"}}
+                  onClick={() => f.receipt.data
+                    ? downloadDataUrl(f.receipt.data, f.receipt.name || `receipt-${f.id}.file`)
+                    : (() => { const a = document.createElement("a"); a.href = f.receipt.url; a.download = f.receipt.name || `receipt-${f.id}`; a.target = "_blank"; a.rel = "noopener noreferrer"; document.body.appendChild(a); a.click(); document.body.removeChild(a); })()}>
+                  <Icon name="download" size={14}/>
+                </button>
               </div>
             ) : <span style={{color:"var(--text-muted)",fontSize:12}}>&mdash;</span>}</td>
             <td>
