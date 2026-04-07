@@ -11,7 +11,7 @@ import {
   isJEPosted,
   isJEPendingReconciliation,
   FEE_EXCLUDED_STATUSES,
-} from "../../src-extracted/accounting-helpers.js";
+} from "../../../src/lib/accounting-helpers.js";
 
 describe("ENTITY_CURRENCIES + getEntityCurrency", () => {
   it("returns THB for TH", () => {

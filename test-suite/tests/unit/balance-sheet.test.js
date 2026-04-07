@@ -1,6 +1,6 @@
 // balance-sheet.test.js — tests for the Balance Sheet computation
 import { describe, it, expect } from "vitest";
-import { computeBalanceSheet } from "../../src-extracted/balance-sheet.js";
+import { computeBalanceSheet } from "../../../src/lib/balance-sheet.js";
 import { makeBaseData, makeFee, makeJE } from "../fixtures/fixtures.js";
 
 const TODAY = "2026-04-30";

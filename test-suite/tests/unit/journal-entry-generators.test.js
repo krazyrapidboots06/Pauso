@@ -3,7 +3,7 @@ import { describe, it, expect } from "vitest";
 import {
   createAutoJE,
   migrateTransactionsToJournalEntries,
-} from "../../src-extracted/journal-entry-generators.js";
+} from "../../../src/lib/journal-entry-generators.js";
 import { makeBaseData, makeFee } from "../fixtures/fixtures.js";
 
 // Helper: assert a JE is balanced (sum of debits === sum of credits)

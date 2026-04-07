@@ -1,6 +1,6 @@
 // student-withdrawal.test.js — tests for the withdraw-cancels-unpaid-fees rule
 import { describe, it, expect } from "vitest";
-import { withdrawStudent } from "../../src-extracted/student-withdrawal.js";
+import { withdrawStudent } from "../../../src/lib/student-withdrawal.js";
 import { makeBaseData, makeFee } from "../fixtures/fixtures.js";
 
 const TODAY = "2026-04-07";

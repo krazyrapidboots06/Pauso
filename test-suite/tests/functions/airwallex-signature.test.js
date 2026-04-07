@@ -1,6 +1,6 @@
 // airwallex-signature.test.js — HMAC signature verification + replay protection
 import { describe, it, expect } from "vitest";
-import { verifyAirwallexSignature, signAirwallexPayload } from "../../src-extracted/airwallex-signature.js";
+import { verifyAirwallexSignature, signAirwallexPayload } from "../../../netlify/lib/airwallex-signature.js";
 
 const SECRET = "whsec_test_abc123";
 const NOW = 1_700_000_000_000; // fixed timestamp for deterministic tests

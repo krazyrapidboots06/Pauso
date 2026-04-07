@@ -1,6 +1,6 @@
 // trial-balance.test.js — tests for the Trial Balance computation
 import { describe, it, expect } from "vitest";
-import { computeTrialBalance } from "../../src-extracted/trial-balance.js";
+import { computeTrialBalance } from "../../../src/lib/trial-balance.js";
 import { makeBaseData, makeJE } from "../fixtures/fixtures.js";
 
 const FROM = "2026-01-01";

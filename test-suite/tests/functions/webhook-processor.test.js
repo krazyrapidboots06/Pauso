@@ -1,6 +1,6 @@
 // webhook-processor.test.js — tests for processSuccessfulPayment (pure version)
 import { describe, it, expect } from "vitest";
-import { processSuccessfulPayment } from "../../src-extracted/webhook-processor.js";
+import { processSuccessfulPayment } from "../../../netlify/lib/webhook-processor.js";
 import { makeBaseData, makeFee } from "../fixtures/fixtures.js";
 
 const PAYMENT_ID = "int_abc123";

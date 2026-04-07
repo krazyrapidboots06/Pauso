@@ -1,10 +1,10 @@
 // fee-lifecycle.integration.test.js — end-to-end fee lifecycle scenarios
 import { describe, it, expect } from "vitest";
-import { createAutoJE } from "../../src-extracted/journal-entry-generators.js";
-import { computeBalanceSheet } from "../../src-extracted/balance-sheet.js";
-import { computeTrialBalance } from "../../src-extracted/trial-balance.js";
-import { withdrawStudent } from "../../src-extracted/student-withdrawal.js";
-import { processSuccessfulPayment } from "../../src-extracted/webhook-processor.js";
+import { createAutoJE } from "../../../src/lib/journal-entry-generators.js";
+import { computeBalanceSheet } from "../../../src/lib/balance-sheet.js";
+import { computeTrialBalance } from "../../../src/lib/trial-balance.js";
+import { withdrawStudent } from "../../../src/lib/student-withdrawal.js";
+import { processSuccessfulPayment } from "../../../netlify/lib/webhook-processor.js";
 import { makeBaseData, makeFee } from "../fixtures/fixtures.js";
 
 const TODAY = "2026-04-30";
