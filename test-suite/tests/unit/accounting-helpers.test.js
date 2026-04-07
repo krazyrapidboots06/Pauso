@@ -117,7 +117,8 @@ describe("isJEPosted — backward-compat status filter", () => {
     expect(isJEPosted({ status: "Voided" })).toBe(false);
   });
   it("returns false for null JE", () => {
-    expect(isJEPosted(null)).toBe(true); // current behavior — see findings
+    expect(isJEPosted(null)).toBe(false);
+    expect(isJEPosted(undefined)).toBe(false);
   });
 });
 
