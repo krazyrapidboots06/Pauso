@@ -223,7 +223,10 @@ export default function StudentsModule({ data, setData, onLog, embedded }) {
         });
       });
       setData(d => ({ ...d, students: [...d.students, student], fees: [...(d.fees||[]), ...newFees] }));
-      if (onLog) onLog("Added student", `${studentBase.firstName} ${studentBase.lastName} (${studentId})`);
+      if (onLog) {
+        const progNames = enrollments.map(e => data.programs?.find(p=>p.id===e.programId)?.name || e.programId).join(", ");
+        onLog("Added student", `${studentBase.firstName} ${studentBase.lastName} · ${studentId} · email: ${studentBase.email||"—"} · program: ${progNames} · ${newFees.length} fee(s) created`);
+      }
     } else {
       const oldStatus = selected.status;
       const newStatus = studentBase.status;
@@ -239,7 +242,7 @@ export default function StudentsModule({ data, setData, onLog, embedded }) {
           students: updatedData.students.map(s => s.id === studentId ? { ...s, ...studentBase } : s),
         });
         if (cancelledCount > 0) {
-          if (onLog) onLog("Student withdrawn — fees cancelled", `${studentName}: ${cancelledCount} fee(s) cancelled, outstanding ${cancelledTotal.toLocaleString()}`);
+          if (onLog) onLog("Student withdrawn — fees cancelled", `${studentName} (${studentId}) · ${cancelledCount} fee(s) cancelled · outstanding ฿${cancelledTotal.toLocaleString()} cancelled`);
           alert(`${studentName} marked as Withdrawn.\n\n${cancelledCount} unpaid fee(s) have been automatically cancelled (total outstanding: ${cancelledTotal.toLocaleString()}).\n\nPaid fees are not affected.`);
         } else {
           if (onLog) onLog("Student withdrawn", `${studentName} (no unpaid fees to cancel)`);
@@ -257,8 +260,8 @@ export default function StudentsModule({ data, setData, onLog, embedded }) {
       // Normal status change (including On Leave, Suspended, etc.)
       else {
         setData(d => ({ ...d, students: d.students.map(s => s.id === studentId ? { ...s, ...studentBase } : s) }));
-        if (oldStatus !== newStatus && onLog) onLog("Student status changed", `${studentName}: ${oldStatus} → ${newStatus}`);
-        if (oldStatus === newStatus && onLog) onLog("Edited student", `${studentName} (${studentId})`);
+        if (oldStatus !== newStatus && onLog) onLog("Student status changed", `${studentName} (${studentId}) · ${oldStatus} → ${newStatus}`);
+        if (oldStatus === newStatus && onLog) onLog("Edited student", `${studentName} (${studentId}) · email: ${studentBase.email||"—"}`);
       }
     }
     setModal(null);

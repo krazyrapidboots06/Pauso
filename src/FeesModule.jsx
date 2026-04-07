@@ -116,7 +116,11 @@ const FeesModule = ({ data, setData, onLog, embedded }) => {
       updated = createAutoJE(updated, "reversal", { fee, amount: fee.paid });
       return updated;
     });
-    if (onLog) onLog("Reversed payment", `${fee.id} — ${fee.description} — ฿${fee.paid.toLocaleString()} reversed`);
+    if (onLog) {
+      const stu = (data.students||[]).find(s => s.id === fee.studentId);
+      const stuName = stu ? `${stu.firstName} ${stu.lastName}` : fee.studentId;
+      onLog("Reversed payment", `${stuName} · ${fee.description} · ${fee.id} · ฿${fee.paid.toLocaleString()} reversed to ฿0`);
+    }
   };
 
   const markPaid = (fee) => {
@@ -132,7 +136,11 @@ const FeesModule = ({ data, setData, onLog, embedded }) => {
       updated = createAutoJE(updated, "payment", { fee: { ...fee, paidDate }, amount: remaining });
       return updated;
     });
-    if (onLog) onLog("Marked fee as Paid", `${fee.id} — ${fee.description} — ฿${fee.amount.toLocaleString()}`);
+    if (onLog) {
+      const stu = (data.students||[]).find(s => s.id === fee.studentId);
+      const stuName = stu ? `${stu.firstName} ${stu.lastName}` : fee.studentId;
+      onLog("Marked fee as Paid", `${stuName} · ${fee.description} · ${fee.id} · ฿${fee.amount.toLocaleString()} (paid ฿${remaining.toLocaleString()} via Bank Transfer)`);
+    }
   };
 
   const totalDue = data.fees.reduce((s,f) => s + f.amount, 0);

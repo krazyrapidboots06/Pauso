@@ -48,9 +48,9 @@ const ApprovalQueue = ({ data, setData, onLog, embedded }) => {
     });
     if (onLog) {
       const label = selected.type==="student"
-        ? `${selected.studentData?.firstName} ${selected.studentData?.lastName}`
-        : `${selected.studentName} — ฿${Number(selected.paymentData?.amount||0).toLocaleString()}`;
-      onLog(`Approval Queue: ${action}`, `${selected.type} submission from ${selected.agencyName} — ${label}${rejectNote?` — Reason: ${rejectNote}`:""}`);
+        ? `${selected.studentData?.firstName} ${selected.studentData?.lastName} · email: ${selected.studentData?.email||"—"} · program: ${selected.studentData?.programId||"—"}`
+        : `${selected.studentName} · payment ฿${Number(selected.paymentData?.amount||0).toLocaleString()} · method: ${selected.paymentData?.method||"—"}`;
+      onLog(`Approval Queue: ${action}`, `${selected.type} from agency ${selected.agencyName} · ${label}${rejectNote?` · Reason: ${rejectNote}`:""}`);
     }
     setModal(null);
   };
