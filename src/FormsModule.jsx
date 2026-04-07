@@ -400,7 +400,21 @@ const FormsModule = ({ data, setData, user, saveData, logoSrc }) => {
   if (viewMode === "templates") {
     const allForms = getAllForms(data);
     const customForms = (data?.customForms || []);
+    const customIds = new Set(customForms.map(f => f.id));
     const builtinForms = FORM_CONFIGS;
+
+    const editBuiltIn = (f) => {
+      const copy = JSON.parse(JSON.stringify(f));
+      copy.isCustom = true;
+      copy.overridesBuiltIn = true;
+      copy.createdAt = new Date().toISOString();
+      copy.updatedAt = new Date().toISOString();
+      const upd = { ...data, customForms: [...(data.customForms || []), copy] };
+      if (saveData) saveData(upd);
+      else if (setData) setData(upd);
+      setEditingTemplate(copy);
+      setShowBuilder(true);
+    };
     const deleteTemplate = async (formId) => {
       if (!confirm("Delete this form template? This cannot be undone.")) return;
       const upd = { ...data, customForms: (data.customForms || []).filter(f => f.id !== formId) };
@@ -454,15 +468,22 @@ const FormsModule = ({ data, setData, user, saveData, logoSrc }) => {
 
         {/* Built-in Templates */}
         <div>
-          <div style={{ fontSize: 12, fontWeight: 600, color: "#64748B", textTransform: "uppercase", letterSpacing: 1, marginBottom: 10 }}>Built-in Templates (read-only)</div>
+          <div style={{ fontSize: 12, fontWeight: 600, color: "#64748B", textTransform: "uppercase", letterSpacing: 1, marginBottom: 10 }}>Built-in Templates</div>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: 10 }}>
             {builtinForms.map(f => {
               const cat = FORM_CATEGORIES[f.category];
+              const isOverridden = customIds.has(f.id);
               return (
-                <div key={f.id} style={{ padding: "14px 16px", background: "#F8FAFC", border: "1px solid #E2E8F0", borderRadius: 10 }}>
-                  <div style={{ fontSize: 20, marginBottom: 4 }}>{f.icon}</div>
+                <div key={f.id} style={{ padding: "14px 16px", background: isOverridden ? "#F0FDF4" : "#F8FAFC", border: `1px solid ${isOverridden ? "#BBF7D0" : "#E2E8F0"}`, borderRadius: 10, opacity: isOverridden ? 0.6 : 1 }}>
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 4 }}>
+                    <span style={{ fontSize: 20 }}>{f.icon}</span>
+                    {isOverridden && <span style={{ fontSize: 10, color: "#10B981", background: "rgba(16,185,129,0.1)", padding: "2px 8px", borderRadius: 10, fontWeight: 500 }}>CUSTOMIZED</span>}
+                  </div>
                   <div style={{ fontSize: 13, fontWeight: 600, color: "#1E293B", marginBottom: 2 }}>{f.title}</div>
-                  <div style={{ fontSize: 11, color: "#94A3B8" }}>{cat?.icon} {cat?.label} • {f.sections?.reduce((n, s) => n + (s.fields?.length || 0), 0)} fields</div>
+                  <div style={{ fontSize: 11, color: "#94A3B8", marginBottom: isOverridden ? 0 : 10 }}>{cat?.icon} {cat?.label} • {f.sections?.reduce((n, s) => n + (s.fields?.length || 0), 0)} fields</div>
+                  {!isOverridden && (
+                    <button onClick={() => editBuiltIn(f)} style={{ ...S.actionBtn, fontSize: 11, width: "100%", marginTop: 6 }}>Edit</button>
+                  )}
                 </div>
               );
             })}

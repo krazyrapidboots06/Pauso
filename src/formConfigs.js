@@ -514,21 +514,22 @@ export const FORM_CONFIGS = [
 // HELPER FUNCTIONS
 // ════════════════════════════════════════════════════════════════
 
-/** Get form config by ID */
-/** Get all forms (built-in + custom from data) */
+/** Get all forms (built-in + custom from data, custom overrides built-in by ID) */
 export const getAllForms = (data) => {
   const custom = (data?.customForms || []).map(f => ({ ...f, isCustom: true }));
-  return [...FORM_CONFIGS, ...custom];
+  const customIds = new Set(custom.map(f => f.id));
+  const builtinNotOverridden = FORM_CONFIGS.filter(f => !customIds.has(f.id));
+  return [...builtinNotOverridden, ...custom];
 };
 
-/** Get form config by ID — checks built-in first, then custom */
+/** Get form config by ID — checks custom first (override), then built-in */
 export const getFormConfig = (formId, data) => {
-  const builtin = FORM_CONFIGS.find(f => f.id === formId);
-  if (builtin) return builtin;
   if (data?.customForms) {
     const custom = data.customForms.find(f => f.id === formId);
     if (custom) return { ...custom, isCustom: true };
   }
+  const builtin = FORM_CONFIGS.find(f => f.id === formId);
+  if (builtin) return builtin;
   return null;
 };
 
