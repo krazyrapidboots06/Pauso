@@ -3,6 +3,7 @@ import { useState, useMemo } from "react";
 import { genId, downloadDataUrl, openDataUrlInNewTab, formatFileSize } from "./utils.js";
 import { formatCurrency } from "./utils.js";
 import { Icon, Badge, PagePanel, FileUpload } from "./components.jsx";
+import { withdrawStudent } from "./lib/student-withdrawal.js";
 
 const PhotoUpload = ({ photo, onChange }) => {
   const [uploading, setUploading] = useState(false);
@@ -218,21 +219,16 @@ export default function StudentsModule({ data, setData, onLog, embedded }) {
 
       // Auto-cancel unpaid fees when student is Withdrawn
       if (newStatus === "Withdrawn" && oldStatus !== "Withdrawn") {
-        const unpaidStatuses = ["Pending", "Overdue", "Partial"];
-        const unpaidFees = (data.fees || []).filter(f => f.studentId === studentId && unpaidStatuses.includes(f.status));
-        if (unpaidFees.length > 0) {
-          const cancelledTotal = unpaidFees.reduce((s, f) => s + (Number(f.amount || 0) - Number(f.paid || 0)), 0);
-          setData(d => ({
-            ...d,
-            students: d.students.map(s => s.id === studentId ? { ...s, ...studentBase } : s),
-            fees: (d.fees || []).map(f => f.studentId === studentId && unpaidStatuses.includes(f.status)
-              ? { ...f, status: "Cancelled", cancelledAt: new Date().toISOString().slice(0, 10), cancelReason: "Student withdrawn" }
-              : f)
-          }));
-          if (onLog) onLog("Student withdrawn — fees cancelled", `${studentName}: ${unpaidFees.length} fee(s) cancelled, outstanding ${cancelledTotal.toLocaleString()}`);
-          alert(`${studentName} marked as Withdrawn.\n\n${unpaidFees.length} unpaid fee(s) have been automatically cancelled (total outstanding: ${cancelledTotal.toLocaleString()}).\n\nPaid fees are not affected.`);
+        const { updatedData, cancelledCount, cancelledTotal } = withdrawStudent(data, studentId);
+        // Merge full form fields (studentBase) on top — preserves name edits etc.
+        setData({
+          ...updatedData,
+          students: updatedData.students.map(s => s.id === studentId ? { ...s, ...studentBase } : s),
+        });
+        if (cancelledCount > 0) {
+          if (onLog) onLog("Student withdrawn — fees cancelled", `${studentName}: ${cancelledCount} fee(s) cancelled, outstanding ${cancelledTotal.toLocaleString()}`);
+          alert(`${studentName} marked as Withdrawn.\n\n${cancelledCount} unpaid fee(s) have been automatically cancelled (total outstanding: ${cancelledTotal.toLocaleString()}).\n\nPaid fees are not affected.`);
         } else {
-          setData(d => ({ ...d, students: d.students.map(s => s.id === studentId ? { ...s, ...studentBase } : s) }));
           if (onLog) onLog("Student withdrawn", `${studentName} (no unpaid fees to cancel)`);
         }
       }
