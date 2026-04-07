@@ -3,6 +3,14 @@
 import { useState, useMemo } from "react";
 import ChartOfAccountsModule from "./ChartOfAccountsModule.jsx";
 import JournalEntryModule from "./JournalEntryModule.jsx";
+import {
+  ENTITY_CURRENCIES, ENTITY_NAMES, CURRENCY_SYMBOLS, FEE_EXCLUDED_STATUSES,
+  getEntityCurrency, getCurrencySymbol, formatEntityCurrency,
+  getJEEntityCode, getLineAccountCode, getFeeEntityCode, getStudentEntityCode,
+  isJEPosted, isJEPendingReconciliation,
+} from "./lib/accounting-helpers.js";
+import { computeBalanceSheet } from "./lib/balance-sheet.js";
+import { computeTrialBalance } from "./lib/trial-balance.js";
 
 // (Category → COA mapping now in JournalEntryModule.jsx)
 
@@ -51,71 +59,7 @@ const printReport = (title, subtitle, tableHtml) => {
   w.document.close();
 };
 
-// ═══════════════════════════════════════════════════
-//  ENTITY / CURRENCY HELPERS
-// ═══════════════════════════════════════════════════
-const ENTITY_CURRENCIES = { TH: "THB", HK: "HKD" };
-const ENTITY_NAMES = { TH: "ADVEX Thailand", HK: "ADVEX Hong Kong" };
-const CURRENCY_SYMBOLS = { THB: "฿", HKD: "HK$" };
-const FEE_EXCLUDED_STATUSES = ["Cancelled", "Written Off"]; // excluded from AR/Revenue accrual
-const getEntityCurrency = (entityCode) => ENTITY_CURRENCIES[entityCode] || "THB";
-const getCurrencySymbol = (currency) => CURRENCY_SYMBOLS[currency] || "฿";
-const formatEntityCurrency = (amount, currency) => {
-  const sym = getCurrencySymbol(currency);
-  return `${sym}${Number(amount || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-};
 
-// ═══════════════════════════════════════════════════
-//  SCHEMA HELPERS — backward-compat for mixed JE formats
-//  (supports both new `entity`/`accountCode` and old `billingEntityId`/`account`)
-// ═══════════════════════════════════════════════════
-
-// Resolve a JE's entity code ("TH" | "HK" | "all" | null)
-// New format: je.entity === "TH"|"HK"|"all"
-// Old format: je.billingEntityId === "BE-001" (look up via billingEntities → country)
-const getJEEntityCode = (je, billingEntities) => {
-  if (!je) return null;
-  if (je.entity === "all") return "all";
-  if (je.entity) return je.entity;
-  if (je.billingEntityId) {
-    const be = (billingEntities || []).find(e => e.id === je.billingEntityId);
-    return be?.country || null;
-  }
-  return null; // unassigned — treated as "all entities"
-};
-
-// Read a JE line's account code from either `accountCode` (new) or `account` (old)
-const getLineAccountCode = (line) => line?.accountCode || line?.account || "";
-
-// Resolve fee's entity code via fee → program → billingEntity → country
-const getFeeEntityCode = (fee, programs, billingEntities) => {
-  const prog = (programs || []).find(p => p.id === fee?.programId);
-  if (!prog) return null;
-  const be = (billingEntities || []).find(e => e.id === prog.billingEntityId);
-  return be?.country || null;
-};
-
-// Resolve student's entity code via student → program → billingEntity → country
-const getStudentEntityCode = (student, programs, billingEntities) => {
-  const progId = student?.programId || student?.enrollment?.programId;
-  if (!progId) return null;
-  const prog = (programs || []).find(p => p.id === progId);
-  if (!prog) return null;
-  const be = (billingEntities || []).find(e => e.id === prog.billingEntityId);
-  return be?.country || null;
-};
-
-// JE "Posted" filter — accepts explicit "Posted" AND backward-compat: no status field at all
-// (Rejects explicit Draft/Voided; accepts undefined/null/"Posted"/"SUCCESS")
-const isJEPosted = (je) => {
-  if (!je?.status) return true; // backward compat for JEs without status field
-  return je.status === "Posted" || je.status === "SUCCESS";
-};
-
-// Check if a JE is pending FX reconciliation (from Airwallex webhook)
-const isJEPendingReconciliation = (je) => {
-  return je?.pendingReconciliation === true;
-};
 
 const EntitySelector = ({ entity, setEntity, billingEntities, consolidated }) => (
   <div style={{ display: "flex", gap: 4, alignItems: "center" }}>
@@ -137,87 +81,7 @@ const BalanceSheetTab = ({ data }) => {
   const activeCurrency = entity === "consolidated" ? consolCurrency : getEntityCurrency(entity);
   const fmtC = (amount) => formatEntityCurrency(amount, activeCurrency);
 
-  const sheet = useMemo(() => {
-    const fees = data.fees || [];
-    const je = (data.journalEntries || []).filter(e => isJEPosted(e) && e.date <= asOfDate);
-    const coa = data.chartOfAccounts || [];
-
-    // Entity filter — resolves through billingEntities relationships (backward compat)
-    const filterJEByEntity = (items) => {
-      if (entity === "consolidated") return items;
-      return items.filter(item => {
-        const code = getJEEntityCode(item, data.billingEntities);
-        return code === "all" || code === entity || code === null; // null = unassigned, include as fallback
-      });
-    };
-    const filterFeesByEntity = (items) => {
-      if (entity === "consolidated") return items;
-      return items.filter(fee => {
-        const code = getFeeEntityCode(fee, data.programs, data.billingEntities);
-        return code === entity || code === null;
-      });
-    };
-
-    const filteredJE = filterJEByEntity(je);
-    const filteredFees = filterFeesByEntity(fees).filter(f => !FEE_EXCLUDED_STATUSES.includes(f.status));
-
-    // Build account balances from journal entry lines
-    const acctBalances = {};
-    filteredJE.forEach(entry => {
-      (entry.lines || []).forEach(line => {
-        const code = getLineAccountCode(line);
-        if (!code) return;
-        if (!acctBalances[code]) acctBalances[code] = { debit: 0, credit: 0 };
-        acctBalances[code].debit += Number(line.debit || 0);
-        acctBalances[code].credit += Number(line.credit || 0);
-      });
-    });
-
-    // Get balance for an account code (normal balance direction)
-    const getBalance = (code) => {
-      const b = acctBalances[code];
-      if (!b) return 0;
-      const acct = coa.find(a => a.code === code);
-      const type = acct?.type || "Asset";
-      // Assets & Expenses: Debit-normal → balance = debit - credit
-      // Liabilities, Equity, Revenue: Credit-normal → balance = credit - debit
-      if (type === "Asset" || type === "Expense") return b.debit - b.credit;
-      return b.credit - b.debit;
-    };
-
-    // Sum balances by account type
-    const sumByType = (type) => {
-      return coa.filter(a => a.type === type && a.status === "Active").reduce((s, a) => s + getBalance(a.code), 0);
-    };
-
-    // Specific named balances
-    const cash = getBalance("1000"); // Cash & Bank
-    const ar = filteredFees.reduce((s, f) => s + Math.max(0, Number(f.amount || 0) - Number(f.paid || 0)), 0); // AR from fees (more accurate)
-    const otherAssets = sumByType("Asset") - cash - ar; // remaining assets
-    const totalAssets = cash + ar + (otherAssets > 0 ? otherAssets : 0);
-
-    const ap = getBalance("2000");
-    const deferredRevenue = getBalance("2100");
-    const commissionPayable = getBalance("2200");
-    const otherLiabilities = sumByType("Liability") - ap - deferredRevenue - commissionPayable;
-    const totalLiabilities = ap + deferredRevenue + commissionPayable + (otherLiabilities > 0 ? otherLiabilities : 0);
-
-    const ownerEquity = getBalance("3000");
-
-    // Fee Revenue Accrual: AR from fees is on the Assets side, so we must recognize
-    // matching Revenue on the Equity side (accrual basis: revenue recognized when invoiced).
-    // Paid fees already have Revenue via transaction→JE, so only the UNPAID portion (= AR) is accrued here.
-    const feeRevenueAccrual = ar;
-
-    const jeRevenue = sumByType("Revenue");
-    const jeExpense = sumByType("Expense");
-    const totalRevenue = jeRevenue + feeRevenueAccrual;
-    const totalExpense = jeExpense;
-    const retainedEarnings = totalRevenue - totalExpense; // P&L → equity
-    const totalEquity = ownerEquity + retainedEarnings;
-
-    return { cash, ar, otherAssets, totalAssets, ap, deferredRevenue, commissionPayable, otherLiabilities, totalLiabilities, ownerEquity, retainedEarnings, totalEquity, totalRevenue, totalExpense, feeRevenueAccrual };
-  }, [data, asOfDate, entity]);
+  const sheet = useMemo(() => computeBalanceSheet(data, asOfDate, entity), [data, asOfDate, entity]);
 
   const Row = ({ label, amount, bold, indent, color }) => (
     <div style={{ display: "flex", justifyContent: "space-between", padding: "7px 0", borderBottom: "1px solid var(--border-soft)", fontSize: 13, fontWeight: bold ? 700 : 400, paddingLeft: indent ? 20 : 0, color: color || "inherit" }}>
@@ -758,45 +622,7 @@ const TrialBalanceTab = ({ data }) => {
   const activeCurrency = getEntityCurrency(entity === "consolidated" ? "TH" : entity);
   const fmtC = (amount) => formatEntityCurrency(amount, activeCurrency);
 
-  const tb = useMemo(() => {
-    const je = (data.journalEntries || []).filter(e => {
-      if (!isJEPosted(e)) return false;
-      if (e.date < fromDate || e.date > toDate) return false;
-      if (entity === "consolidated") return true;
-      const code = getJEEntityCode(e, data.billingEntities);
-      return code === "all" || code === entity || code === null;
-    });
-    const coa = data.chartOfAccounts || [];
-
-    // Accumulate debits/credits per account code
-    const accts = {};
-    je.forEach(entry => {
-      (entry.lines || []).forEach(line => {
-        const code = getLineAccountCode(line);
-        if (!code) return;
-        if (!accts[code]) accts[code] = { debit: 0, credit: 0 };
-        accts[code].debit += Number(line.debit || 0);
-        accts[code].credit += Number(line.credit || 0);
-      });
-    });
-
-    // Build rows sorted by code, with COA metadata
-    const rows = Object.entries(accts)
-      .map(([code, totals]) => {
-        const account = coa.find(a => a.code === code) || { code, name: code, type: "Unknown" };
-        const isDebitNormal = account.type === "Asset" || account.type === "Expense";
-        const balance = isDebitNormal ? totals.debit - totals.credit : totals.credit - totals.debit;
-        return { ...account, ...totals, balance, isDebitNormal };
-      })
-      .filter(r => r.debit > 0 || r.credit > 0)
-      .sort((a, b) => a.code.localeCompare(b.code));
-
-    const totalDebit = rows.reduce((s, r) => s + r.debit, 0);
-    const totalCredit = rows.reduce((s, r) => s + r.credit, 0);
-    const balanced = Math.abs(totalDebit - totalCredit) < 0.01;
-
-    return { rows, totalDebit, totalCredit, balanced, entryCount: je.length };
-  }, [data, entity, fromDate, toDate]);
+  const tb = useMemo(() => computeTrialBalance(data, entity, fromDate, toDate), [data, entity, fromDate, toDate]);
 
   const TYPE_COLORS = { Asset: "#378ADD", Liability: "#E24B4A", Equity: "#7F77DD", Revenue: "#1D9E75", Expense: "#BA7517", Unknown: "#94A3B8" };
 
