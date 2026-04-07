@@ -1,6 +1,7 @@
 // utils.js — Shared utility functions for ADVEX SMS
 
-export const genId = (prefix) => `${prefix}-${String(Date.now()).slice(-4)}${Math.random().toString(36).slice(2,5).toUpperCase()}`;
+// genId lives in lib/id.js (browser+Node safe). Re-exported here for backward compat.
+export { genId } from "./lib/id.js";
 
 export const formatCurrency = (n) => "\u0E3F" + Number(n).toLocaleString();
 
