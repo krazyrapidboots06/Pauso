@@ -119,7 +119,7 @@ async function handleEvent(event, data) {
       }]);
       return;
     }
-    await replyMessage(event.replyToken, [textMsg("\u{1f914} I didn't understand that.\n\nType \"help\" to see available commands.\n\n\u{1f4de} For urgent inquiries:\nadmission@advex.ac.th")]);
+    // No auto-reply for unrecognized messages
   }
 }
 
