@@ -113,23 +113,53 @@ export default function ApplicationsModule({ data, setData, onEmail, embedded })
 
   const convertToStudent = () => {
     const app = selected;
-
-    // Email uniqueness check before converting
-    if (app.email) {
-      const conflict = findStudentByEmail(data.students, app.email);
-      if (conflict) {
-        alert(`Cannot convert: email ${app.email} is already used by ${conflict.firstName} ${conflict.lastName} (${conflict.id}). Each student must have a unique email address.`);
-        return;
-      }
-    }
-
     const prog = data.programs.find(p => p.id === app.programId || p.name === app.programName) || data.programs[0];
     const agency = app.agencyName ? data.agencies.find(a => a.name.toLowerCase().includes(app.agencyName.toLowerCase())) : null;
-    const studentId = genId("STU");
     const enrollId = genId("ENR");
     const now = new Date().toISOString().slice(0,10);
     const fp = app.feePlan || feePlan;
     const progName = prog?.name || "Program";
+
+    // Check if email already belongs to an existing student
+    const existing = app.email ? findStudentByEmail(data.students, app.email) : null;
+
+    if (existing) {
+      const addEnrollment = confirm(
+        `This email (${app.email}) already belongs to ${existing.firstName} ${existing.lastName} (${existing.id}).\n\n` +
+        `Would you like to add a new enrollment (${progName}) to this existing student instead of creating a new one?\n\n` +
+        `Click OK to add enrollment, or Cancel to abort.`
+      );
+      if (!addEnrollment) return;
+
+      const existingId = existing.id;
+      const newEnrollment = { id: enrollId, programId: prog?.id || "", intake: app.intake || "", status: "Active", enrollDate: now };
+      const newFees = [];
+      if (Number(fp.applicationFee) > 0) {
+        newFees.push({ id: genId("FEE"), studentId: existingId, enrollmentId: enrollId, programId: prog?.id||"", description: `Application Fee — ${progName}`, amount: Number(fp.applicationFee), paid: 0, dueDate: now, paidDate: null, status: "Pending", method: null, receipt: null });
+      }
+      (fp.installments||[]).forEach((inst,i) => {
+        if (!Number(inst.amount)) return;
+        const hasPaid = !!inst.evidenceFile;
+        newFees.push({ id: genId("FEE"), studentId: existingId, enrollmentId: enrollId, programId: prog?.id||"", description: `Installment ${i+1} — ${progName}`, amount: Number(inst.amount), paid: hasPaid ? Number(inst.amount) : 0, dueDate: inst.dueDate||"", paidDate: hasPaid ? now : null, status: hasPaid ? "Paid" : "Pending", method: hasPaid ? "Evidence" : null, receipt: inst.evidenceFile || null });
+      });
+
+      setData(d => ({
+        ...d,
+        students: d.students.map(s => s.id === existingId
+          ? { ...s, enrollments: [...(s.enrollments || []), newEnrollment] }
+          : s
+        ),
+        fees: [...(d.fees||[]), ...newFees],
+        applications: (d.applications||[]).map(a => a.id === app.id ? { ...a, status: "converted", convertedStudentId: existingId } : a),
+      }));
+      setModal(null);
+      alert(`\u2713 New enrollment (${progName}) added to existing student: ${existing.firstName} ${existing.lastName} (${existingId}) \u00b7 ${newFees.length} fee record(s) added`);
+      if (onEmail) onEmail("status_changed", { ...app, status: "converted" }, {});
+      return;
+    }
+
+    // New student — no email conflict
+    const studentId = genId("STU");
 
     const newStudent = {
       id: studentId,
