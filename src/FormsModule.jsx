@@ -10,6 +10,7 @@
 
 import { useState, useMemo, useCallback } from "react";
 import { FORM_CONFIGS, FORM_STATUSES, FORM_CATEGORIES, getFormConfig, getAllForms } from "./formConfigs";
+import { findStudentByEmail } from "./utils.js";
 import DynamicForm from "./DynamicForm";
 import FormBuilder from "./FormBuilder";
 
@@ -105,6 +106,15 @@ const SubmissionDetail = ({ submission, data, setData, saveData, user, onClose }
   const convertToStudent = async () => {
     if (!confirm("Convert this application to a student record?")) return;
     const d = submission.data;
+
+    // Email uniqueness check
+    if (d.email) {
+      const conflict = findStudentByEmail(data.students, d.email);
+      if (conflict) {
+        alert(`Cannot convert: email ${d.email} is already used by ${conflict.firstName || conflict.name} ${conflict.lastName || ""} (${conflict.id}). Each student must have a unique email address.`);
+        return;
+      }
+    }
     const updated = { ...data };
     const newStudent = {
       id: `STU-${Date.now().toString(36).toUpperCase()}`,

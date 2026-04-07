@@ -5,6 +5,19 @@ export { genId } from "./lib/id.js";
 
 export const formatCurrency = (n) => "\u0E3F" + Number(n).toLocaleString();
 
+// Check if an email is already used by another student.
+// Returns the conflicting student or null if email is available.
+// excludeId: skip this student (for edit mode)
+export const findStudentByEmail = (students, email, excludeId) => {
+  if (!email || !email.trim()) return null;
+  const emailLc = email.trim().toLowerCase();
+  return (students || []).find(s => {
+    if (excludeId && s.id === excludeId) return false;
+    const emails = [s.email, s.personalEmail, s.schoolEmail].filter(Boolean).map(e => e.toLowerCase());
+    return emails.includes(emailLc);
+  }) || null;
+};
+
 // Human-readable file size (e.g. "3.2 MB")
 export const formatFileSize = (bytes) => {
   if (!bytes && bytes !== 0) return "—";

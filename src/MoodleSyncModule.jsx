@@ -1,7 +1,7 @@
 // MoodleSyncModule.jsx — Moodle integration & grade sync
 // Extracted from App.jsx
 import { useState } from "react";
-import { genId } from "./utils.js";
+import { genId, findStudentByEmail } from "./utils.js";
 import { Badge } from "./components.jsx";
 
 export default function MoodleSyncModule({ data, setData, embedded }) {
@@ -503,6 +503,12 @@ export default function MoodleSyncModule({ data, setData, embedded }) {
                 disabled={!importPreview.some(r=>r.selected)}
                 onClick={()=>{
                   const toImport=importPreview.filter(r=>r.selected&&!r.alreadyInIMS);
+                  // Check for duplicate emails
+                  const dupes = toImport.filter(r => r.email && findStudentByEmail(data.students, r.email));
+                  if (dupes.length > 0) {
+                    alert(`Cannot import: ${dupes.length} student(s) have email(s) already in use:\n${dupes.map(r => `${r.firstname} ${r.lastname} (${r.email})`).join("\n")}\n\nPlease deselect them and try again.`);
+                    return;
+                  }
                   setData(d=>{
                     const newStudents=toImport.map(r=>({
                       id:genId("STU"),

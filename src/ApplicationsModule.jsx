@@ -1,7 +1,7 @@
 // ApplicationsModule.jsx — Admin application review & management
 // Extracted from App.jsx — self-contained module
 import { useState } from "react";
-import { genId, downloadDataUrl, openDataUrlInNewTab } from "./utils.js";
+import { genId, downloadDataUrl, openDataUrlInNewTab, findStudentByEmail } from "./utils.js";
 import { Icon } from "./components.jsx";
 
 // Forms sync goes through server-side Netlify Function
@@ -113,6 +113,16 @@ export default function ApplicationsModule({ data, setData, onEmail, embedded })
 
   const convertToStudent = () => {
     const app = selected;
+
+    // Email uniqueness check before converting
+    if (app.email) {
+      const conflict = findStudentByEmail(data.students, app.email);
+      if (conflict) {
+        alert(`Cannot convert: email ${app.email} is already used by ${conflict.firstName} ${conflict.lastName} (${conflict.id}). Each student must have a unique email address.`);
+        return;
+      }
+    }
+
     const prog = data.programs.find(p => p.id === app.programId || p.name === app.programName) || data.programs[0];
     const agency = app.agencyName ? data.agencies.find(a => a.name.toLowerCase().includes(app.agencyName.toLowerCase())) : null;
     const studentId = genId("STU");

@@ -1,6 +1,6 @@
 // StudentsModule.jsx — Student management (CRUD, profiles, documents)
 import { useState, useMemo } from "react";
-import { genId, downloadDataUrl, openDataUrlInNewTab, formatFileSize } from "./utils.js";
+import { genId, downloadDataUrl, openDataUrlInNewTab, formatFileSize, findStudentByEmail } from "./utils.js";
 import { formatCurrency } from "./utils.js";
 import { Icon, Badge, PagePanel, FileUpload } from "./components.jsx";
 import { withdrawStudent } from "./lib/student-withdrawal.js";
@@ -194,6 +194,19 @@ export default function StudentsModule({ data, setData, onLog, embedded }) {
     const enrollments = (form.enrollments||[]).filter(e => e.programId);
     const primaryEnr = enrollments[0] || {};
     const studentBase = { ...studentFields, enrollments, programId: primaryEnr.programId||"", intake: primaryEnr.intake||"" };
+
+    // Email uniqueness check
+    const excludeId = modal === "edit" ? selected?.id : null;
+    for (const emailField of [form.email, form.schoolEmail]) {
+      if (emailField && emailField.trim()) {
+        const conflict = findStudentByEmail(data.students, emailField, excludeId);
+        if (conflict) {
+          alert(`This email (${emailField}) is already used by ${conflict.firstName} ${conflict.lastName} (${conflict.id}). Each student must have a unique email address.`);
+          return;
+        }
+      }
+    }
+
     if (modal === "add") {
       const studentId = genId("STU");
       const student = { ...studentBase, id: studentId, enrollDate: primaryEnr.enrollDate||new Date().toISOString().slice(0,10) };

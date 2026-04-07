@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { genId } from "./utils.js";
+import { genId, findStudentByEmail } from "./utils.js";
 import { Icon, Badge, PagePanel } from "./components.jsx";
 
 const ApprovalQueue = ({ data, setData, onLog, embedded }) => {
@@ -13,6 +13,15 @@ const ApprovalQueue = ({ data, setData, onLog, embedded }) => {
   const openReview = (item, action) => { setSelected({...item, action}); setRejectNote(""); setModal("review"); };
 
   const confirm = (action) => {
+    // Email uniqueness check before approving student
+    if (action === "approved" && selected.type === "student" && selected.studentData?.email) {
+      const conflict = findStudentByEmail(data.students, selected.studentData.email);
+      if (conflict) {
+        alert(`Cannot approve: email ${selected.studentData.email} is already used by ${conflict.firstName} ${conflict.lastName} (${conflict.id}). Each student must have a unique email address.`);
+        return;
+      }
+    }
+
     const now = new Date().toISOString().slice(0,10);
     setData(d => {
       let newQueue = (d.approvalQueue||[]).map(q => q.id === selected.id ? { ...q, status: action, reviewNotes: rejectNote, reviewedAt: now } : q);
