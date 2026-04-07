@@ -11,18 +11,7 @@ const TODAY = "2026-04-30";
 const FROM = "2026-01-01";
 
 describe("INTEGRATION — full happy path: fee → invoice → payment → revenue", () => {
-  it("BUG: Balance Sheet is OFF when fee_assigned JE exists alongside Pending fee", () => {
-    // ⚠️ This test documents bug #1 in FINDINGS.md (double-counting accrual).
-    // When createAutoJE('fee_assigned') runs, it books AR and Deferred Revenue.
-    // But computeBalanceSheet ALSO accrues `feeRevenueAccrual = ar` into Retained Earnings,
-    // even though that AR is already represented in the JE (on both sides).
-    // Result: Liabilities + Equity is INFLATED by the AR amount.
-    //
-    // Expected balanced behavior:    Assets == L + E
-    // Current broken behavior:       Assets + AR == L + E   (off by AR amount)
-    //
-    // When the bug is fixed in src/AccountingModule.jsx, change this test back to:
-    //    expect(sheet.totalAssets).toBeCloseTo(sheet.totalLiabilities + sheet.totalEquity, 2);
+  it("Balance Sheet is balanced when fee_assigned JE exists alongside Pending fee", () => {
     let data = makeBaseData();
     const fee = makeFee({ id: "FEE-INT-1", amount: 100000, status: "Pending" });
     data = { ...data, fees: [fee] };
@@ -30,9 +19,10 @@ describe("INTEGRATION — full happy path: fee → invoice → payment → reven
     data = createAutoJE(data, "fee_assigned", { fee, amount: 100000 });
     const sheet = computeBalanceSheet(data, TODAY, "TH");
 
-    // BUG: equation is off by exactly the AR (double-counted)
-    const diff = (sheet.totalLiabilities + sheet.totalEquity) - sheet.totalAssets;
-    expect(diff).toBe(100000); // == AR. When fixed, this should be 0.
+    expect(sheet.totalAssets).toBeCloseTo(sheet.totalLiabilities + sheet.totalEquity, 2);
+    expect(sheet.ar).toBe(100000);
+    expect(sheet.deferredRevenue).toBe(100000);
+    expect(sheet.feeRevenueAccrual).toBe(0);
   });
 
   it("Balance Sheet IS balanced after full lifecycle (fee_assigned + payment + revenue)", () => {

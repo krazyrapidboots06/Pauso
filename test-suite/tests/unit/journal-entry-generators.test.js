@@ -231,3 +231,64 @@ describe("migrateTransactionsToJournalEntries", () => {
     expect(result.journalEntries[1].lines[0].accountCode).toBe("5900"); // Other Expense
   });
 });
+
+describe("createAutoJE — dual schema fields (Bug #2 fix)", () => {
+  it("writes both entity AND billingEntityId on JE level", () => {
+    const data = makeBaseData();
+    const fee = makeFee({ amount: 1000 });
+    const result = createAutoJE(data, "fee_assigned", { fee, amount: 1000 });
+    const je = result.journalEntries[0];
+    expect(je.entity).toBe("TH");
+    expect(je.billingEntityId).toBeDefined();
+    expect(je.billingEntityId).not.toBe("");
+  });
+
+  it("writes both accountCode AND account on every line", () => {
+    const data = makeBaseData();
+    const fee = makeFee({ amount: 5000 });
+    const result = createAutoJE(data, "fee_assigned", { fee, amount: 5000 });
+    const je = result.journalEntries[0];
+    je.lines.forEach(line => {
+      expect(line.accountCode).toBeDefined();
+      expect(line.account).toBe(line.accountCode);
+    });
+  });
+
+  it("payment JEs also have dual schema", () => {
+    const data = makeBaseData();
+    const fee = makeFee({ paidDate: "2026-04-07" });
+    const result = createAutoJE(data, "payment", { fee, amount: 5000 });
+    result.journalEntries.forEach(je => {
+      expect(je.billingEntityId).toBeDefined();
+      je.lines.forEach(line => {
+        expect(line.account).toBe(line.accountCode);
+      });
+    });
+  });
+
+  it("reversal JEs also have dual schema", () => {
+    const data = makeBaseData();
+    const fee = makeFee();
+    const result = createAutoJE(data, "reversal", { fee, amount: 5000 });
+    result.journalEntries.forEach(je => {
+      expect(je.billingEntityId).toBeDefined();
+      je.lines.forEach(line => {
+        expect(line.account).toBe(line.accountCode);
+      });
+    });
+  });
+
+  it("migrateTransactions also writes dual schema", () => {
+    const data = makeBaseData({
+      transactions: [
+        { id: "TXN-DS", type: "Income", category: "Tuition", amount: 1000, date: "2026-04-01", entity: "TH" },
+      ],
+    });
+    const result = migrateTransactionsToJournalEntries(data);
+    const je = result.journalEntries[0];
+    expect(je.billingEntityId).toBeDefined();
+    je.lines.forEach(line => {
+      expect(line.account).toBe(line.accountCode);
+    });
+  });
+});
