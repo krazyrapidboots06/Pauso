@@ -25,7 +25,7 @@ async function pushMessage(userId, text) {
 }
 async function validateSession(email, token) {
   if (!email || !token) return false;
-  const key = `paysession-${btoa(email).replace(/[+/=]/g, c => ({ "+": "-", "/": "_", "=": "" })[c])}`;
+  const key = `paysession-${Buffer.from(email).toString("base64").replace(/[+/=]/g, c => ({ "+": "-", "/": "_", "=": "" })[c])}`;
   try {
     const res = await fetch(blobURL(DATA_STORE, key), { headers: { Authorization: `Bearer ${NETLIFY_TOKEN}` } });
     if (!res.ok) return false;
