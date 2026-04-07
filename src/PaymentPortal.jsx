@@ -1,5 +1,5 @@
 // PaymentPortal.jsx — Public tuition payment portal
-// Flow: Email → OTP → Identity → Fee Dashboard → Pay (Card via Stripe Checkout OR Bank Transfer slip upload)
+// Flow: Email → OTP → Fee Dashboard → Pay (Card via Stripe Checkout OR Bank Transfer slip upload)
 // Rendered by App.jsx when URL contains ?pay=1 (no login required)
 
 import { useState, useEffect, useRef } from "react";
@@ -32,7 +32,7 @@ const fmtCur = (amount, currency = "THB") => {
 
 export default function PaymentPortal({ logoSrc }) {
   // ── Flow state ──
-  const [step, setStep] = useState("email"); // email | otp | identity | dashboard | pay-method | bank-form | success | pending-sent | error
+  const [step, setStep] = useState("email"); // email | otp | dashboard | pay-method | bank-form | success | pending-sent | error
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -41,10 +41,6 @@ export default function PaymentPortal({ logoSrc }) {
   const [email, setEmail] = useState("");
   const [otpCode, setOtpCode] = useState("");
   const [sessionToken, setSessionToken] = useState("");
-
-  // ── Identity ──
-  const [firstName, setFirstName] = useState("");
-  const [lastName, setLastName] = useState("");
 
   // ── Loaded data ──
   const [student, setStudent] = useState(null);
@@ -151,20 +147,18 @@ export default function PaymentPortal({ logoSrc }) {
       const data = await res.json();
       if (!data.ok) throw new Error(data.error || "Invalid code");
       setSessionToken(data.sessionToken);
-      setStep("identity");
       setNotice("");
-    } catch (e) { setError(e.message); }
-    finally { setBusy(false); }
+      await doLookup(data.sessionToken);
+    } catch (e) { setError(e.message); setBusy(false); }
   };
 
-  const lookupStudent = async () => {
-    if (!firstName.trim() || !lastName.trim()) { setError("Please enter both first and last name"); return; }
+  const doLookup = async (token) => {
     setBusy(true); setError("");
     try {
       const res = await fetch(PAYMENT_PORTAL_URL, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "lookup", email, sessionToken, firstName, lastName }),
+        body: JSON.stringify({ action: "lookup", email, sessionToken: token || sessionToken }),
       });
       const data = await res.json();
       if (!res.ok || !data.ok) throw new Error(data.error || "Lookup failed");
@@ -356,9 +350,9 @@ export default function PaymentPortal({ logoSrc }) {
         {/* ── STEP 1: EMAIL ── */}
         {step === "email" && (
           <div style={card}>
-            {stepBadge(1, 4, "Email Verification")}
+            {stepBadge(1, 3, "Email Verification")}
             <h2 style={title}>💳 Pay Tuition Fee</h2>
-            <p style={subtitle}>Enter your registered email address. We'll send you a 6-digit verification code.</p>
+            <p style={subtitle}>Enter the email address registered in your student record. We'll send you a 6-digit verification code.</p>
             {error && <div style={errorBox}>{error}</div>}
             <label style={label}>Email Address</label>
             <input
@@ -383,7 +377,7 @@ export default function PaymentPortal({ logoSrc }) {
         {/* ── STEP 2: OTP ── */}
         {step === "otp" && (
           <div style={card}>
-            {stepBadge(2, 4, "Enter Code")}
+            {stepBadge(2, 3, "Enter Code")}
             <h2 style={title}>Check Your Email</h2>
             <p style={subtitle}>We sent a 6-digit code to <strong style={{ color: C.text }}>{email}</strong>. Valid for 10 minutes.</p>
             {notice && <div style={noticeBox}>{notice}</div>}
@@ -412,38 +406,22 @@ export default function PaymentPortal({ logoSrc }) {
           </div>
         )}
 
-        {/* ── STEP 3: IDENTITY ── */}
-        {step === "identity" && (
-          <div style={card}>
-            {stepBadge(3, 4, "Confirm Identity")}
-            <h2 style={title}>Confirm Your Identity</h2>
-            <p style={subtitle}>Please enter your name exactly as it appears on your student record.</p>
-            {error && <div style={errorBox}>{error}</div>}
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
-              <div>
-                <label style={label}>First Name</label>
-                <input value={firstName} onChange={e => setFirstName(e.target.value)} style={input} autoFocus />
-              </div>
-              <div>
-                <label style={label}>Last Name</label>
-                <input value={lastName} onChange={e => setLastName(e.target.value)} onKeyDown={e => e.key === "Enter" && lookupStudent()} style={input} />
-              </div>
-            </div>
-            <div style={{ height: 20 }} />
-            <button onClick={lookupStudent} disabled={busy} style={{ ...btnPrimary, opacity: busy ? 0.6 : 1 }}>
-              {busy ? "Looking up..." : "Continue →"}
-            </button>
-          </div>
-        )}
-
-        {/* ── STEP 4: DASHBOARD ── */}
+        {/* ── STEP 3: DASHBOARD ── */}
         {step === "dashboard" && student && (
           <div style={dashCard}>
-            {stepBadge(4, 4, "Select & Pay")}
-            <div style={{ background: C.navy, borderRadius: 12, padding: "20px 24px", margin: "0 0 24px", color: "#fff" }}>
-              <div style={{ fontSize: 11, color: C.gold, textTransform: "uppercase", fontWeight: 600, letterSpacing: ".5px" }}>Student Record</div>
+            {stepBadge(3, 3, "Select & Pay")}
+            <div style={{ background: C.navy, borderRadius: 12, padding: "20px 24px", margin: "0 0 16px", color: "#fff" }}>
+              <div style={{ fontSize: 11, color: C.gold, textTransform: "uppercase", fontWeight: 600, letterSpacing: ".5px" }}>Paying for</div>
               <div style={{ fontSize: 22, fontWeight: 700, margin: "4px 0 2px" }}>{student.firstName} {student.lastName}</div>
               <div style={{ fontSize: 12, color: "rgba(255,255,255,.65)" }}>ID: {student.id} · {student.email}</div>
+            </div>
+
+            <div style={{ background: "#FEF3C7", border: "1px solid #FCD34D", borderRadius: 10, padding: "12px 16px", marginBottom: 20, display: "flex", alignItems: "flex-start", gap: 10 }}>
+              <span style={{ fontSize: 16, lineHeight: 1 }}>{"⚠"}</span>
+              <div style={{ fontSize: 12, color: "#92400E", lineHeight: 1.5 }}>
+                <strong>Important:</strong> This payment will only be applied to <strong>{student.firstName} {student.lastName}</strong>'s account.
+                If you intend to pay for a different student, please go back and use their registered email address instead.
+              </div>
             </div>
 
             {error && <div style={errorBox}>{error}</div>}
