@@ -27,7 +27,7 @@ async function validateSession(email, token) {
   if (!email || !token) return false;
   const key = `paysession-${Buffer.from(email.toLowerCase()).toString("base64url")}`;
   try {
-    const res = await fetch(blobURL(DATA_STORE, key), { headers: { Authorization: `Bearer ${NETLIFY_TOKEN}` } });
+    const res = await fetch(blobURL("sms-otp", key), { headers: { Authorization: `Bearer ${NETLIFY_TOKEN}` } });
     if (!res.ok) return false;
     const session = await res.json();
     return session.token === token && Date.now() <= session.expiresAt;
