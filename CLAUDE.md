@@ -104,6 +104,21 @@ Enforced at all 6 entry points via `findStudentByEmail()` in `utils.js`:
 - Use static named imports, NOT dynamic `import()` at module level
 - Surgical edits to large JSX files: prefer unique surrounding context strings over line numbers
 
+## LINE OA Integration
+LINE Official Account @advex connected via Messaging API. Env vars: `ADVEXLINE_CHANNEL_SECRET`, `ADVEXLINE_CHANNEL_ACCESS_TOKEN`.
+
+Files:
+- `netlify/functions/line-webhook.mjs` — Webhook handler (follow, message, unfollow)
+- `netlify/functions/line-notify.mjs` — Scheduled daily 05:00 ICT fee reminders
+- `netlify/functions/line-link.mjs` — Account linking (saves lineUserId to student record)
+- `src/LineLinkPage.jsx` — Public page for linking LINE (?line-link=userId)
+
+Bot commands: `link`, `unlink`, `status`/`fees`, `help`
+
+Student record fields: `lineUserId`, `lineDisplayName`, `lineLinkedAt`
+
+Session validation uses blob store `sms-otp` (same as payment portal), NOT `advex-sms`.
+
 ## Current state (as of Apr 7, 2026)
 - Production live since Apr 5
 - All 4 accounting phases complete (COA, JE, Balance Sheet, Period Closing, Financial Summary)
@@ -114,8 +129,12 @@ Enforced at all 6 entry points via `findStudentByEmail()` in `utils.js`:
 - Form Builder: built-in templates now editable (override via customForms)
 - Landing page: Student Application hero + Services/Academic/Requests/Support sections
 - Email uniqueness enforced across all student creation points
+- LINE OA integration: webhook + account linking + scheduled fee reminders
 
 ## Future setup tasks
+
+### LINE AI Chatbot (Phase 2)
+Add Claude API-powered auto-reply for complex student questions. Use Haiku model for cost efficiency (~0.03-0.10 THB/message). Keyword-based replies for FAQ (free), AI for complex queries only. Estimated cost: 300-900 THB/month for 100 students.
 
 ### Switch from PAT to SSH key for git auth
 Currently using GitHub Personal Access Token (classic, repo scope, 90-day expiry) stored in macOS keychain via `credential.helper osxkeychain`. Token expires every 90 days, requiring manual regeneration.
