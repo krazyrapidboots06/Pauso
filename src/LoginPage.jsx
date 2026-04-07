@@ -29,7 +29,7 @@ const FORM_SECTIONS = [
     color: "#D4B060",
     cols: 2,
     items: [
-      { id: "student-application", icon: "🎓", label: "Student Application", sub: "Start your enrollment journey", accent: "rgba(52,211,153,.12)", border: "rgba(52,211,153,.3)", action: "apply" },
+      { id: "pay-tuition", icon: "💳", label: "Pay Tuition Fee", sub: "Secure online payment portal", accent: "rgba(184,148,62,.1)", border: "rgba(184,148,62,.25)", action: "pay" },
       { id: "supporting-docs", icon: "📂", label: "Submit Supporting Documents", sub: "Add docs to your application", accent: "rgba(252,211,77,.06)", border: "rgba(252,211,77,.18)", action: "docs" },
       { id: "instructor-application", icon: "👨‍🏫", label: "Instructor Application", sub: "Join our teaching team" },
       { id: "partner-application", icon: "🤝", label: "Partner Application", sub: "Become a partner" },
@@ -248,24 +248,24 @@ export default function LoginPage({ onLogin, onPasswordLogin, loading, programs,
             </div>
           </div>
 
-          {/* ── Pay Tuition Hero ── */}
+          {/* ── Student Application Hero ── */}
           <div
-            onClick={()=>{ window.location.href="/?pay=1"; }}
+            onClick={()=>setShowApply(true)}
             style={{
-              background:"linear-gradient(135deg, rgba(184,148,62,.2), rgba(184,148,62,.08))",
-              border:`1px solid ${C.borderGold}`,
+              background:"linear-gradient(135deg, rgba(52,211,153,.2), rgba(52,211,153,.08))",
+              border:"1px solid rgba(52,211,153,.3)",
               borderRadius:11, padding:"14px 18px", marginBottom:18,
               cursor:"pointer", display:"flex", alignItems:"center", gap:14,
               transition:"background .2s",
             }}
-            onMouseOver={e=>e.currentTarget.style.background="linear-gradient(135deg, rgba(184,148,62,.3), rgba(184,148,62,.12))"}
-            onMouseOut={e=>e.currentTarget.style.background="linear-gradient(135deg, rgba(184,148,62,.2), rgba(184,148,62,.08))"}>
-            <span style={{fontSize:"1.6rem"}}>💳</span>
+            onMouseOver={e=>e.currentTarget.style.background="linear-gradient(135deg, rgba(52,211,153,.3), rgba(52,211,153,.14))"}
+            onMouseOut={e=>e.currentTarget.style.background="linear-gradient(135deg, rgba(52,211,153,.2), rgba(52,211,153,.08))"}>
+            <span style={{fontSize:"1.6rem"}}>🎓</span>
             <div style={{flex:1}}>
-              <div style={{color:C.goldLight,fontSize:".95rem",fontWeight:600}}>Pay Tuition Fee</div>
-              <div style={{color:"rgba(255,255,255,.4)",fontSize:".72rem",marginTop:2}}>Secure online payment portal</div>
+              <div style={{color:"#6EE7B7",fontSize:".95rem",fontWeight:600}}>Student Application</div>
+              <div style={{color:"rgba(255,255,255,.4)",fontSize:".72rem",marginTop:2}}>Start your enrollment journey</div>
             </div>
-            <span style={{color:C.goldLight,fontSize:"1.1rem"}}>→</span>
+            <span style={{color:"#6EE7B7",fontSize:"1.1rem"}}>→</span>
           </div>
 
           {/* ── Form Sections ── */}
