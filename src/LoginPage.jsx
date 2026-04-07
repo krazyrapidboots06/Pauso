@@ -25,11 +25,11 @@ const C = {
 // ── Form directory data ──
 const FORM_SECTIONS = [
   {
-    category: "Applications",
+    category: "Services",
     color: "#D4B060",
     cols: 2,
     items: [
-      { id: "student-application", icon: "🎓", label: "Student Application", sub: "Start your enrollment", accent: "rgba(52,211,153,.08)", border: "rgba(52,211,153,.2)", action: "apply" },
+      { id: "student-application", icon: "🎓", label: "Student Application", sub: "Start your enrollment journey", accent: "rgba(52,211,153,.12)", border: "rgba(52,211,153,.3)", action: "apply" },
       { id: "supporting-docs", icon: "📂", label: "Submit Supporting Documents", sub: "Add docs to your application", accent: "rgba(252,211,77,.06)", border: "rgba(252,211,77,.18)", action: "docs" },
       { id: "instructor-application", icon: "👨‍🏫", label: "Instructor Application", sub: "Join our teaching team" },
       { id: "partner-application", icon: "🤝", label: "Partner Application", sub: "Become a partner" },
@@ -43,6 +43,7 @@ const FORM_SECTIONS = [
       { id: "graduation-request", icon: "🎓", label: "Graduation Request" },
       { id: "change-program", icon: "🔄", label: "Change Program" },
       { id: "extension-request", icon: "⏰", label: "Extension Request" },
+      { id: "re-enrollment", icon: "🔙", label: "Re-enrollment" },
     ],
   },
   {
@@ -51,10 +52,8 @@ const FORM_SECTIONS = [
     cols: 3,
     items: [
       { id: "leave-of-absence", icon: "🏖️", label: "Leave of Absence" },
-      { id: "graduation-request", icon: "🎓", label: "Graduation Request" },
       { id: "update-information", icon: "📝", label: "Update Information" },
       { id: "withdrawal", icon: "🚪", label: "Withdrawal" },
-      { id: "re-enrollment", icon: "🔙", label: "Re-enrollment" },
     ],
   },
   {
@@ -245,7 +244,7 @@ export default function LoginPage({ onLogin, onPasswordLogin, loading, programs,
             <img src={logoSrc} alt="ADVEX" style={{height:38,objectFit:"contain",filter:logoFilter}}/>
             <div>
               <div style={{color:"#fff",fontWeight:600,fontSize:"1rem"}}>ADVEX Management School</div>
-              <div style={{color:"rgba(255,255,255,.4)",fontSize:".72rem"}}>Online Forms & Services</div>
+              <div style={{color:"rgba(255,255,255,.4)",fontSize:".72rem"}}>Student Services Portal</div>
             </div>
           </div>
 
