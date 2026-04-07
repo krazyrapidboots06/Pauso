@@ -10,6 +10,7 @@ export function makeBaseData(overrides = {}) {
       { code: "2100", name: "Deferred Revenue", type: "Liability", status: "Active" },
       { code: "2200", name: "Agency Commission Payable", type: "Liability", status: "Active" },
       { code: "3000", name: "Owner's Equity", type: "Equity", status: "Active" },
+      { code: "3100", name: "Retained Earnings", type: "Equity", status: "Active" },
       { code: "4000", name: "Tuition Revenue", type: "Revenue", status: "Active" },
       { code: "4100", name: "Registration Revenue", type: "Revenue", status: "Active" },
       { code: "4200", name: "Material Fee Revenue", type: "Revenue", status: "Active" },
