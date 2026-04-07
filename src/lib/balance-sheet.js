@@ -59,14 +59,15 @@ export function computeBalanceSheet(data, asOfDate, entity) {
 
   const cash = getBalance("1000");
   const ar = filteredFees.reduce((s, f) => s + Math.max(0, Number(f.amount || 0) - Number(f.paid || 0)), 0);
-  const otherAssets = sumByType("Asset") - cash - ar;
-  const totalAssets = cash + ar + (otherAssets > 0 ? otherAssets : 0);
+  const jeAR = getBalance("1100"); // JE-derived AR (may differ from fee-derived AR for old fees)
+  const otherAssets = sumByType("Asset") - cash - jeAR;
+  const totalAssets = cash + ar + otherAssets;
 
   const ap = getBalance("2000");
   const deferredRevenue = getBalance("2100");
   const commissionPayable = getBalance("2200");
   const otherLiabilities = sumByType("Liability") - ap - deferredRevenue - commissionPayable;
-  const totalLiabilities = ap + deferredRevenue + commissionPayable + (otherLiabilities > 0 ? otherLiabilities : 0);
+  const totalLiabilities = ap + deferredRevenue + commissionPayable + otherLiabilities;
 
   const ownerEquity = getBalance("3000");
 

@@ -11,10 +11,16 @@ export function processSuccessfulPayment(data, { metadata, amount, currency, pay
     return { updatedData: data, result: { updated: false, reason: "missing metadata" } };
   }
 
-  // Idempotency
+  // Idempotency — same payment ID already recorded
   const alreadyProcessed = (data.fees || []).some(f => feeIds.includes(f.id) && f.gatewayRef === paymentId);
   if (alreadyProcessed) {
     return { updatedData: data, result: { updated: false, reason: "already processed", duplicate: true } };
+  }
+
+  // Guard — fee already paid via different channel (manual, Stripe, etc.)
+  const alreadyPaid = (data.fees || []).filter(f => feeIds.includes(f.id) && f.status === "Paid");
+  if (alreadyPaid.length > 0) {
+    return { updatedData: data, result: { updated: false, reason: "fee already paid via different channel", duplicate: true } };
   }
 
   const student = (data.students || []).find(s => s.id === studentId);
@@ -32,7 +38,7 @@ export function processSuccessfulPayment(data, { metadata, amount, currency, pay
     paidFees.push({ ...f, amountJustPaid: remaining });
     return {
       ...f,
-      paid: f.amount,
+      paid: (f.paid || 0) + remaining,
       status: "Paid",
       paidDate: today,
       method: "Airwallex",

@@ -113,7 +113,7 @@ async function sendReceiptEmail({ to, subject, html }) {
 // ═══════════════════════════════════════════
 // CORE: process a successful payment
 // ═══════════════════════════════════════════
-async function processSuccessfulPayment({ metadata, amount, currency, paymentId, paidAt, payerEmail, eventName }) {
+async function processSuccessfulPayment({ metadata, amount, currency, paymentId, paidAt, eventName }) {
   const studentId = metadata.studentId || metadata.student_id;
   const feeIdsRaw = metadata.feeIds || metadata.fee_ids || "";
   const feeIds    = feeIdsRaw ? String(feeIdsRaw).split(",").map(s => s.trim()).filter(Boolean) : [];
@@ -125,11 +125,18 @@ async function processSuccessfulPayment({ metadata, amount, currency, paymentId,
 
   const data = await readData();
 
-  // ── Idempotency: skip if already processed ──
+  // ── Idempotency: skip if same payment ID already recorded ──
   const alreadyProcessed = (data.fees || []).some(f => feeIds.includes(f.id) && f.gatewayRef === paymentId);
   if (alreadyProcessed) {
     console.log(`[Webhook] Payment ${paymentId} already processed — skipping`);
     return { updated: false, reason: "already processed", duplicate: true };
+  }
+
+  // ── Guard: fee already paid via different channel ──
+  const alreadyPaid = (data.fees || []).filter(f => feeIds.includes(f.id) && f.status === "Paid");
+  if (alreadyPaid.length > 0) {
+    console.log(`[Webhook] Fee(s) ${alreadyPaid.map(f => f.id).join(",")} already paid — skipping`);
+    return { updated: false, reason: "fee already paid via different channel", duplicate: true };
   }
 
   const student = (data.students || []).find(s => s.id === studentId);
@@ -148,7 +155,7 @@ async function processSuccessfulPayment({ metadata, amount, currency, paymentId,
     paidFees.push({ ...f, amountJustPaid: remaining });
     return {
       ...f,
-      paid: f.amount,
+      paid: (f.paid || 0) + remaining,
       status: "Paid",
       paidDate: today,
       method: "Airwallex",
@@ -219,7 +226,7 @@ async function processSuccessfulPayment({ metadata, amount, currency, paymentId,
   console.log(`[Webhook] ✓ Fees ${feeIds.join(",")} marked paid, JE ${je.id} created`);
 
   // ── Send receipt email ──
-  const toEmail = payerEmail || student.email || student.personalEmail;
+  const toEmail = student.email || student.personalEmail;
   if (toEmail) {
     try {
       await sendReceiptEmail({
@@ -289,7 +296,6 @@ export const handler = async (event) => {
         currency: link.currency,
         paymentId: link.latest_successful_payment_intent_id || link.id,
         paidAt: link.updated_at,
-        payerEmail: metadata.student_email,
         eventName,
       });
       return { statusCode: 200, body: JSON.stringify({ received: true, ...result }) };
@@ -307,8 +313,7 @@ export const handler = async (event) => {
           currency: intent.currency,
           paymentId: intent.id,
           paidAt: intent.updated_at,
-          payerEmail: metadata.student_email,
-          eventName,
+            eventName,
         });
         return { statusCode: 200, body: JSON.stringify({ received: true, ...result }) };
       }

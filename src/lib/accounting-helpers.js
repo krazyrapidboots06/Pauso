@@ -49,7 +49,8 @@ export const getStudentEntityCode = (student, programs, billingEntities) => {
 
 // JE "Posted" filter — accepts explicit "Posted" AND backward-compat: no status field at all
 export const isJEPosted = (je) => {
-  if (!je?.status) return true;
+  if (!je) return false;
+  if (!je.status) return true;
   return je.status === "Posted" || je.status === "SUCCESS";
 };
 
