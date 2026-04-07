@@ -104,7 +104,19 @@ async function handleEvent(event, data) {
       return;
     }
     if (text === "help" || text === "hello") {
-      await replyMessage(event.replyToken, [textMsg("\u{1f393} ADVEX LINE Bot\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n\n\u{1f517} link \u2014 Connect your student account\n\u{1f512} unlink \u2014 Disconnect your account\n\u{1f4cb} status \u2014 Check your fee balance\n\u2753 help \u2014 Show this menu\n\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n\u{1f4b3} Pay Tuition:\nhttps://sms.advex.ac.th/?pay=1\n\n\u{1f4de} Support:\nadmission@advex.ac.th")]);
+      await replyMessage(event.replyToken, [{
+        type: "text",
+        text: "\u{1f393} ADVEX LINE Bot\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n\nTap a button below or type a command:\n\n\u{1f4b3} Pay Tuition:\nhttps://sms.advex.ac.th/?pay=1\n\n\u{1f4de} Support: admission@advex.ac.th",
+        quickReply: {
+          items: [
+            { type: "action", action: { type: "message", label: "\u{1f4cb} Check Fees", text: "status" } },
+            { type: "action", action: { type: "message", label: "\u{1f517} Link Account", text: "link" } },
+            { type: "action", action: { type: "message", label: "\u{1f512} Unlink", text: "unlink" } },
+            { type: "action", action: { type: "uri", label: "\u{1f4b3} Pay Tuition", uri: "https://sms.advex.ac.th/?pay=1" } },
+            { type: "action", action: { type: "message", label: "\u2753 Help", text: "help" } },
+          ]
+        }
+      }]);
       return;
     }
     await replyMessage(event.replyToken, [textMsg("\u{1f914} I didn't understand that.\n\nType \"help\" to see available commands.\n\n\u{1f4de} For urgent inquiries:\nadmission@advex.ac.th")]);
