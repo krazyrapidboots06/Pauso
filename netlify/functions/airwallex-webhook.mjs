@@ -8,14 +8,13 @@
 //   4. Idempotent — won't double-process the same payment
 
 import crypto from "crypto";
+import { verifyAirwallexSignature } from "../lib/airwallex-signature.js";
 
 const RESEND_API_KEY         = process.env.RESEND_API_KEY;
 const SITE_ID                = process.env.NETLIFY_SITE_ID;
 const NETLIFY_TOKEN          = process.env.NETLIFY_TOKEN;
 const AIRWALLEX_WEBHOOK_SECRET = process.env.AIRWALLEX_WEBHOOK_SECRET;
 
-// Max age of webhook signature to prevent replay attacks (5 minutes)
-const MAX_SIGNATURE_AGE_MS = 5 * 60 * 1000;
 
 const FINANCE_EMAIL  = "finance@advex.ac.th";
 const ADMISSION_EMAIL = "admission@advex.ac.th";
@@ -254,63 +253,7 @@ async function processSuccessfulPayment({ metadata, amount, currency, paymentId,
   return { updated: true, receiptNo, feeIds };
 }
 
-// ═══════════════════════════════════════════
-// SIGNATURE VERIFICATION
-// Airwallex webhook signature: HMAC-SHA256 of (timestamp + rawBody) using webhook secret
-// Headers: x-timestamp, x-signature
-// Spec: https://www.airwallex.com/docs/api#/Webhooks
-// ═══════════════════════════════════════════
-function verifyAirwallexSignature(rawBody, headers) {
-  if (!AIRWALLEX_WEBHOOK_SECRET) {
-    console.error("[Webhook] AIRWALLEX_WEBHOOK_SECRET not configured — rejecting");
-    return { valid: false, reason: "secret not configured" };
-  }
 
-  // Netlify normalizes headers to lowercase
-  const h = Object.fromEntries(
-    Object.entries(headers || {}).map(([k, v]) => [k.toLowerCase(), v])
-  );
-  const timestamp = h["x-timestamp"];
-  const signature = h["x-signature"];
-
-  if (!timestamp || !signature) {
-    return { valid: false, reason: "missing x-timestamp or x-signature header" };
-  }
-
-  // Replay protection: reject signatures older than MAX_SIGNATURE_AGE_MS
-  const tsNum = Number(timestamp);
-  if (!Number.isFinite(tsNum)) {
-    return { valid: false, reason: "invalid timestamp format" };
-  }
-  const ageMs = Math.abs(Date.now() - tsNum);
-  if (ageMs > MAX_SIGNATURE_AGE_MS) {
-    return { valid: false, reason: `timestamp too old (${Math.round(ageMs / 1000)}s)` };
-  }
-
-  // Compute HMAC-SHA256(timestamp + rawBody, secret) in hex
-  const valueToDigest = `${timestamp}${rawBody}`;
-  const expected = crypto
-    .createHmac("sha256", AIRWALLEX_WEBHOOK_SECRET)
-    .update(valueToDigest, "utf8")
-    .digest("hex");
-
-  // Constant-time comparison to prevent timing attacks
-  const expectedBuf = Buffer.from(expected, "hex");
-  let signatureBuf;
-  try {
-    signatureBuf = Buffer.from(signature, "hex");
-  } catch {
-    return { valid: false, reason: "signature not hex-encoded" };
-  }
-  if (expectedBuf.length !== signatureBuf.length) {
-    return { valid: false, reason: "signature length mismatch" };
-  }
-  if (!crypto.timingSafeEqual(expectedBuf, signatureBuf)) {
-    return { valid: false, reason: "signature mismatch" };
-  }
-
-  return { valid: true };
-}
 
 // ═══════════════════════════════════════════
 // HANDLER
@@ -322,7 +265,7 @@ export const handler = async (event) => {
 
   // ── Verify Airwallex signature BEFORE any processing ──
   const rawBody = event.body || "";
-  const verification = verifyAirwallexSignature(rawBody, event.headers);
+  const verification = verifyAirwallexSignature(rawBody, event.headers, AIRWALLEX_WEBHOOK_SECRET);
   if (!verification.valid) {
     console.error(`[Webhook] Signature verification failed: ${verification.reason}`);
     return {
