@@ -110,7 +110,7 @@ async function handleEvent(event, data) {
         quickReply: {
           items: [
             { type: "action", action: { type: "message", label: "\u{1f4cb} Check Fees", text: "status" } },
-            { type: "action", action: { type: "message", label: "\u{1f517} Link Account", text: "link" } },
+            { type: "action", action: { type: "uri", label: "\u{1f517} Link Account", uri: "https://sms.advex.ac.th/?line-link=" + userId } },
             { type: "action", action: { type: "message", label: "\u{1f512} Unlink", text: "unlink" } },
             { type: "action", action: { type: "uri", label: "\u{1f4b3} Pay Tuition", uri: "https://sms.advex.ac.th/?pay=1" } },
             { type: "action", action: { type: "message", label: "\u2753 Help", text: "help" } },
