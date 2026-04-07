@@ -267,16 +267,22 @@ export default function StudentsModule({ data, setData, onLog, embedded }) {
     setModal(null);
   };
   const remove = (id) => {
-    if (confirm("Delete this student?")) setData(d => ({
-      ...d,
-      students: d.students.filter(s => s.id !== id),
-      fees: (d.fees||[]).filter(f => f.studentId !== id),
-      applications: (d.applications||[]).map(a =>
-        a.convertedStudentId === id
-          ? { ...a, status: "reviewing", convertedStudentId: null }
-          : a
-      ),
-    }));
+    const stu = data.students.find(s => s.id === id);
+    const stuName = stu ? `${stu.firstName} ${stu.lastName}` : id;
+    const feeCount = (data.fees||[]).filter(f => f.studentId === id).length;
+    if (confirm(`Delete student ${stuName}?\n\nThis will also remove ${feeCount} fee record(s).`)) {
+      setData(d => ({
+        ...d,
+        students: d.students.filter(s => s.id !== id),
+        fees: (d.fees||[]).filter(f => f.studentId !== id),
+        applications: (d.applications||[]).map(a =>
+          a.convertedStudentId === id
+            ? { ...a, status: "reviewing", convertedStudentId: null }
+            : a
+        ),
+      }));
+      if (onLog) onLog("Deleted student", `${stuName} (${id}) · email: ${stu?.email||"—"} · ${feeCount} fee(s) also deleted`);
+    }
   };
   const requestGraduation = (id) => {
     if (!confirm("Request graduation for this student?")) return;

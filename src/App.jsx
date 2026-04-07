@@ -780,7 +780,7 @@ const StudentRecordsModule = ({ data, setData, onLog, onEmail, user, initialTab 
         </div>
       </div>
       {tab==="students"&&<StudentsModule data={data} setData={setData} onLog={onLog} embedded />}
-      {tab==="applications"&&<ApplicationsModule data={data} setData={setData} onEmail={onEmail} embedded />}
+      {tab==="applications"&&<ApplicationsModule data={data} setData={setData} onEmail={onEmail} onLog={onLog} embedded />}
       {tab==="approvalQueue"&&<ApprovalQueue data={data} setData={setData} onLog={onLog} embedded />}
       {tab==="results"&&<ProgramsModule data={data} setData={setData} user={user||{role:"admin"}} showResults />}
       {tab==="moodleSync"&&<MoodleSyncModule data={data} setData={setData} embedded />}

@@ -6,7 +6,7 @@ import { Icon } from "./components.jsx";
 
 // Forms sync goes through server-side Netlify Function
 
-export default function ApplicationsModule({ data, setData, onEmail, embedded }) {
+export default function ApplicationsModule({ data, setData, onEmail, onLog, embedded }) {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("all");
   const [modal, setModal] = useState(null);
@@ -200,9 +200,10 @@ export default function ApplicationsModule({ data, setData, onEmail, embedded })
   };
 
   const deleteApp = (id) => {
+    const target = (data.applications||[]).find(a => a.id === id);
+    const appName = target ? `${target.firstName||""} ${target.lastName||""} (${target.email||"—"})` : id;
     if (confirm("Delete this application permanently?\n\nNote: This will also prevent it from being re-imported from Netlify Forms on next sync.")) {
       setData(d => {
-        const target = (d.applications||[]).find(a => a.id === id);
         const refToDismiss = target?.ref || target?.id || id;
         const dismissed = new Set(d.dismissedApplicationRefs || []);
         if (refToDismiss) dismissed.add(refToDismiss);
@@ -212,6 +213,7 @@ export default function ApplicationsModule({ data, setData, onEmail, embedded })
           dismissedApplicationRefs: Array.from(dismissed),
         };
       });
+      if (onLog) onLog("Deleted application", `${appName} \u00b7 ${id}`);
       setModal(null);
     }
   };

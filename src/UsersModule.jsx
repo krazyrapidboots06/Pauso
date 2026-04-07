@@ -185,8 +185,11 @@ export default function UsersModule({ data, setData, onLog, embedded }) {
   };
 
   const remove = (id) => {
-    if (confirm("Remove this user? They will lose access immediately."))
+    const usr = (data.users||[]).find(u => u.id === id);
+    if (confirm(`Remove user ${usr?.email||id}? They will lose access immediately.`)) {
       setData(d => ({ ...d, users: d.users.filter(u => u.id !== id) }));
+      if (onLog) onLog("Removed user", `${usr?.email||id} \u00b7 role: ${usr?.role||"\u2014"}`);
+    }
   };
 
   const resetPassword = async (u) => {
