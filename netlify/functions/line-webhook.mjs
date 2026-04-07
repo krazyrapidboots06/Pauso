@@ -51,12 +51,9 @@ async function handleEvent(event, data) {
   if (event.type === "follow") {
     const student = (data.students || []).find(s => s.lineUserId === userId);
     if (student) {
-      await replyMessage(event.replyToken, [textMsg(`🎓 Welcome back, ${student.firstName}!
-
-Your account is already linked.
-Type "help" to see what I can do for you.`)]);
+      await replyMessage(event.replyToken, [textMsg("\u{1f393} Welcome back, " + student.firstName + "!\n\nYour account is already linked.\nType \"help\" to see what I can do for you.")]);
     } else {
-      await replyMessage(event.replyToken, [textMsg(`Welcome to ADVEX Management School!\n\nTo receive personalized notifications (fee reminders, schedules, receipts), please link your account:\n\nType "link" to get started\n\nOr visit: https://sms.advex.ac.th/?line-link=${userId}`)]);
+      await replyMessage(event.replyToken, [textMsg("\u{1f393} Welcome to ADVEX Management School!\n\n\u2728 Link your account to receive:\n\u{1f4b3} Fee payment reminders\n\u{1f4e8} Payment receipts\n\u{1f4c5} Schedule notifications\n\u{1f4e2} Important announcements\n\n\u{1f449} Type \"link\" to get started\n\n\u2753 Type \"help\" anytime for commands")]);
     }
     return;
   }
@@ -73,46 +70,44 @@ Type "help" to see what I can do for you.`)]);
     if (text === "link") {
       const student = (data.students || []).find(s => s.lineUserId === userId);
       if (student) {
-        await replyMessage(event.replyToken, [textMsg(`Your account is already linked to ${student.firstName} ${student.lastName} (${student.id}).\n\nType "unlink" to disconnect.`)]);
+        await replyMessage(event.replyToken, [textMsg("\u{1f517} Already Linked\n\n\u{1f464} " + student.firstName + " " + student.lastName + "\n\u{1f194} " + student.id + "\n\nType \"unlink\" to disconnect.")]);
       } else {
-        await replyMessage(event.replyToken, [textMsg(`To link your LINE account, please visit:\n\nhttps://sms.advex.ac.th/?line-link=${userId}\n\nYou will need to verify your email address with a one-time code.`)]);
+        await replyMessage(event.replyToken, [textMsg("\u{1f517} Link Your Account\n\nTap the link below to connect your LINE to your student record:\n\n\u{1f449} https://sms.advex.ac.th/?line-link=" + userId + "\n\n\u{1f4e7} You'll verify with your student email + a one-time code.")]);
       }
       return;
     }
     if (text === "unlink") {
       const student = (data.students || []).find(s => s.lineUserId === userId);
-      if (!student) { await replyMessage(event.replyToken, [textMsg("❌ Your LINE account is not linked.
-
-Type \"link\" to connect.")]); return; }
+      if (!student) { await replyMessage(event.replyToken, [textMsg("\u274c Not Linked\n\nYour LINE account is not connected to any student record.\n\nType \"link\" to connect.")]); return; }
       const updated = { ...data, students: data.students.map(s => s.lineUserId === userId ? { ...s, lineUserId: null, lineDisplayName: null } : s) };
       await writeData(updated);
-      await replyMessage(event.replyToken, [textMsg(`Your LINE account has been unlinked from ${student.firstName} ${student.lastName}.\n\nType "link" to reconnect anytime.`)]);
+      await replyMessage(event.replyToken, [textMsg("\u2705 Unlinked\n\nYour LINE has been disconnected from " + student.firstName + " " + student.lastName + ".\n\nYou will no longer receive notifications.\nType \"link\" to reconnect anytime.")]);
       return;
     }
     if (text === "status" || text === "fees") {
       const student = (data.students || []).find(s => s.lineUserId === userId);
-      if (!student) { await replyMessage(event.replyToken, [textMsg('🔒 Please link your account first.
-
-Type "link" to get started.')]); return; }
+      if (!student) { await replyMessage(event.replyToken, [textMsg("\u{1f512} Not Linked\n\nPlease link your account first.\nType \"link\" to get started.")]); return; }
       const fees = (data.fees || []).filter(f => f.studentId === student.id && f.status !== "Cancelled" && f.status !== "Written Off");
       const unpaid = fees.filter(f => f.status !== "Paid");
       if (unpaid.length === 0) {
-        await replyMessage(event.replyToken, [textMsg(`✅ All Clear!
-
-Hi ${student.firstName}, all your fees are paid.
-No outstanding balance. 🎉`)]);
+        await replyMessage(event.replyToken, [textMsg("\u2705 All Clear!\n\nHi " + student.firstName + ", all your fees are paid.\nNo outstanding balance. \u{1f389}")]);
       } else {
+        const today = new Date().toISOString().slice(0,10);
         const total = unpaid.reduce((s, f) => s + (f.amount - (f.paid || 0)), 0);
-        const lines = unpaid.map(f => `- ${f.description}: ${(f.amount - (f.paid || 0)).toLocaleString()} (due ${f.dueDate || "TBD"})`).join("\n");
-        await replyMessage(event.replyToken, [textMsg(`Hi ${student.firstName}, your outstanding fees:\n\n${lines}\n\nTotal: ${total.toLocaleString()}\n\nPay online: https://sms.advex.ac.th/?pay=1`)]);
+        const lines = unpaid.map(f => {
+          const bal = (f.amount - (f.paid || 0)).toLocaleString();
+          const overdue = f.status === "Overdue" || (f.dueDate && f.dueDate < today);
+          return (overdue ? "\u{1f534}" : "\u{1f7e1}") + " " + f.description + "\n   \u{1f4b0} " + bal + " THB" + (f.dueDate ? " \u{1f4c5} " + f.dueDate : "");
+        }).join("\n\n");
+        await replyMessage(event.replyToken, [textMsg("\u{1f4cb} Fee Summary\n\nHi " + student.firstName + ":\n\n" + lines + "\n\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n\u{1f4b0} Total: " + total.toLocaleString() + " THB\n\n\u{1f4b3} Pay now:\nhttps://sms.advex.ac.th/?pay=1")]);
       }
       return;
     }
     if (text === "help") {
-      await replyMessage(event.replyToken, [textMsg(`ADVEX LINE Commands:\n\nlink - Link your student account\nunlink - Disconnect your account\nstatus - Check your fee balance\nhelp - Show this menu\n\nPay tuition: https://sms.advex.ac.th/?pay=1\nSupport: admission@advex.ac.th`)]);
+      await replyMessage(event.replyToken, [textMsg("\u{1f393} ADVEX LINE Bot\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n\n\u{1f517} link \u2014 Connect your student account\n\u{1f512} unlink \u2014 Disconnect your account\n\u{1f4cb} status \u2014 Check your fee balance\n\u2753 help \u2014 Show this menu\n\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n\u{1f4b3} Pay Tuition:\nhttps://sms.advex.ac.th/?pay=1\n\n\u{1f4de} Support:\nadmission@advex.ac.th")]);
       return;
     }
-    await replyMessage(event.replyToken, [textMsg('Thank you for your message. Type "help" to see available commands.\n\nFor urgent inquiries, contact admission@advex.ac.th')]);
+    await replyMessage(event.replyToken, [textMsg("\u{1f914} I didn't understand that.\n\nType \"help\" to see available commands.\n\n\u{1f4de} For urgent inquiries:\nadmission@advex.ac.th")]);
   }
 }
 
