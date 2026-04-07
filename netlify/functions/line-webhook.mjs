@@ -103,7 +103,7 @@ async function handleEvent(event, data) {
       }
       return;
     }
-    if (text === "help") {
+    if (text === "help" || text === "hello") {
       await replyMessage(event.replyToken, [textMsg("\u{1f393} ADVEX LINE Bot\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n\n\u{1f517} link \u2014 Connect your student account\n\u{1f512} unlink \u2014 Disconnect your account\n\u{1f4cb} status \u2014 Check your fee balance\n\u2753 help \u2014 Show this menu\n\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n\u{1f4b3} Pay Tuition:\nhttps://sms.advex.ac.th/?pay=1\n\n\u{1f4de} Support:\nadmission@advex.ac.th")]);
       return;
     }
