@@ -422,7 +422,7 @@ export default function StudentApplicationForm({ programs, awardBodies, billingE
           const selAB = awardBodies.find(a => a.id === selABId);
           const filteredProgs = selABId ? programs.filter(p => p.awardBodyId === selABId) : [];
           const selProg = programs.find(p => p.id === form.programId);
-          const docListForAB = selAB?.requiredDocs || [];
+          const docListForAB = (selProg?.requiredDocs && selProg.requiredDocs.length > 0) ? selProg.requiredDocs : (selAB?.requiredDocs || []);
           return (
             <div>
               <div style={{ marginBottom: 24 }}>
@@ -709,7 +709,7 @@ export default function StudentApplicationForm({ programs, awardBodies, billingE
                   <div style={{ fontSize: 12, fontWeight: 700, color: "#64748B", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 10 }}>Program Documents — {selectedAB?.name || "Additional"}</div>
                   <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                     {programDocs.map(doc => (
-                      <DocRow key={doc.id} docId={doc.id} label={doc.label} hint={doc.hint || ""} required={false} />
+                      <DocRow key={doc.id} docId={doc.id} label={doc.label} hint={doc.hint || ""} required={!!doc.required} />
                     ))}
                   </div>
                 </div>
@@ -720,7 +720,7 @@ export default function StudentApplicationForm({ programs, awardBodies, billingE
                 <div style={{ fontSize: 12, fontWeight: 700, color: "#64748B", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 10 }}>Other Documents (Optional)</div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                   {otherKeys.map(k => (
-                    <DocRow key={k} docId={k} label={form.docs[k]?.label || k.replace("other_", "").replace(/_/g, " ")} hint="" required={false} />
+                    <DocRow key={k} docId={k} label={form.docs[k]?.label || k.replace("other_", "").replace(/_/g, " ")} hint="" required={!!doc.required} />
                   ))}
                 </div>
                 {/* Add another document */}
