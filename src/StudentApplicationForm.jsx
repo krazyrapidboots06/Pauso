@@ -944,7 +944,7 @@ export default function StudentApplicationForm({ programs, awardBodies, billingE
                     <div style={{ background: "#F8FAFC", border: "1px solid #E2E8F0", borderRadius: 10, padding: "14px 16px", marginBottom: 16, fontSize: 13 }}>
                       <div style={{ fontSize: 11, fontWeight: 700, color: "#64748B", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 8 }}>Bank Transfer Details</div>
                       <div style={{ display: "grid", gridTemplateColumns: "auto 1fr", gap: "4px 12px" }}>
-                        {[["Bank","Government Savings Bank (ธนาคารออมสิน)"],["Beneficiary","Advanced Executive Management School"],["Account No.","020414848471"]].map(([l,v]) => (
+                        {((appBillingEntity?.id === "BE-002" || appBillingEntity?.country === "HK") ? [["Bank", "DBS Bank (Hong Kong)"],["Beneficiary", "Advanced Education Management Center Limited"],["Account No.", "016-478-750362484"],["Swift Code", "DHBKHKHH"],["Currency", "HKD"]] : [["Bank","Government Savings Bank (ธนาคารออมสิน)"],["Beneficiary","Advanced Executive Management School"],["Account No.","020414848471"]]).map(([l,v]) => (
                           <><span style={{ color: "#94A3B8" }} key={l+"-l"}>{l}</span><span style={{ fontWeight: 600, color: "#1E293B" }} key={l+"-v"}>{v}</span></>
                         ))}
                       </div>
