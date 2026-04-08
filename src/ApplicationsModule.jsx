@@ -12,6 +12,26 @@ export default function ApplicationsModule({ data, setData, onEmail, onLog, embe
   const [modal, setModal] = useState(null);
   const [selected, setSelected] = useState(null);
   const [step, setStep] = useState(1); // 1=review, 2=payment, 3=evidence
+  const [refreshing, setRefreshing] = useState(false);
+
+  const refreshFromBlobs = async () => {
+    setRefreshing(true);
+    try {
+      const res = await fetch("/.netlify/functions/data", { method: "GET" });
+      if (res.ok) {
+        const fresh = await res.json();
+        const newApps = (fresh.applications || []).filter(a => !(data.applications || []).some(e => e.id === a.id || e.ref === a.ref));
+        if (newApps.length > 0) {
+          setData(d => ({ ...d, applications: [...newApps, ...(d.applications || [])] }));
+          if (onEmail) newApps.forEach(app => onEmail("new_application", app));
+          alert("Found " + newApps.length + " new application(s)");
+        } else {
+          alert("No new applications.");
+        }
+      }
+    } catch (e) { alert("Error: " + e.message); }
+    setRefreshing(false);
+  };
 
   // Step 1 state
   const [docChecklist, setDocChecklist] = useState({});
@@ -326,9 +346,9 @@ export default function ApplicationsModule({ data, setData, onEmail, onLog, embe
             <div style={{ fontSize:12,color:"var(--text-muted)",background:"var(--bg-surface)",border:"1px solid var(--border)",borderRadius:8,padding:"8px 12px" }}>
               Form URL: <strong style={{ color:"var(--accent-blue)" }}>sms.advex.ac.th</strong> → Apply for Admission
             </div>
-            <div style={{ fontSize:11,color:"var(--accent-emerald)",background:"rgba(16,185,129,0.1)",padding:"4px 10px",borderRadius:6,fontWeight:600 }}>
-              New applications sync automatically
-            </div>
+            <button className="btn btn-primary btn-sm" onClick={refreshFromBlobs} disabled={refreshing} style={{ display:"flex",alignItems:"center",gap:6,fontSize:12 }}>
+              <Icon name="sync" size={14}/>{refreshing ? "Checking..." : "Check New"}
+            </button>
             {apps.length > 0 && (
               <button className="btn btn-ghost btn-sm" onClick={deleteAllApps} style={{ fontSize:11, color:"var(--accent-rose)" }}>
                 Delete All ({apps.length})
@@ -342,7 +362,7 @@ export default function ApplicationsModule({ data, setData, onEmail, onLog, embe
         <div style={{ background:"var(--bg-card)",border:"1px solid var(--border)",borderRadius:12,padding:"48px 32px",textAlign:"center" }}>
           <div style={{ fontSize:40,marginBottom:12 }}>📋</div>
           <div style={{ fontSize:16,fontWeight:600,color:"var(--text-primary)",marginBottom:8 }}>No applications yet</div>
-          <div style={{ fontSize:13,color:"var(--text-muted)" }}>New applications will appear here automatically when students submit the form.</div>
+          <button className="btn btn-primary" onClick={refreshFromBlobs} disabled={refreshing}><Icon name="sync" size={15}/> {refreshing ? "Checking..." : "Check for New Applications"}</button><div style={{ fontSize:12,color:"var(--text-muted)",marginTop:8 }}>Click above to check for new submissions.</div></div>
         </div>
       )}
 
