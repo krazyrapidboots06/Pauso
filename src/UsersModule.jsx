@@ -99,6 +99,9 @@ export default function UsersModule({ data, setData, onLog, embedded }) {
       next.dismissedApplicationRefs = [];
       next.feeRevenueAccrual = null;
       next.moodleSyncLog = [];
+      next.pendingPayments = [];
+      next.formSubmissions = [];
+      next.customForms = d.customForms || [];
       // Preserve settings & misc system config
       if (d.settings) next.settings = d.settings;
       return next;
@@ -464,6 +467,8 @@ export default function UsersModule({ data, setData, onLog, embedded }) {
                 <div>🎯 Results ({(data.results||[]).length})</div>
                 <div>📋 Activity Log ({(data.activityLog||[]).length})</div>
                 <div>🚫 Dismissed Refs ({(data.dismissedApplicationRefs||[]).length})</div>
+                <div>Pending Payments ({(data.pendingPayments||[]).length})</div>
+                <div>Form Submissions ({(data.formSubmissions||[]).length})</div>
               </div>
             </div>
 
