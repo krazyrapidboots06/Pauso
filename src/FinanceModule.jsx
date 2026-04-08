@@ -189,11 +189,13 @@ const FinanceModule = ({ data, setData, embedded }) => {
   const [showDualCurrency, setShowDualCurrency] = useState(true);
   const [hkdThbRate, setHkdThbRate] = useState(() => Number(localStorage.getItem("hkdThbRate") || "4.5"));
   const saveRate = (v) => { const r = Number(v) || 4.5; setHkdThbRate(r); localStorage.setItem("hkdThbRate", String(r)); };
-  const fmtCur = (amount) => {
+  const fmtCur = (amount, currency) => {
+    const cur = currency || activeCurrency;
+    const sym = { THB: "฿", HKD: "HK$", USD: "$", GBP: "£", MYR: "RM", EUR: "€" }[cur] || cur + " ";
     const val = Number(amount || 0);
-    const primary = `${currSym}${val.toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`;
-    if (!showDualCurrency || activeCurrency === "THB" || entityFilter === "all") return primary;
-    const thbVal = activeCurrency === "HKD" ? val * hkdThbRate : val;
+    const primary = `${sym}${val.toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`;
+    if (!showDualCurrency || cur === "THB" || entityFilter === "all") return primary;
+    const thbVal = cur === "HKD" ? val * hkdThbRate : val;
     const thbStr = `฿${thbVal.toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`;
     return <>{primary} <span style={{fontSize:"0.75em",color:"var(--text-muted)",opacity:0.8}}>≈{thbStr}</span></>;
   };
@@ -418,8 +420,8 @@ This will create a counter-entry to cancel this transaction.`)) return;
             arItems.map(f=>(
               <tr key={f.id}>
                 <td style={{color:"var(--text-primary)"}}>{f.studentName}</td><td>{f.description}</td>
-                <td className="text-right">{fmtCur(f.amount)}</td><td className="text-right">{fmtCur(f.paid||0)}</td>
-                <td className="text-right" style={{fontWeight:600,color:"var(--accent-amber)"}}>{fmtCur(f.outstanding)}</td>
+                <td className="text-right">{fmtCur(f.amount, f.currency)}</td><td className="text-right">{fmtCur(f.paid||0, f.currency)}</td>
+                <td className="text-right" style={{fontWeight:600,color:"var(--accent-amber)"}}>{fmtCur(f.outstanding, f.currency)}</td>
                 <td>{f.dueDate}</td><td><Badge type={f.status?.toLowerCase()||"pending"}>{f.status||"Pending"}</Badge></td>
               </tr>
             ))}
@@ -1144,7 +1146,7 @@ ${receiptBody}
                   {(viewing.feeIds || []).map(fid => {
                     const f = (data.fees || []).find(x => x.id === fid);
                     if (!f) return <tr key={fid}><td colSpan={3} style={{ padding: 10, color: "var(--accent-rose)" }}>Fee {fid} not found</td></tr>;
-                    return <tr key={fid}><td style={{ padding: "8px 12px" }}>{f.description}</td><td style={{ padding: "8px 12px", color: "var(--text-muted)" }}>{f.dueDate}</td><td style={{ padding: "8px 12px", textAlign: "right", fontWeight: 600 }}>{fmtCur(f.amount - (f.paid || 0))}</td></tr>;
+                    return <tr key={fid}><td style={{ padding: "8px 12px" }}>{f.description}</td><td style={{ padding: "8px 12px", color: "var(--text-muted)" }}>{f.dueDate}</td><td style={{ padding: "8px 12px", textAlign: "right", fontWeight: 600 }}>{fmtCur(f.amount - (f.paid || 0), f.currency)}</td></tr>;
                   })}
                 </tbody>
               </table>
@@ -1410,9 +1412,9 @@ export const StudentPaymentReport = ({ data, onBack }) => {
                       const bal=f.amount-f.paid; const over=f.status==="Overdue";
                       return (<tr key={f.id} style={{background:i%2===0?"transparent":"var(--bg-surface)",borderTop:"1px solid var(--border)"}}>
                         <td style={{padding:"7px 10px",color:"var(--text-primary)"}}>{f.description}</td>
-                        <td style={{padding:"7px 10px",textAlign:"right"}}>{fmtCur(f.amount)}</td>
-                        <td style={{padding:"7px 10px",textAlign:"right",color:"var(--accent-emerald)"}}>{fmtCur(f.paid)}</td>
-                        <td style={{padding:"7px 10px",textAlign:"right",fontWeight:600,color:bal>0?"var(--accent-amber)":"var(--accent-emerald)"}}>{fmtCur(bal)}</td>
+                        <td style={{padding:"7px 10px",textAlign:"right"}}>{fmtCur(f.amount, f.currency)}</td>
+                        <td style={{padding:"7px 10px",textAlign:"right",color:"var(--accent-emerald)"}}>{fmtCur(f.paid, f.currency)}</td>
+                        <td style={{padding:"7px 10px",textAlign:"right",fontWeight:600,color:bal>0?"var(--accent-amber)":"var(--accent-emerald)"}}>{fmtCur(bal, f.currency)}</td>
                         <td style={{padding:"7px 10px",fontSize:11,color:over?"var(--accent-rose)":"var(--text-secondary)"}}>{f.dueDate||"—"}</td>
                         <td style={{padding:"7px 10px"}}><Badge type={f.status==="Paid"?"active":over?"danger":"pending"}>{f.status}</Badge></td>
                       </tr>);
