@@ -1054,6 +1054,23 @@ export default function App() {
     }).catch(() => {});
   }, []);
 
+  // Auto-mark overdue fees: Pending fees past due date -> Overdue
+  useEffect(() => {
+    const today = new Date().toISOString().slice(0, 10);
+    const fees = data.fees || [];
+    const toUpdate = fees.filter(f => f.status === "Pending" && f.dueDate && f.dueDate < today);
+    if (toUpdate.length > 0) {
+      setData(d => ({
+        ...d,
+        fees: (d.fees || []).map(f =>
+          f.status === "Pending" && f.dueDate && f.dueDate < today
+            ? { ...f, status: "Overdue" }
+            : f
+        ),
+      }));
+    }
+  }, [data.fees]);
+
   // Debounced save to Drive
   const saveToDrive = useCallback(async (newData) => {
     setSyncStatus("syncing");
