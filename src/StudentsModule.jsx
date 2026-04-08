@@ -319,7 +319,8 @@ export default function StudentsModule({ data, setData, onLog, embedded }) {
           if (onLog) onLog("Fee plan updated + auto JE", `${studentName} (${studentId}) \u00b7 ${parts.join(", ")} \u00b7 AR delta: ${feeChanges.totalDelta >= 0 ? "+" : ""}${feeChanges.totalDelta.toLocaleString()}`);
         } else {
           if (oldStatus !== newStatus && onLog) onLog("Student status changed", `${studentName} (${studentId}) · ${oldStatus} → ${newStatus}`);
-        if (oldStatus === newStatus && onLog) onLog("Edited student", `${studentName} (${studentId}) · email: ${studentBase.email||"—"}`);
+          if (oldStatus === newStatus && onLog) onLog("Edited student", `${studentName} (${studentId}) · email: ${studentBase.email||"—"}`);
+        }
       }
     }
     setModal(null);
