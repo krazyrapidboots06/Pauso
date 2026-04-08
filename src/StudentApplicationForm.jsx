@@ -608,33 +608,6 @@ export default function StudentApplicationForm({ programs, awardBodies, billingE
                   <textarea style={{...applyInputStyle, minHeight:80, resize:"vertical"}} value={form.address} onChange={e=>set("address",e.target.value)} onFocus={applyOnFocus} onBlur={applyOnBlur} placeholder="Street, City, Country (optional)" />
                 </ApplyField>
               </div>
-                  <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
-                    {form.photo ? (
-                      <div style={{ position: "relative" }}>
-                        <img src={form.photo} alt="Preview" style={{ width: 80, height: 80, borderRadius: 8, objectFit: "cover", border: "1.5px solid #E2E8F0", display: "block" }} />
-                        <button type="button" onClick={() => set("photo", null)} style={{ position: "absolute", top: -8, right: -8, width: 20, height: 20, borderRadius: "50%", background: "#F43F5E", border: "none", color: "#fff", fontSize: 10, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>✕</button>
-                      </div>
-                    ) : (
-                      <div style={{ width: 80, height: 80, borderRadius: 8, border: "2px dashed #E2E8F0", background: "#F8FAFC", display: "flex", alignItems: "center", justifyContent: "center", color: "#CBD5E1", fontSize: 32, flexShrink: 0 }}>👤</div>
-                    )}
-                    <div>
-                      <label style={{ display: "inline-block", padding: "9px 20px", background: "#EFF6FF", border: "1.5px solid #BFDBFE", borderRadius: 8, fontSize: 13, fontWeight: 600, color: "#3B82F6", cursor: "pointer" }}>
-                        {form.photo ? "Change Photo" : "Upload Photo"}
-                        <input type="file" accept="image/*" style={{ display: "none" }} onChange={e => {
-                          const file = e.target.files[0];
-                          if (!file) return;
-                          if (file.size > 3 * 1024 * 1024) { alert("Photo must be under 3MB"); return; }
-                          const reader = new FileReader();
-                          reader.onload = ev => set("photo", ev.target.result);
-                          reader.readAsDataURL(file);
-                          e.target.value = "";
-                        }} />
-                      </label>
-                      <div style={{ fontSize: 11, color: "#94A3B8", marginTop: 5 }}>JPG or PNG · Max 3MB</div>
-                    </div>
-                  </div>
-                </ApplyField>
-              </div>
             </div>
             <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 8 }}>
               <button onClick={next} style={{ padding: "12px 32px", background: "#3B82F6", border: "none", borderRadius: 10, color: "#fff", fontSize: 14, fontWeight: 700, cursor: "pointer", fontFamily: "var(--font-body)" }}>
@@ -653,8 +626,14 @@ export default function StudentApplicationForm({ programs, awardBodies, billingE
             { id: "highest_education", label: "Highest Education Certificate / Transcript", required: false, hint: "Degree certificate, diploma, or transcript" },
           ];
           // Program/AB docs — exclude any that overlap with fixed docs
-          const fixedIds = new Set(fixedDocs.map(d => d.id));
-          const programDocs = docList.filter(d => !fixedIds.has(d.id));
+          const excludeIds = new Set([
+            ...fixedDocs.map(d => d.id),
+            "doc_photo_portrait",   // covered by fixed photo_portrait
+            "doc_id_card",          // covered by fixed id_card
+            "doc_passport",         // covered by fixed id_card
+            "doc_highest_education", // covered by fixed highest_education
+          ]);
+          const programDocs = docList.filter(d => !excludeIds.has(d.id));
           // Other (custom) docs uploaded by user
           const otherKeys = Object.keys(form.docs).filter(k => k.startsWith("other_"));
 
@@ -701,6 +680,8 @@ export default function StudentApplicationForm({ programs, awardBodies, billingE
                   <DocRow key={doc.id} docId={doc.id} label={doc.label} hint={doc.hint} required={doc.required} />
                 ))}
               </div>
+              {errors.photo_portrait && <div style={{ fontSize: 12, color: "#F43F5E", marginBottom: 8, fontWeight: 600 }}>⚠ {errors.photo_portrait}</div>}
+              {errors.id_card && <div style={{ fontSize: 12, color: "#F43F5E", marginBottom: 12, fontWeight: 600 }}>⚠ {errors.id_card}</div>}
 
               {/* Program-configured docs */}
               {programDocs.length > 0 && (
