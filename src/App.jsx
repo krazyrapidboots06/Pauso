@@ -703,7 +703,7 @@ const sendEmail = async (type, application, data, extra = {}) => {
 
     // Build missing & received docs list from award body
     const awardBody = data.awardBodies?.find(a => a.id === application.awardBodyId);
-    const requiredDocs = awardBody?.requiredDocs?.filter(d => d.required) || [];
+    const appProgram = data.programs?.find(p => p.id === application.programId); const requiredDocs = (appProgram?.requiredDocs?.length > 0 ? appProgram.requiredDocs : awardBody?.requiredDocs) || [];
     const uploadedDocIds = Object.keys(application.docs || {});
     const missingDocs = requiredDocs
       .filter(d => !uploadedDocIds.includes(d.id))

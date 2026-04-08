@@ -493,21 +493,21 @@ export default function StudentApplicationForm({ programs, awardBodies, billingE
                       Documents to Prepare — {selAB?.name}
                     </div>
                     {docListForAB.length > 0 ? (
-                      <ul style={{ paddingLeft: 18, margin: 0, display: "flex", flexDirection: "column", gap: 4 }}>
+                      <ol style={{ paddingLeft: 22, margin: 0, display: "flex", flexDirection: "column", gap: 4 }}>
                         {docListForAB.map((doc, i) => { const isMandatory = ["doc_photo_portrait","doc_id_card"].includes(doc.id); return (
                           <li key={i} style={{ fontSize: 13, color: "#1E40AF" }}>
                             <span style={{ fontWeight: 600 }}>{doc.label}</span>
-                            {isMandatory ? <span style={{ marginLeft: 4, fontSize: 10, background: "rgba(244,63,94,0.12)", color: "#F43F5E", padding: "1px 6px", borderRadius: 4, fontWeight: 700 }}>Required</span> : <span style={{ marginLeft: 4, fontSize: 10, color: "#94A3B8" }}>(Optional)</span>}
+                            {isMandatory && <span style={{ marginLeft: 4, fontSize: 10, background: "rgba(244,63,94,0.12)", color: "#F43F5E", padding: "1px 6px", borderRadius: 4, fontWeight: 700 }}>*</span>}
                             {doc.hint && <div style={{ fontSize: 11, color: "#64748B", marginTop: 1 }}>{doc.hint}</div>}
                           </li>
                         ))}
-                      </ul>
+                      </ol>
                     ) : (
                       <div style={{ fontSize: 13, color: "#3B82F6" }}>Our admissions team will contact you with the full document checklist.</div>
                     )}
                   </div>
                   <div style={{ background: "#FFFBEB", border: "1px solid #FDE68A", borderRadius: 8, padding: "10px 14px", fontSize: 12, color: "#92400E" }}>
-                    📧 If documents are not ready, you can email them later to <strong>admission@advex.ac.th</strong>. Just include your reference number.
+                    📧 You can submit available documents now and email the rest later to <strong>admission@advex.ac.th</strong>. Just include your reference number.
                   </div>
                 </div>
               )}
