@@ -497,7 +497,6 @@ export default function StudentApplicationForm({ programs, awardBodies, billingE
                         {docListForAB.map((doc, i) => (
                           <li key={i} style={{ fontSize: 13, color: "#1E40AF" }}>
                             <span style={{ fontWeight: 600 }}>{doc.label}</span>
-                            {isMandatory && <span style={{ marginLeft: 4, fontSize: 10, background: "rgba(244,63,94,0.12)", color: "#F43F5E", padding: "1px 6px", borderRadius: 4, fontWeight: 700 }}>*</span>}
                             {doc.hint && <div style={{ fontSize: 11, color: "#64748B", marginTop: 1 }}>{doc.hint}</div>}
                           </li>
                         ))}
