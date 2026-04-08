@@ -216,7 +216,7 @@ export default function StudentsModule({ data, setData, onLog, embedded }) {
         const progName = data.programs?.find(p=>p.id===enr.programId)?.name || enr.programId;
         const prog = data.programs?.find(p=>p.id===enr.programId);
         const be = (data.billingEntities||[]).find(b=>b.id===prog?.billingEntityId);
-        const feeCurrency = enr.currency || be?.currency || "THB";
+        const feeCurrency = enr.currency || "THB";
         const feeBillingEntityId = prog?.billingEntityId || "";
         if (Number(enr.applicationFee) > 0) {
           newFees.push({ id:genId("FEE"), studentId, enrollmentId:enr.id, programId:enr.programId, description:`Application Fee — ${progName}`, amount:Number(enr.applicationFee), paid:0, dueDate:enr.enrollDate||new Date().toISOString().slice(0,10), paidDate:null, status:"Pending", method:null, receipt:null, currency:feeCurrency, billingEntityId:feeBillingEntityId });
@@ -693,7 +693,7 @@ export default function StudentsModule({ data, setData, onLog, embedded }) {
                   {(() => {
                     const prog = data.programs?.find(p=>p.id===enr.programId);
                     const be = (data.billingEntities||[]).find(b=>b.id===prog?.billingEntityId);
-                    const enrCurrency = enr.currency || be?.currency || "THB";
+                    const enrCurrency = enr.currency || "THB";
                     const currSym = {THB:"฿",HKD:"HK$",USD:"$",GBP:"£",EUR:"€",MYR:"RM"}[enrCurrency]||enrCurrency;
                     const setCurrency = (v) => updateEnr({currency:v});
                     return (<>
