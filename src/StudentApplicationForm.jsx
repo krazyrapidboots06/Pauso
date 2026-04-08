@@ -494,10 +494,10 @@ export default function StudentApplicationForm({ programs, awardBodies, billingE
                     </div>
                     {docListForAB.length > 0 ? (
                       <ul style={{ paddingLeft: 18, margin: 0, display: "flex", flexDirection: "column", gap: 4 }}>
-                        {docListForAB.map((doc, i) => (
+                        {docListForAB.map((doc, i) => { const isMandatory = ["doc_photo_portrait","doc_id_card"].includes(doc.id); return (
                           <li key={i} style={{ fontSize: 13, color: "#1E40AF" }}>
                             <span style={{ fontWeight: 600 }}>{doc.label}</span>
-                            {doc.required ? <span style={{ marginLeft: 4, fontSize: 10, background: "rgba(244,63,94,0.12)", color: "#F43F5E", padding: "1px 6px", borderRadius: 4, fontWeight: 700 }}>Required</span> : <span style={{ marginLeft: 4, fontSize: 10, color: "#94A3B8" }}>(Optional)</span>}
+                            {isMandatory ? <span style={{ marginLeft: 4, fontSize: 10, background: "rgba(244,63,94,0.12)", color: "#F43F5E", padding: "1px 6px", borderRadius: 4, fontWeight: 700 }}>Required</span> : <span style={{ marginLeft: 4, fontSize: 10, color: "#94A3B8" }}>(Optional)</span>}
                             {doc.hint && <div style={{ fontSize: 11, color: "#64748B", marginTop: 1 }}>{doc.hint}</div>}
                           </li>
                         ))}
@@ -689,7 +689,7 @@ export default function StudentApplicationForm({ programs, awardBodies, billingE
                   <div style={{ fontSize: 12, fontWeight: 700, color: "#64748B", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 10 }}>Program Documents — {selectedAB?.name || "Additional"}</div>
                   <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                     {programDocs.map(doc => (
-                      <DocRow key={doc.id} docId={doc.id} label={doc.label} hint={doc.hint || ""} required={!!doc.required} />
+                      <DocRow key={doc.id} docId={doc.id} label={doc.label} hint={doc.hint || ""} required={false} />
                     ))}
                   </div>
                 </div>
@@ -700,7 +700,7 @@ export default function StudentApplicationForm({ programs, awardBodies, billingE
                 <div style={{ fontSize: 12, fontWeight: 700, color: "#64748B", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 10 }}>Other Documents (Optional)</div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                   {otherKeys.map(k => (
-                    <DocRow key={k} docId={k} label={form.docs[k]?.label || k.replace("other_", "").replace(/_/g, " ")} hint="" required={!!doc.required} />
+                    <DocRow key={k} docId={k} label={form.docs[k]?.label || k.replace("other_", "").replace(/_/g, " ")} hint="" required={false} />
                   ))}
                 </div>
                 {/* Add another document */}
