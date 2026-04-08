@@ -701,7 +701,6 @@ export default function StudentApplicationForm({ programs, awardBodies, billingE
                   <DocRow key={doc.id} docId={doc.id} label={doc.label} hint={doc.hint} required={doc.required} />
                 ))}
               </div>
-              {errors.id_card && <div style={{ fontSize: 12, color: "#F43F5E", marginBottom: 12, fontWeight: 600 }}>⚠ {errors.id_card}</div>}
 
               {/* Program-configured docs */}
               {programDocs.length > 0 && (
@@ -791,6 +790,35 @@ export default function StudentApplicationForm({ programs, awardBodies, billingE
                 </div>
               )}
             </div>
+
+            {/* Missing documents warning */}
+            {(() => {
+              const allExpected = [
+                { id: "id_card", label: "ID Card / Passport Copy" },
+                ...docList.filter(d => d.id !== "id_card"),
+              ];
+              const missing = allExpected.filter(d => !form.docs[d.id]);
+              if (missing.length === 0) return null;
+              return (
+                <div style={{ background: "#FFFBEB", border: "1.5px solid #FDE68A", borderRadius: 12, padding: "16px 18px", marginBottom: 16 }}>
+                  <div style={{ fontWeight: 700, fontSize: 13, color: "#92400E", marginBottom: 8, display: "flex", alignItems: "center", gap: 6 }}>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                    Documents not yet uploaded ({missing.length})
+                  </div>
+                  <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                    {missing.map(d => (
+                      <div key={d.id} style={{ fontSize: 12, color: "#92400E", display: "flex", alignItems: "center", gap: 6 }}>
+                        <span style={{ width: 6, height: 6, borderRadius: "50%", background: "#F59E0B", flexShrink: 0 }} />
+                        {d.label}
+                      </div>
+                    ))}
+                  </div>
+                  <div style={{ fontSize: 11, color: "#B45309", marginTop: 8 }}>
+                    You can still submit now and email documents later to <strong>admission@advex.ac.th</strong>.
+                  </div>
+                </div>
+              );
+            })()}
 
             {/* How heard */}
             {form.howHeard && (

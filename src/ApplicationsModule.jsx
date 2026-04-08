@@ -478,11 +478,17 @@ export default function ApplicationsModule({ data, setData, onEmail, onLog, embe
                   const sc = STATUS_CONFIG[app.status] || STATUS_CONFIG.new;
                   const appStep = ["new","reviewing","under_review"].includes(app.status) ? 1 : ["accepted","accepted_condition","rejected"].includes(app.status) ? 2 : app.status === "payment_scheduled" ? 3 : app.status === "converted" ? "✓" : 1;
                   const hasEvidence = (app.feePlan?.installments||[]).some(i=>i.evidenceFile);
+                  const appAB = data.awardBodies?.find(a => a.id === app.awardBodyId);
+                  const appProg = data.programs?.find(p => p.id === app.programId);
+                  const appReqDocs = (appProg?.requiredDocs?.length > 0 ? appProg.requiredDocs : appAB?.requiredDocs) || [];
+                  const appUploadedIds = new Set(Object.keys(app.docs || {}));
+                  const appMissingCount = appReqDocs.filter(d => !appUploadedIds.has(d.id)).length;
                   return (
                     <tr key={app.id}>
                       <td>
                         <div style={{ fontWeight:600,color:"var(--text-primary)" }}>{app.firstName} {app.lastName}</div>
                         <div style={{ fontSize:11,color:"var(--text-muted)" }}>{app.email}</div>
+                        {appMissingCount > 0 && <div style={{ fontSize:10,fontWeight:600,color:"#F59E0B",marginTop:2 }}>⚠ {appMissingCount} doc{appMissingCount!==1?"s":""} missing</div>}
                       </td>
                       <td style={{ fontSize:12 }}>{app.programName||"—"}</td>
                       <td><span style={{ background:"var(--accent-blue-soft)",color:"var(--accent-blue)",fontSize:11,fontWeight:600,padding:"2px 8px",borderRadius:10 }}>{app.intake||"—"}</span></td>
@@ -519,7 +525,8 @@ export default function ApplicationsModule({ data, setData, onEmail, onLog, embe
       {modal === "app" && selected && (() => {
         const app = selected;
         const ab = data.awardBodies?.find(a => a.id === app.awardBodyId);
-        const requiredDocs = ab?.requiredDocs || [];
+        const appProgram = data.programs?.find(p => p.id === app.programId);
+        const requiredDocs = (appProgram?.requiredDocs?.length > 0 ? appProgram.requiredDocs : ab?.requiredDocs) || [];
         const fp = app.feePlan || feePlan;
         const feeTotal = Number(fp.applicationFee||0) + (fp.installments||[]).reduce((s,i)=>s+Number(i.amount||0),0);
         const allEvidenceUploaded = (fp.installments||[]).filter(i=>Number(i.amount)>0).every(i=>i.evidenceFile);
@@ -631,6 +638,30 @@ export default function ApplicationsModule({ data, setData, onEmail, onLog, embe
                               ) : (
                                 <span style={{ fontSize:11,color:"var(--text-muted)",fontStyle:"italic" }}>No file data</span>
                               )}
+                            </div>
+                          ))}
+                        </div>
+                      );
+                    })()}
+
+                    {/* Not yet uploaded docs */}
+                    {(() => {
+                      const uploadedIds = new Set(Object.keys(app.docs || {}));
+                      const notUploaded = requiredDocs.filter(d => !uploadedIds.has(d.id));
+                      if (notUploaded.length === 0) return null;
+                      return (
+                        <div style={{ marginBottom:20 }}>
+                          <div style={{ fontSize:12,fontWeight:700,color:"#F59E0B",marginBottom:10,display:"flex",alignItems:"center",gap:6 }}>
+                            <Icon name="file" size={14}/> Not Yet Uploaded ({notUploaded.length})
+                            <span style={{ fontSize:11,color:"var(--text-muted)",fontWeight:400 }}>— applicant has not submitted these documents</span>
+                          </div>
+                          {notUploaded.map(doc => (
+                            <div key={doc.id} style={{ display:"flex",alignItems:"center",gap:10,padding:"8px 12px",borderRadius:8,border:"1px solid #FDE68A",background:"#FFFBEB",marginBottom:6 }}>
+                              <span style={{ fontSize:14,flexShrink:0 }}>⚠</span>
+                              <div style={{ flex:1 }}>
+                                <div style={{ fontSize:13,fontWeight:600,color:"#92400E" }}>{doc.label}</div>
+                                {doc.hint && <div style={{ fontSize:11,color:"#B45309" }}>{doc.hint}</div>}
+                              </div>
                             </div>
                           ))}
                         </div>
