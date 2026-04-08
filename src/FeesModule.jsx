@@ -110,7 +110,7 @@ const FeesModule = ({ data, setData, onLog, embedded }) => {
       let updated = {
         ...d,
         fees: d.fees.map(f => f.id === fee.id ? { ...f, paid: 0, status: "Pending", paidDate: null, method: null } : f),
-        transactions: [...d.transactions, { id: genId("TXN"), date: new Date().toISOString().slice(0,10), type: "Expense", category: "Reversal", description: `[REVERSED] ${fee.studentId} - ${fee.description}`, amount: fee.paid, account: "Main Account" }],
+        transactions: [...d.transactions, { id: genId("TXN"), date: new Date().toISOString().slice(0,10), type: "Expense", category: "Reversal", description: `[REVERSED] ${fee.studentId} - ${fee.description}`, amount: fee.paid, account: "Main Account", currency: fee.currency || "THB" }],
       };
       // Auto-JE: reversal → reverse payment + reverse revenue
       updated = createAutoJE(updated, "reversal", { fee, amount: fee.paid });
@@ -126,11 +126,13 @@ const FeesModule = ({ data, setData, onLog, embedded }) => {
   const markPaid = (fee) => {
     const remaining = fee.amount - fee.paid;
     const paidDate = new Date().toISOString().slice(0,10);
+    const cur = fee.currency || "THB";
+    const curSym = { THB: "฿", HKD: "HK$", USD: "$", GBP: "£", MYR: "RM" }[cur] || cur;
     setData(d => {
       let updated = {
         ...d,
         fees: d.fees.map(f => f.id === fee.id ? { ...f, paid: f.amount, status: "Paid", paidDate, method: "Bank Transfer" } : f),
-        transactions: [...d.transactions, { id: genId("TXN"), date: paidDate, type: "Income", category: fee.feeType || "Tuition", description: `${fee.studentId} - ${fee.description}`, amount: remaining, account: "Main Account" }],
+        transactions: [...d.transactions, { id: genId("TXN"), date: paidDate, type: "Income", category: fee.feeType || "Tuition", description: `${fee.studentId} - ${fee.description}`, amount: remaining, account: "Main Account", currency: cur }],
       };
       // Auto-JE: payment → Dr Cash / Cr AR + Dr Deferred Rev / Cr Revenue
       updated = createAutoJE(updated, "payment", { fee: { ...fee, paidDate }, amount: remaining });
@@ -139,7 +141,7 @@ const FeesModule = ({ data, setData, onLog, embedded }) => {
     if (onLog) {
       const stu = (data.students||[]).find(s => s.id === fee.studentId);
       const stuName = stu ? `${stu.firstName} ${stu.lastName}` : fee.studentId;
-      onLog("Marked fee as Paid", `${stuName} · ${fee.description} · ${fee.id} · ฿${fee.amount.toLocaleString()} (paid ฿${remaining.toLocaleString()} via Bank Transfer)`);
+      onLog("Marked fee as Paid", `${stuName} · ${fee.description} · ${fee.id} · ${curSym}${fee.amount.toLocaleString()} (paid ${curSym}${remaining.toLocaleString()} via Bank Transfer)`);
     }
   };
 
