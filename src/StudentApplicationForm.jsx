@@ -314,49 +314,6 @@ export default function StudentApplicationForm({ programs, awardBodies, billingE
       console.warn("Direct Blobs write error (non-fatal):", e);
     }
 
-    // 3. Also post to Netlify Forms for email notification (text fields only)
-    try {
-      const body = new URLSearchParams({
-        "form-name": "student-application",
-        ref,
-        firstName: form.firstName,
-        lastName: form.lastName,
-        email: form.email,
-        phone: form.phone,
-        dob,
-        gender: form.gender,
-        nationality: form.nationality || "",
-        passport: form.passport || "",
-        address: form.address || "",
-        programId: form.programId,
-        programName: selectedProgram?.name || "",
-        awardBodyId: selectedAB?.id || "",
-        awardBodyName: selectedAB?.name || "",
-        intake: form.intake || "",
-        referrerName: form.referrerName || "",
-        referrerEmail: form.referrerEmail || "",
-        referrerPhone: form.referrerPhone || "",
-        scholarshipCode: form.scholarshipCode || "",
-        howHeard: form.howHeard || "",
-        docCount: String(Object.keys(form.docs || {}).length),
-        submittedAt: new Date().toISOString(),
-        paymentMethod: paymentData.paymentMethod || "none",
-        paymentStatus: paymentData.paymentStatus || "",
-        paymentIntentId: paymentData.paymentIntentId || "",
-        amountPaid: String(paymentData.amountPaid || 0),
-        paymentCurrency: paymentData.currency || "",
-        thbEquivalent: String(paymentData.thbAmount || ""),
-        slipFileName: paymentData.slipFileName || "",
-      });
-      await fetch("/", {
-        method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: body.toString(),
-      });
-    } catch (e) {
-      console.warn("Netlify Forms submit error (non-fatal):", e);
-    }
-
     setSubmitting(false);
     setSubmitted(true);
   };

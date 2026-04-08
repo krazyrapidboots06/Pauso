@@ -12,8 +12,6 @@ export default function ApplicationsModule({ data, setData, onEmail, onLog, embe
   const [modal, setModal] = useState(null);
   const [selected, setSelected] = useState(null);
   const [step, setStep] = useState(1); // 1=review, 2=payment, 3=evidence
-  const [fetching, setFetching] = useState(false);
-  const [lastFetched, setLastFetched] = useState(null);
 
   // Step 1 state
   const [docChecklist, setDocChecklist] = useState({});
@@ -219,98 +217,14 @@ export default function ApplicationsModule({ data, setData, onEmail, onLog, embe
   };
 
   // Fetch from Netlify Forms (via server-side proxy)
-  const fetchFromNetlify = async () => {
-    setFetching(true);
-    try {
-      const res = await fetch("/.netlify/functions/forms");
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        throw new Error(err.error || `Sync failed: ${res.status}`);
-      }
-      const { submissions = [], message } = await res.json();
-      if (!submissions.length) {
-        alert(message || "No form submissions found yet.");
-        setFetching(false);
-        return;
-      }
-
-      // Use functional setData to access FRESH state (avoid stale closure clobbering blob)
-      let importedApps = [];
-      let skippedDismissed = 0;
-      setData(d => {
-        const existingRefs = new Set((d.applications || []).map(a => a.ref));
-        const dismissedRefs = new Set(d.dismissedApplicationRefs || []);
-        const newApps = [];
-        for (const sub of submissions) {
-          const fd = sub.data || {};
-          const ref = fd.ref || sub.id;
-          if (existingRefs.has(ref)) continue;
-          if (dismissedRefs.has(ref)) { skippedDismissed++; continue; }
-          newApps.push({ id: ref, ref, status: "new", submittedAt: sub.created_at || new Date().toISOString(), firstName: fd.firstName||"", lastName: fd.lastName||"", email: fd.email||"", phone: fd.phone||"", dob: fd.dob||"", gender: fd.gender||"", nationality: fd.nationality||"", passport: fd.passport||"", address: fd.address||"", programId: fd.programId||"", programName: fd.programName||"", awardBodyId: fd.awardBodyId||"", awardBodyName: fd.awardBodyName||"", intake: fd.intake||"", agencyName: fd.agencyName||"", howHeard: fd.howHeard||"", docCount: fd.docCount||"0", docs: {} });
-        }
-        importedApps = newApps;
-        if (newApps.length === 0) return d;
-        return { ...d, applications: [...newApps, ...(d.applications || [])] };
-      });
-
-      setLastFetched(new Date());
-      if (importedApps.length > 0) {
-        const skipMsg = skippedDismissed > 0 ? `\n(Skipped ${skippedDismissed} previously dismissed)` : "";
-        alert(`✓ Imported ${importedApps.length} new application(s)${skipMsg}`);
-        if (onEmail) importedApps.forEach(app => onEmail("new_application", app));
-      } else {
-        const skipMsg = skippedDismissed > 0 ? ` (${skippedDismissed} dismissed, skipped)` : "";
-        alert(`No new applications. All synced.${skipMsg}`);
-      }
-    } catch (e) { alert("Error: " + e.message); }
-    setFetching(false);
-  };
-
-  // Delete ALL current applications + add their refs to dismissed list (prevents re-import)
-  const deleteAllAndDismiss = () => {
+  // Delete ALL current applications
+  const deleteAllApps = () => {
     const count = (data.applications || []).length;
     if (count === 0) { alert("No applications to delete."); return; }
-    if (!confirm(`Delete ALL ${count} application(s) and mark them as dismissed?\n\nThis cannot be undone. Dismissed refs will NOT be re-imported on next Sync from Netlify Forms.`)) return;
-    setData(d => {
-      const refsToDismiss = (d.applications || []).map(a => a.ref || a.id).filter(Boolean);
-      const dismissed = new Set([...(d.dismissedApplicationRefs || []), ...refsToDismiss]);
-      return {
-        ...d,
-        applications: [],
-        dismissedApplicationRefs: Array.from(dismissed),
-      };
-    });
+    if (!confirm("Delete ALL " + count + " application(s)?\n\nThis cannot be undone.")) return;
+    setData(d => ({ ...d, applications: [] }));
     setModal(null);
-    alert(`✓ Deleted ${count} application(s) and added to dismissed list`);
-  };
-
-  // Clear dismissed refs — allows re-importing previously deleted applications
-  const clearDismissedRefs = () => {
-    const count = (data.dismissedApplicationRefs || []).length;
-    if (count === 0) { alert("No dismissed applications to clear."); return; }
-    if (confirm(`Clear ${count} dismissed application ref(s)?\n\nOn next Sync, previously-deleted applications may be re-imported from Netlify Forms.`)) {
-      setData(d => ({ ...d, dismissedApplicationRefs: [] }));
-      alert(`✓ Cleared ${count} dismissed ref(s)`);
-    }
-  };
-
-  // Bulk-dismiss ALL current Netlify Forms submissions (useful after a reset to prevent test data re-import)
-  const dismissAllFormSubmissions = async () => {
-    if (!confirm("This will fetch all current Netlify Forms submissions and mark them as dismissed, so they will NEVER be imported on Sync.\n\nUse this after a data reset to prevent test submissions from coming back.\n\nContinue?")) return;
-    setFetching(true);
-    try {
-      const res = await fetch("/.netlify/functions/forms");
-      if (!res.ok) throw new Error(`Failed: ${res.status}`);
-      const { submissions = [] } = await res.json();
-      const refs = submissions.map(sub => (sub.data?.ref) || sub.id).filter(Boolean);
-      if (refs.length === 0) { alert("No submissions found in Netlify Forms."); setFetching(false); return; }
-      setData(d => {
-        const dismissed = new Set([...(d.dismissedApplicationRefs || []), ...refs]);
-        return { ...d, dismissedApplicationRefs: Array.from(dismissed) };
-      });
-      alert(`✓ Dismissed ${refs.length} form submission(s). They will no longer appear on Sync.`);
-    } catch (e) { alert("Error: " + e.message); }
-    setFetching(false);
+    alert("Deleted " + count + " application(s)");
   };
 
   // PDF helpers
@@ -412,39 +326,23 @@ export default function ApplicationsModule({ data, setData, onEmail, onLog, embe
             <div style={{ fontSize:12,color:"var(--text-muted)",background:"var(--bg-surface)",border:"1px solid var(--border)",borderRadius:8,padding:"8px 12px" }}>
               Form URL: <strong style={{ color:"var(--accent-blue)" }}>sms.advex.ac.th</strong> → Apply for Admission
             </div>
-            <button className="btn btn-primary" onClick={fetchFromNetlify} disabled={fetching} style={{ display:"flex",alignItems:"center",gap:6 }}>
-              <Icon name="sync" size={15}/>{fetching ? "Syncing..." : "Sync from Netlify"}
-            </button>
-            <button className="btn btn-ghost btn-sm" onClick={dismissAllFormSubmissions} disabled={fetching} title="Mark all Netlify Forms submissions as dismissed (use after reset)" style={{ fontSize:11 }}>
-              🚫 Dismiss All
-            </button>
+            <div style={{ fontSize:11,color:"var(--accent-emerald)",background:"rgba(16,185,129,0.1)",padding:"4px 10px",borderRadius:6,fontWeight:600 }}>
+              New applications sync automatically
+            </div>
             {apps.length > 0 && (
-              <button className="btn btn-ghost btn-sm" onClick={deleteAllAndDismiss} title="Delete all visible applications AND dismiss their refs (prevents re-import)" style={{ fontSize:11, color:"var(--accent-rose)" }}>
-                🗑️ Delete All ({apps.length})
-              </button>
-            )}
-            {(data.dismissedApplicationRefs || []).length > 0 && (
-              <button className="btn btn-ghost btn-sm" onClick={clearDismissedRefs} title={`${(data.dismissedApplicationRefs||[]).length} refs currently dismissed — click to clear`} style={{ fontSize:11 }}>
-                ♻️ Clear Dismissed ({(data.dismissedApplicationRefs||[]).length})
+              <button className="btn btn-ghost btn-sm" onClick={deleteAllApps} style={{ fontSize:11, color:"var(--accent-rose)" }}>
+                Delete All ({apps.length})
               </button>
             )}
           </div>
         </div>
-        {lastFetched && <div style={{ fontSize:11,color:"var(--text-muted)",marginTop:6 }}>Last synced: {lastFetched.toLocaleTimeString()}</div>}
-      </div>
-
-      <div className="stat-grid">
-        <div className="stat-card stat-blue"><div className="label">Total</div><div className="value">{counts.total}</div></div>
-        <div className="stat-card stat-amber"><div className="label">New</div><div className="value">{counts.new}</div></div>
-        <div className="stat-card stat-violet"><div className="label">Reviewing</div><div className="value">{counts.pending_review}</div></div>
-        <div className="stat-card stat-emerald"><div className="label">Converted</div><div className="value">{counts.converted}</div></div>
       </div>
 
       {apps.length === 0 && (
         <div style={{ background:"var(--bg-card)",border:"1px solid var(--border)",borderRadius:12,padding:"48px 32px",textAlign:"center" }}>
           <div style={{ fontSize:40,marginBottom:12 }}>📋</div>
           <div style={{ fontSize:16,fontWeight:600,color:"var(--text-primary)",marginBottom:8 }}>No applications yet</div>
-          <button className="btn btn-primary" onClick={fetchFromNetlify} disabled={fetching}><Icon name="sync" size={15}/> Sync from Netlify Forms</button>
+          <div style={{ fontSize:13,color:"var(--text-muted)" }}>New applications will appear here automatically when students submit the form.</div>
         </div>
       )}
 
