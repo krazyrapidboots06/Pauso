@@ -218,7 +218,7 @@ export default function StudentApplicationForm({ programs, awardBodies, billingE
       if (!form.photo) e.photo = "Photo is required";
     }
     if (s === 3) {
-      // No hard block — all documents can be submitted later
+      if (!form.docs["id_card"]) e.id_card = "ID Card / Passport copy is required";
     }
     setErrors(e);
     return Object.keys(e).length === 0;
@@ -649,7 +649,7 @@ export default function StudentApplicationForm({ programs, awardBodies, billingE
         {step === 3 && (() => {
           // Fixed docs always shown (ID Card = mandatory, Highest Education = optional)
           const fixedDocs = [
-            { id: "id_card", label: "ID Card / Passport Copy", required: false, hint: "Thai nationals: ID card · International: passport scan" },
+            { id: "id_card", label: "ID Card / Passport Copy", required: true, hint: "Thai nationals: ID card · International: passport scan" },
             { id: "highest_education", label: "Highest Education Certificate / Transcript", required: false, hint: "Degree certificate, diploma, or transcript" },
           ];
           // Program/AB docs — exclude any that overlap with fixed docs
@@ -746,7 +746,7 @@ export default function StudentApplicationForm({ programs, awardBodies, billingE
               </div>
 
               <div style={{ background: "#FFFBEB", border: "1px solid #FDE68A", borderRadius: 8, padding: "10px 14px", marginBottom: 24, fontSize: 12, color: "#92400E" }}>
-                💡 Only Photo is mandatory. All other documents can be submitted later via email to <strong>admission@advex.ac.th</strong> with your reference number.
+                💡 Photo and ID Card / Passport are mandatory. Other documents can be submitted later via email to <strong>admission@advex.ac.th</strong> with your reference number.
               </div>
 
               <div style={{ display: "flex", justifyContent: "space-between" }}>
