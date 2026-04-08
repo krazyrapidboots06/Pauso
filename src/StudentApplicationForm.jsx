@@ -494,7 +494,7 @@ export default function StudentApplicationForm({ programs, awardBodies, billingE
                     </div>
                     {docListForAB.length > 0 ? (
                       <ol style={{ paddingLeft: 22, margin: 0, display: "flex", flexDirection: "column", gap: 4 }}>
-                        {docListForAB.map((doc, i) => { const isMandatory = ["doc_photo_portrait","doc_id_card"].includes(doc.id); return (
+                        {docListForAB.map((doc, i) => (
                           <li key={i} style={{ fontSize: 13, color: "#1E40AF" }}>
                             <span style={{ fontWeight: 600 }}>{doc.label}</span>
                             {isMandatory && <span style={{ marginLeft: 4, fontSize: 10, background: "rgba(244,63,94,0.12)", color: "#F43F5E", padding: "1px 6px", borderRadius: 4, fontWeight: 700 }}>*</span>}
@@ -506,8 +506,8 @@ export default function StudentApplicationForm({ programs, awardBodies, billingE
                       <div style={{ fontSize: 13, color: "#3B82F6" }}>Our admissions team will contact you with the full document checklist.</div>
                     )}
                   </div>
-                  <div style={{ background: "#FFFBEB", border: "1px solid #FDE68A", borderRadius: 8, padding: "10px 14px", fontSize: 12, color: "#92400E" }}>
-                    📧 You can submit available documents now and email the rest later to <strong>admission@advex.ac.th</strong>. Just include your reference number.
+                  <div style={{ fontSize: 12, color: "#3B82F6", marginTop: 12, lineHeight: 1.6 }}>
+                    Upload available documents now, or add them later via <strong>Upload Supporting Documents</strong>.<br/>For questions, contact us via LINE <strong>@advex</strong> or email <strong>admission@advex.ac.th</strong>.
                   </div>
                 </div>
               )}
