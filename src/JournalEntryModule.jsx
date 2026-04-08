@@ -12,12 +12,13 @@ const INCOME_CATEGORIES = ["Tuition", "Registration", "Application Fee", "Materi
 const EXPENSE_CATEGORIES = ["Salary", "Course Instructor", "Assessor & Verifier", "Qualification Fee", "Award Body Fee", "Rent", "Utilities", "Agency Commission", "Internal Staff Commission", "Marketing", "Payment Gateway Fee", "Office Supplies", "Depreciation", "Other Expense"];
 
 const ENTITY_CURRENCIES = { TH: "THB", HK: "HKD" };
-const CURRENCY_SYMBOLS = { THB: "฿", HKD: "HK$" };
-const fmtCurrency = (amount, entity) => {
-  const cur = ENTITY_CURRENCIES[entity] || "THB";
-  const sym = CURRENCY_SYMBOLS[cur] || "฿";
+const CURRENCY_SYMBOLS = { THB: "฿", HKD: "HK$", USD: "$", GBP: "£", MYR: "RM", EUR: "€" };
+const fmtCurrency = (amount, entityOrCurrency) => {
+  const cur = ENTITY_CURRENCIES[entityOrCurrency] || entityOrCurrency || "THB";
+  const sym = CURRENCY_SYMBOLS[cur] || cur + " ";
   return `${sym}${Number(amount || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 };
+const getJECurrency = (je) => je.currency || ENTITY_CURRENCIES[je.entity] || "THB";
 
 // ══════════════════════════════════════════
 //  MAIN COMPONENT
@@ -26,6 +27,7 @@ export default function JournalEntryModule({ data, setData, embedded }) {
   const [view, setView] = useState("list"); // list | record
   const [search, setSearch] = useState("");
   const [entityFilter, setEntityFilter] = useState("all");
+  const [currencyFilter, setCurrencyFilter] = useState("all");
   const [editingJE, setEditingJE] = useState(null);
 
   const entries = data.journalEntries || [];
@@ -36,6 +38,7 @@ export default function JournalEntryModule({ data, setData, embedded }) {
   const filtered = useMemo(() => {
     let list = entries;
     if (entityFilter !== "all") list = list.filter(je => je.entity === entityFilter);
+    if (currencyFilter !== "all") list = list.filter(je => getJECurrency(je) === currencyFilter);
     if (search) {
       const q = search.toLowerCase();
       list = list.filter(je =>
@@ -46,7 +49,7 @@ export default function JournalEntryModule({ data, setData, embedded }) {
       );
     }
     return [...list].sort((a, b) => (b.date || "").localeCompare(a.date || "") || (b.createdAt || "").localeCompare(a.createdAt || ""));
-  }, [entries, entityFilter, search]);
+  }, [entries, entityFilter, currencyFilter, search]);
 
   // ── Stats ──
   const stats = useMemo(() => {
@@ -105,6 +108,12 @@ export default function JournalEntryModule({ data, setData, embedded }) {
               <option key={e.id} value={e.country}>{e.name} ({e.currency})</option>
             ))}
           </select>
+          <select value={currencyFilter} onChange={e => setCurrencyFilter(e.target.value)} className="btn btn-sm btn-ghost" style={{ padding: "6px 10px" }}>
+            <option value="all">All Currencies</option>
+            <option value="THB">THB (฿)</option>
+            <option value="HKD">HKD (HK$)</option>
+            <option value="USD">USD ($)</option>
+          </select>
         </div>
         <button className="btn btn-sm btn-primary" onClick={() => openRecord(null)}>+ New Entry</button>
       </div>
@@ -133,7 +142,8 @@ export default function JournalEntryModule({ data, setData, embedded }) {
               <span style={{ fontSize: 12, color: "var(--text-muted)", width: 80, flexShrink: 0 }}>{je.date}</span>
               <span style={{ flex: 1, fontSize: 13, fontWeight: 500, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{je.description}</span>
               {je.entity && <span style={{ fontSize: 11, padding: "2px 8px", borderRadius: 4, background: je.entity === "TH" ? "#FEF3C7" : "#DBEAFE", color: je.entity === "TH" ? "#92400E" : "#1E40AF", fontWeight: 600 }}>{je.entity}</span>}
-              <span style={{ fontFamily: "monospace", fontSize: 13, fontWeight: 600, color: "var(--accent-blue)", minWidth: 90, textAlign: "right" }}>{fmtCurrency(totalDr, je.entity)}</span>
+              <span style={{ fontSize: 10, padding: "2px 6px", borderRadius: 4, background: "var(--bg-surface)", color: "var(--text-muted)", fontWeight: 600 }}>{getJECurrency(je)}</span>
+              <span style={{ fontFamily: "monospace", fontSize: 13, fontWeight: 600, color: "var(--accent-blue)", minWidth: 90, textAlign: "right" }}>{fmtCurrency(totalDr, getJECurrency(je))}</span>
               {!balanced && <span style={{ fontSize: 10, color: "var(--accent-rose)", fontWeight: 700 }}>UNBALANCED</span>}
               <Badge type={isVoid ? "danger" : je.status === "Draft" ? "warning" : "success"}>{je.status}</Badge>
               <div style={{ display: "flex", gap: 4, flexShrink: 0 }}>
@@ -145,7 +155,7 @@ export default function JournalEntryModule({ data, setData, embedded }) {
             <div style={{ padding: "6px 14px 10px", display: "flex", flexWrap: "wrap", gap: 4 }}>
               {(je.lines || []).map((l, i) => (
                 <span key={i} style={{ fontSize: 11, padding: "2px 8px", borderRadius: 4, background: l.debit > 0 ? "rgba(16,185,129,0.1)" : "rgba(139,92,246,0.1)", color: l.debit > 0 ? "#1D9E75" : "#7F77DD" }}>
-                  {l.debit > 0 ? "Dr" : "Cr"} {l.accountCode} {l.accountName} — {fmtCurrency(l.debit || l.credit, je.entity)}
+                  {l.debit > 0 ? "Dr" : "Cr"} {l.accountCode} {l.accountName} — {fmtCurrency(l.debit || l.credit, getJECurrency(je))}
                 </span>
               ))}
             </div>

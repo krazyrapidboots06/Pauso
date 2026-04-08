@@ -40,7 +40,7 @@ export function createAutoJE(data, event, { fee, amount, description: desc }) {
   const today = new Date().toISOString().slice(0, 10);
   const entries = [];
 
-  const jeBase = { entity, billingEntityId, status: "Posted", createdAt: new Date().toISOString() };
+  const jeBase = { entity, billingEntityId, currency: fee.currency || null, status: "Posted", createdAt: new Date().toISOString() };
 
   if (event === "fee_assigned") {
     const amt = Number(amount || fee.amount || 0);
