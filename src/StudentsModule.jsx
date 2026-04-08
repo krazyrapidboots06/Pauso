@@ -720,7 +720,20 @@ export default function StudentsModule({ data, setData, onLog, embedded }) {
                   </div>
                   <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:8}}>
                     <span style={{fontSize:12,color:"var(--text-secondary)",fontWeight:500}}>Installments</span>
-                    <button className="btn btn-sm btn-ghost" onClick={()=>updateEnr({installments:[...(enr.installments||[]),{amount:"",dueDate:""}]})} style={{fontSize:11}}><Icon name="plus" size={11}/>Add</button>
+                    <div style={{display:"flex",gap:4,alignItems:"center"}}>
+                      {(data.feeSchemeTemplates||[]).length > 0 && (
+                        <select onChange={e=>{
+                          const tpl = (data.feeSchemeTemplates||[]).find(t=>t.id===e.target.value);
+                          if (!tpl) return;
+                          updateEnr({applicationFee:tpl.applicationFee||"",installments:tpl.installments.map(inst=>({amount:inst.amount,dueDate:""}))});
+                          e.target.value="";
+                        }} style={{padding:"4px 8px",background:"var(--accent-blue-soft)",border:"1px solid var(--accent-blue)",borderRadius:6,fontSize:11,color:"var(--accent-blue)",fontWeight:600,cursor:"pointer"}}>
+                          <option value="">Apply Template...</option>
+                          {(data.feeSchemeTemplates||[]).map(t=><option key={t.id} value={t.id}>{t.name} ({t.installments.length} installments)</option>)}
+                        </select>
+                      )}
+                      <button className="btn btn-sm btn-ghost" onClick={()=>updateEnr({installments:[...(enr.installments||[]),{amount:"",dueDate:""}]})} style={{fontSize:11}}><Icon name="plus" size={11}/>Add</button>
+                    </div>
                   </div>
                   {(enr.installments||[]).map((inst,j)=>(
                     <div key={j} style={{display:"flex",gap:8,marginBottom:6,alignItems:"center"}}>
