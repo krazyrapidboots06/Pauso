@@ -327,13 +327,21 @@ const FinancialSummaryTab = ({ data }) => {
       });
     });
 
-    // AR from fees
-    const arTotal = filteredFees.reduce((s, f) => s + Math.max(0, Number(f.amount || 0) - Number(f.paid || 0)), 0);
-    const arOverdue = filteredFees.filter(f => f.status === "Overdue").reduce((s, f) => s + Math.max(0, Number(f.amount || 0) - Number(f.paid || 0)), 0);
+    // AR from fees (convert to active entity currency)
+    const hkdRate = Number(localStorage.getItem("hkdThbRate") || "4.5");
+    const convertFeeToEntity = (amount, feeCurrency) => {
+      const from = feeCurrency || "THB";
+      if (from === activeCurrency) return Number(amount || 0);
+      if (from === "THB" && activeCurrency === "HKD") return Number(amount || 0) / hkdRate;
+      if (from === "HKD" && activeCurrency === "THB") return Number(amount || 0) * hkdRate;
+      return Number(amount || 0);
+    };
+    const arTotal = filteredFees.reduce((s, f) => s + Math.max(0, convertFeeToEntity(Number(f.amount || 0) - Number(f.paid || 0), f.currency)), 0);
+    const arOverdue = filteredFees.filter(f => f.status === "Overdue").reduce((s, f) => s + Math.max(0, convertFeeToEntity(Number(f.amount || 0) - Number(f.paid || 0), f.currency)), 0);
 
-    // Collection rate
-    const totalBilled = filteredFees.reduce((s, f) => s + Number(f.amount || 0), 0);
-    const totalCollected = filteredFees.reduce((s, f) => s + Number(f.paid || 0), 0);
+    // Collection rate (converted)
+    const totalBilled = filteredFees.reduce((s, f) => s + convertFeeToEntity(f.amount, f.currency), 0);
+    const totalCollected = filteredFees.reduce((s, f) => s + convertFeeToEntity(f.paid, f.currency), 0);
     const collectionRate = totalBilled > 0 ? Math.round((totalCollected / totalBilled) * 100) : 0;
 
     // Revenue breakdown by COA account name
