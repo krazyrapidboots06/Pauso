@@ -362,7 +362,8 @@ export default function ApplicationsModule({ data, setData, onEmail, onLog, embe
         <div style={{ background:"var(--bg-card)",border:"1px solid var(--border)",borderRadius:12,padding:"48px 32px",textAlign:"center" }}>
           <div style={{ fontSize:40,marginBottom:12 }}>📋</div>
           <div style={{ fontSize:16,fontWeight:600,color:"var(--text-primary)",marginBottom:8 }}>No applications yet</div>
-          <button className="btn btn-primary" onClick={refreshFromBlobs} disabled={refreshing}><Icon name="sync" size={15}/> {refreshing ? "Checking..." : "Check for New Applications"}</button><div style={{ fontSize:12,color:"var(--text-muted)",marginTop:8 }}>Click above to check for new submissions.</div></div>
+          <button className="btn btn-primary" onClick={refreshFromBlobs} disabled={refreshing}><Icon name="sync" size={15}/> {refreshing ? "Checking..." : "Check for New Applications"}</button>
+          <div style={{ fontSize:12,color:"var(--text-muted)",marginTop:8 }}>Click above to check for new submissions.</div>
         </div>
       )}
 
