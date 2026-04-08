@@ -326,6 +326,11 @@ export default function ProgramsModule({ data, setData, user, effectiveUser, emb
     }));
     setModal(null);
   };
+  const duplicateProgram = (prg) => {
+    const dup = { ...prg, id: genId("PRG"), name: prg.name + " (Copy)", units: (prg.units || []).map(u => ({ ...u, id: genId("UNT") })), programUnits: prg.programUnits ? prg.programUnits.map(pu => ({ ...pu })) : undefined, requiredDocs: [...(prg.requiredDocs || [])] };
+    setData(d => ({ ...d, programs: [...(d.programs || []), dup] }));
+    openEditProgram(dup);
+  };
   const removeProgram = (id) => {
     const count = data.students?.filter(s => s.programId === id).length || 0;
     if (count > 0 && !confirm(`${count} student(s) enrolled in this program. Remove anyway?`)) return;
@@ -558,6 +563,7 @@ export default function ProgramsModule({ data, setData, user, effectiveUser, emb
                   <div style={{ display: "flex", gap: 6 }}>
                     <button className="btn btn-sm btn-ghost" onClick={() => openManageUnits(prg)}><Icon name="edit" size={14} />Manage Units</button>
                     {user.role === "admin" && <button className="btn btn-sm btn-ghost" onClick={() => openEditProgram(prg)}><Icon name="edit" size={14} />Edit</button>}
+                    {user.role === "admin" && <button className="btn btn-sm btn-ghost" onClick={() => duplicateProgram(prg)} title="Duplicate program"><Icon name="plus" size={14} />Duplicate</button>}
                     {user.role === "admin" && <button className="btn-icon" onClick={() => removeProgram(prg.id)} style={{ color: "var(--accent-rose)" }}><Icon name="trash" size={14} /></button>}
                   </div>
                 </div>
