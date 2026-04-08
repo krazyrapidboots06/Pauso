@@ -189,6 +189,27 @@ const FinanceModule = ({ data, setData, embedded }) => {
   const [showDualCurrency, setShowDualCurrency] = useState(true);
   const [hkdThbRate, setHkdThbRate] = useState(() => Number(localStorage.getItem("hkdThbRate") || "4.5"));
   const saveRate = (v) => { const r = Number(v) || 4.5; setHkdThbRate(r); localStorage.setItem("hkdThbRate", String(r)); };
+  const [fxRefreshing, setFxRefreshing] = useState(false);
+  const [fxLastRefreshed, setFxLastRefreshed] = useState(() => localStorage.getItem("hkdThbRateFetchedAt") || "");
+  const refreshAirwallexRate = async () => {
+    setFxRefreshing(true);
+    try {
+      const res = await fetch("/.netlify/functions/get-airwallex-fx-rate", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sellCurrency: "HKD", buyCurrency: "THB", sellAmount: 1 }),
+      });
+      if (res.ok) {
+        const d = await res.json();
+        if (d.buyAmount && d.buyAmount > 0) {
+          saveRate(d.buyAmount);
+          const now = new Date().toLocaleString();
+          setFxLastRefreshed(now);
+          localStorage.setItem("hkdThbRateFetchedAt", now);
+        }
+      } else { alert("Failed to fetch rate from Airwallex"); }
+    } catch (e) { alert("Network error: " + e.message); }
+    setFxRefreshing(false);
+  };
 
   // Convert any amount to the active entity currency
   const toEntityCur = (amount, feeCurrency) => {
@@ -336,12 +357,16 @@ This will create a counter-entry to cancel this transaction.`)) return;
           </label>
           {showDualCurrency && (
             <div style={{display:"flex",alignItems:"center",gap:4,fontSize:11,color:"var(--text-muted)"}}>
-              <span>Rate: 1 HKD =</span>
-              <input type="number" value={hkdThbRate} onChange={e=>saveRate(e.target.value)} step="0.1" min="0.1" style={{width:55,padding:"2px 6px",border:"1px solid var(--border)",borderRadius:4,fontSize:11,textAlign:"center"}} />
+              <span>1 HKD =</span>
+              <input type="number" value={hkdThbRate} onChange={e=>saveRate(e.target.value)} step="0.01" min="0.1" style={{width:60,padding:"2px 6px",border:"1px solid var(--border)",borderRadius:4,fontSize:11,textAlign:"center"}} />
               <span>THB</span>
+              <button className="btn btn-sm btn-ghost" onClick={refreshAirwallexRate} disabled={fxRefreshing} style={{fontSize:10,padding:"2px 8px",color:"var(--accent-blue)"}}>
+                {fxRefreshing ? "..." : "Refresh Rate"}
+              </button>
+              {fxLastRefreshed && <span style={{fontSize:9,opacity:0.6}}>({fxLastRefreshed})</span>}
             </div>
           )}
-          <span style={{fontSize:10,color:"var(--text-muted)",fontStyle:"italic",opacity:0.7}}>Display only — estimated</span>
+          <span style={{fontSize:10,color:"var(--text-muted)",fontStyle:"italic",opacity:0.7}}>Source: Airwallex · Manual override available</span>
         </div>
       )}
       {entityFilter !== "all" && activeCurrency === "THB" && (
