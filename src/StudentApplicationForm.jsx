@@ -215,9 +215,9 @@ export default function StudentApplicationForm({ programs, awardBodies, billingE
       if (!form.phone.trim()) e.phone = "Required";
       if (!form.dobDay || !form.dobMonth || !form.dobYear) e.dob = "Date of birth is required";
       if (!form.gender) e.gender = "Required";
-      if (!form.photo) e.photo = "Photo is required";
     }
     if (s === 3) {
+      if (!form.docs["photo_portrait"]) e.photo_portrait = "Photo portrait is required";
       if (!form.docs["id_card"]) e.id_card = "ID Card / Passport copy is required";
     }
     setErrors(e);
@@ -237,6 +237,7 @@ export default function StudentApplicationForm({ programs, awardBodies, billingE
     const reader = new FileReader();
     reader.onload = ev => {
       set("docs", { ...form.docs, [docId]: { name: file.name, size: file.size, data: ev.target.result, uploadedAt: new Date().toISOString() } });
+      if (docId === "photo_portrait") set("photo", ev.target.result);
     };
     reader.readAsDataURL(file);
   };
@@ -266,7 +267,7 @@ export default function StudentApplicationForm({ programs, awardBodies, billingE
       nationality: form.nationality || "",
       passport: form.passport || "",
       address: form.address || "",
-      photo: form.photo || null,
+      photo: form.docs?.photo_portrait?.data || form.photo || null,
       // Program
       programId: form.programId,
       programName: selectedProgram?.name || "",
@@ -607,8 +608,6 @@ export default function StudentApplicationForm({ programs, awardBodies, billingE
                   <textarea style={{...applyInputStyle, minHeight:80, resize:"vertical"}} value={form.address} onChange={e=>set("address",e.target.value)} onFocus={applyOnFocus} onBlur={applyOnBlur} placeholder="Street, City, Country (optional)" />
                 </ApplyField>
               </div>
-              <div style={{ gridColumn: "1 / -1" }}>
-                <ApplyField label="Photo" req error={errors.photo}>
                   <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
                     {form.photo ? (
                       <div style={{ position: "relative" }}>
@@ -649,6 +648,7 @@ export default function StudentApplicationForm({ programs, awardBodies, billingE
         {step === 3 && (() => {
           // Fixed docs always shown (ID Card = mandatory, Highest Education = optional)
           const fixedDocs = [
+            { id: "photo_portrait", label: "Photo Portrait", required: true, hint: "Recent passport-style photo · JPG/PNG · Max 3MB" },
             { id: "id_card", label: "ID Card / Passport Copy", required: true, hint: "Thai nationals: ID card · International: passport scan" },
             { id: "highest_education", label: "Highest Education Certificate / Transcript", required: false, hint: "Degree certificate, diploma, or transcript" },
           ];
@@ -746,7 +746,7 @@ export default function StudentApplicationForm({ programs, awardBodies, billingE
               </div>
 
               <div style={{ background: "#FFFBEB", border: "1px solid #FDE68A", borderRadius: 8, padding: "10px 14px", marginBottom: 24, fontSize: 12, color: "#92400E" }}>
-                💡 Photo and ID Card / Passport are mandatory. Other documents can be submitted later via email to <strong>admission@advex.ac.th</strong> with your reference number.
+                💡 Photo Portrait and ID Card / Passport are mandatory. Other documents can be submitted later via email to <strong>admission@advex.ac.th</strong> with your reference number.
               </div>
 
               <div style={{ display: "flex", justifyContent: "space-between" }}>
@@ -768,7 +768,7 @@ export default function StudentApplicationForm({ programs, awardBodies, billingE
             {/* Personal */}
             <div style={{ background: "#fff", border: "1px solid #E2E8F0", borderRadius: 12, padding: "20px", marginBottom: 16 }}>
               <div style={{ fontSize: 11, fontWeight: 700, color: "#94A3B8", textTransform: "uppercase", letterSpacing: "0.6px", marginBottom: 12 }}>Personal Details</div>
-              {form.photo && <div style={{marginBottom:12}}><img src={form.photo} alt="Photo" style={{width:60,height:60,borderRadius:8,objectFit:"cover",border:"1px solid #E2E8F0"}} /></div>}
+              {(form.docs?.photo_portrait?.data || form.photo) && <div style={{marginBottom:12}}><img src={form.docs?.photo_portrait?.data || form.photo} alt="Photo" style={{width:60,height:60,borderRadius:8,objectFit:"cover",border:"1px solid #E2E8F0"}} /></div>}
               {[["Name", `${form.firstName} ${form.lastName}`], ["Email", form.email], ["Phone", form.phone], ["Date of Birth", form.dob], ["Gender", form.gender], form.nationality&&["Nationality", form.nationality], form.passport&&["Passport / ID", form.passport], form.address&&["Address", form.address]].filter(Boolean).map(([l,v]) => (
                 <div key={l} style={{ display: "flex", justifyContent: "space-between", padding: "7px 0", borderBottom: "1px solid #F8FAFC", fontSize: 13 }}>
                   <span style={{ color: "#64748B" }}>{l}</span><span style={{ color: "#1E293B", fontWeight: 500, maxWidth: "60%", textAlign: "right" }}>{v}</span>
