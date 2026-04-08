@@ -214,12 +214,16 @@ export default function StudentsModule({ data, setData, onLog, embedded }) {
       const newFees = [];
       enrollments.forEach(enr => {
         const progName = data.programs?.find(p=>p.id===enr.programId)?.name || enr.programId;
+        const prog = data.programs?.find(p=>p.id===enr.programId);
+        const be = (data.billingEntities||[]).find(b=>b.id===prog?.billingEntityId);
+        const feeCurrency = enr.currency || be?.currency || "THB";
+        const feeBillingEntityId = prog?.billingEntityId || "";
         if (Number(enr.applicationFee) > 0) {
-          newFees.push({ id:genId("FEE"), studentId, enrollmentId:enr.id, programId:enr.programId, description:`Application Fee — ${progName}`, amount:Number(enr.applicationFee), paid:0, dueDate:enr.enrollDate||new Date().toISOString().slice(0,10), paidDate:null, status:"Pending", method:null, receipt:null });
+          newFees.push({ id:genId("FEE"), studentId, enrollmentId:enr.id, programId:enr.programId, description:`Application Fee — ${progName}`, amount:Number(enr.applicationFee), paid:0, dueDate:enr.enrollDate||new Date().toISOString().slice(0,10), paidDate:null, status:"Pending", method:null, receipt:null, currency:feeCurrency, billingEntityId:feeBillingEntityId });
         }
         (enr.installments||[]).forEach((inst,i) => {
           if (Number(inst.amount) > 0) {
-            newFees.push({ id:genId("FEE"), studentId, enrollmentId:enr.id, programId:enr.programId, description:`Installment ${i+1} — ${progName}`, amount:Number(inst.amount), paid:0, dueDate:inst.dueDate||"", paidDate:null, status:"Pending", method:null, receipt:null });
+            newFees.push({ id:genId("FEE"), studentId, enrollmentId:enr.id, programId:enr.programId, description:`Installment ${i+1} — ${progName}`, amount:Number(inst.amount), paid:0, dueDate:inst.dueDate||"", paidDate:null, status:"Pending", method:null, receipt:null, currency:feeCurrency, billingEntityId:feeBillingEntityId });
           }
         });
       });
@@ -686,15 +690,31 @@ export default function StudentsModule({ data, setData, onLog, embedded }) {
                 </div>
                 {/* Per-enrollment fee section */}
                 <div style={{padding:"12px 14px",background:"var(--bg-raised,var(--raised))",borderTop:"0.5px solid var(--border)"}}>
-                  <div style={{fontSize:12,fontWeight:600,color:"var(--text-secondary)",marginBottom:10,textTransform:"uppercase",letterSpacing:"0.04em"}}>Fee Scheme — {progName}</div>
+                  {(() => {
+                    const prog = data.programs?.find(p=>p.id===enr.programId);
+                    const be = (data.billingEntities||[]).find(b=>b.id===prog?.billingEntityId);
+                    const enrCurrency = enr.currency || be?.currency || "THB";
+                    const currSym = {THB:"฿",HKD:"HK$",USD:"$",GBP:"£",EUR:"€",MYR:"RM"}[enrCurrency]||enrCurrency;
+                    const setCurrency = (v) => updateEnr({currency:v});
+                    return (<>
+                  <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:10}}>
+                    <div style={{fontSize:12,fontWeight:600,color:"var(--text-secondary)",textTransform:"uppercase",letterSpacing:"0.04em"}}>Fee Scheme — {progName}</div>
+                    <div style={{display:"flex",alignItems:"center",gap:6}}>
+                      <label style={{fontSize:11,color:"var(--text-muted)"}}>Currency</label>
+                      <select value={enrCurrency} onChange={e=>setCurrency(e.target.value)} style={{padding:"4px 8px",background:"var(--bg-input)",border:"1px solid var(--border)",borderRadius:"var(--radius-sm)",color:"var(--text-primary)",fontSize:12,fontFamily:"var(--font-body)"}}>
+                        <option value="THB">THB (฿)</option><option value="HKD">HKD (HK$)</option><option value="USD">USD ($)</option><option value="GBP">GBP (£)</option><option value="MYR">MYR (RM)</option>
+                      </select>
+                      {be && enrCurrency !== be.currency && <span style={{fontSize:10,color:"var(--accent-amber)",fontWeight:600}}>≠ {be.currency}</span>}
+                    </div>
+                  </div>
                   <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10,marginBottom:10}}>
                     <div>
-                      <label style={{fontSize:12,color:"var(--text-secondary)",display:"block",marginBottom:4}}>Application Fee (฿)</label>
+                      <label style={{fontSize:12,color:"var(--text-secondary)",display:"block",marginBottom:4}}>Application Fee ({currSym})</label>
                       <input type="number" value={enr.applicationFee||""} onChange={e=>updateEnr({applicationFee:e.target.value})} placeholder="0" style={{width:"100%",padding:"8px 10px",background:"var(--bg-input)",border:"1px solid var(--border)",borderRadius:"var(--radius-sm)",color:"var(--text-primary)",fontSize:13,fontFamily:"var(--font-body)"}}/>
                     </div>
                     <div style={{display:"flex",alignItems:"flex-end",paddingBottom:2}}>
                       <span style={{fontSize:12,color:"var(--text-muted)"}}>
-                        {(appFee + instTotal) > 0 ? `Total: ฿${(appFee+instTotal).toLocaleString()}` : "Enter amounts below"}
+                        {(appFee + instTotal) > 0 ? `Total: ${currSym}${(appFee+instTotal).toLocaleString()}` : "Enter amounts below"}
                       </span>
                     </div>
                   </div>
@@ -705,12 +725,15 @@ export default function StudentsModule({ data, setData, onLog, embedded }) {
                   {(enr.installments||[]).map((inst,j)=>(
                     <div key={j} style={{display:"flex",gap:8,marginBottom:6,alignItems:"center"}}>
                       <span style={{fontSize:11,color:"var(--text-muted)",minWidth:18,textAlign:"right"}}>{j+1}.</span>
-                      <input type="number" placeholder="Amount ฿" value={inst.amount||""} onChange={e=>{const ins=[...(enr.installments||[])];ins[j]={...ins[j],amount:e.target.value};updateEnr({installments:ins});}} style={{flex:1,padding:"7px 10px",background:"var(--bg-input)",border:"1px solid var(--border)",borderRadius:"var(--radius-sm)",color:"var(--text-primary)",fontSize:13,fontFamily:"var(--font-body)"}}/>
+                      <input type="number" placeholder={`Amount ${currSym}`} value={inst.amount||""} onChange={e=>{const ins=[...(enr.installments||[])];ins[j]={...ins[j],amount:e.target.value};updateEnr({installments:ins});}} style={{flex:1,padding:"7px 10px",background:"var(--bg-input)",border:"1px solid var(--border)",borderRadius:"var(--radius-sm)",color:"var(--text-primary)",fontSize:13,fontFamily:"var(--font-body)"}}/>
                       <input type="date" value={inst.dueDate||""} onChange={e=>{const ins=[...(enr.installments||[])];ins[j]={...ins[j],dueDate:e.target.value};updateEnr({installments:ins});}} style={{padding:"7px 10px",background:"var(--bg-input)",border:"1px solid var(--border)",borderRadius:"var(--radius-sm)",color:"var(--text-primary)",fontSize:13,fontFamily:"var(--font-body)"}}/>
                       {(enr.installments||[]).length > 1 && <button className="btn-icon" onClick={()=>updateEnr({installments:(enr.installments||[]).filter((_,k)=>k!==j)})} style={{color:"var(--accent-rose)",flexShrink:0}}><Icon name="trash" size={13}/></button>}
                     </div>
                   ))}
                   {i===0 && <div style={{fontSize:11,color:"var(--text-muted)",marginTop:6}}>★ Primary program — fees above apply to billing reports.</div>}
+                  {be && enrCurrency !== be.currency && <div style={{fontSize:11,color:"var(--accent-amber)",marginTop:4}}>⚠ Fees entered in {enrCurrency} — will be converted to {be.currency} for accounting (JE).</div>}
+                </>);
+                  })()}
                 </div>
               </div>
             );
