@@ -634,65 +634,7 @@ export default function ProgramsModule({ data, setData, user, effectiveUser, emb
       )}
 
       {/* Fee Schemes Tab */}
-      {tab === "feeSchemes" && (() => {
-        const templates = data.feeSchemeTemplates || [];
-        const [fsTpl, setFsTpl] = useState(null);
-        const saveTpl = () => {
-          if (!fsTpl.name?.trim()) { alert("Name is required"); return; }
-          const insts = (fsTpl.installments||[]).filter(i=>Number(i.amount)>0);
-          if (insts.length === 0) { alert("Add at least one installment"); return; }
-          const tpl = { ...fsTpl, installments: insts, id: fsTpl.id || genId("FST") };
-          setData(d => {
-            const existing = d.feeSchemeTemplates || [];
-            const idx = existing.findIndex(t=>t.id===tpl.id);
-            return { ...d, feeSchemeTemplates: idx >= 0 ? existing.map(t=>t.id===tpl.id?tpl:t) : [...existing, tpl] };
-          });
-          setFsTpl(null);
-        };
-        const deleteTpl = (id) => { if (confirm("Delete this fee scheme template?")) setData(d=>({...d,feeSchemeTemplates:(d.feeSchemeTemplates||[]).filter(t=>t.id!==id)})); };
-        return (
-          <div>
-            {!fsTpl ? (<>
-              <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:16}}>
-                <div style={{fontSize:13,color:"var(--text-muted)"}}>Create fee scheme templates that staff can apply when adding students.</div>
-                <button className="btn btn-primary" onClick={()=>setFsTpl({name:"",applicationFee:"",installments:[{amount:"",note:""}]})}><Icon name="plus" size={16}/>Add Template</button>
-              </div>
-              {templates.length === 0 ? (
-                <div style={{background:"var(--bg-card)",border:"1px solid var(--border)",borderRadius:12,padding:"48px 32px",textAlign:"center"}}>
-                  <div style={{fontSize:14,color:"var(--text-muted)"}}>No fee scheme templates yet</div>
-                </div>
-              ) : (
-                <div className="card"><div className="table-wrap"><table>
-                  <thead><tr><th>Template Name</th><th>App Fee</th><th>Installments</th><th>Total</th><th>Actions</th></tr></thead>
-                  <tbody>
-                    {templates.map(t => {
-                      const total = Number(t.applicationFee||0) + (t.installments||[]).reduce((s,i)=>s+Number(i.amount||0),0);
-                      return (<tr key={t.id}><td style={{fontWeight:600}}>{t.name}</td><td>{Number(t.applicationFee||0)>0?Number(t.applicationFee).toLocaleString():"\u2014"}</td><td>{(t.installments||[]).length} installment{(t.installments||[]).length!==1?"s":""}</td><td style={{fontWeight:600}}>{total.toLocaleString()}</td><td style={{display:"flex",gap:4}}><button className="btn btn-sm btn-ghost" onClick={()=>setFsTpl({...t,installments:[...(t.installments||[])]})}><Icon name="edit" size={13}/>Edit</button><button className="btn-icon" onClick={()=>deleteTpl(t.id)} style={{color:"var(--accent-rose)"}}><Icon name="trash" size={13}/></button></td></tr>);
-                    })}
-                  </tbody>
-                </table></div></div>
-              )}
-            </>) : (
-              <div className="card" style={{maxWidth:500}}>
-                <div className="card-header"><h3>{fsTpl.id ? "Edit" : "New"} Fee Scheme Template</h3></div>
-                <div className="card-body">
-                  <div className="form-group"><label>Template Name</label><input value={fsTpl.name} onChange={e=>setFsTpl(f=>({...f,name:e.target.value}))} placeholder="e.g. MBA Full-time 3 installments"/></div>
-                  <div className="form-group"><label>Application Fee</label><input type="number" value={fsTpl.applicationFee||""} onChange={e=>setFsTpl(f=>({...f,applicationFee:e.target.value}))} placeholder="0"/></div>
-                  <div style={{marginBottom:12}}>
-                    <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:8}}>
-                      <label style={{fontSize:13,fontWeight:600}}>Installments</label>
-                      <button className="btn btn-sm btn-ghost" onClick={()=>setFsTpl(f=>({...f,installments:[...(f.installments||[]),{amount:"",note:""}]}))}><Icon name="plus" size={11}/>Add</button>
-                    </div>
-                    {(fsTpl.installments||[]).map((inst,j)=>(<div key={j} style={{display:"flex",gap:8,marginBottom:6,alignItems:"center"}}><span style={{fontSize:11,color:"var(--text-muted)",minWidth:18}}>{j+1}.</span><input type="number" placeholder="Amount" value={inst.amount||""} onChange={e=>{const ins=[...(fsTpl.installments||[])];ins[j]={...ins[j],amount:e.target.value};setFsTpl(f=>({...f,installments:ins}));}} style={{flex:1,padding:"7px 10px",background:"var(--bg-input)",border:"1px solid var(--border)",borderRadius:"var(--radius-sm)",fontSize:13}}/><input placeholder="Note (optional)" value={inst.note||""} onChange={e=>{const ins=[...(fsTpl.installments||[])];ins[j]={...ins[j],note:e.target.value};setFsTpl(f=>({...f,installments:ins}));}} style={{flex:1,padding:"7px 10px",background:"var(--bg-input)",border:"1px solid var(--border)",borderRadius:"var(--radius-sm)",fontSize:13}}/>{(fsTpl.installments||[]).length>1 && <button className="btn-icon" onClick={()=>setFsTpl(f=>({...f,installments:f.installments.filter((_,k)=>k!==j)}))} style={{color:"var(--accent-rose)"}}><Icon name="trash" size={13}/></button>}</div>))}
-                    <div style={{fontSize:12,color:"var(--text-muted)",marginTop:4}}>Total: {(Number(fsTpl.applicationFee||0)+(fsTpl.installments||[]).reduce((s,i)=>s+Number(i.amount||0),0)).toLocaleString()}</div>
-                  </div>
-                </div>
-                <div style={{display:"flex",gap:8,justifyContent:"flex-end",padding:"12px 16px",borderTop:"1px solid var(--border)"}}><button className="btn btn-ghost" onClick={()=>setFsTpl(null)}>Cancel</button><button className="btn btn-primary" onClick={saveTpl}>Save Template</button></div>
-              </div>
-            )}
-          </div>
-        );
-      })()}
+      {tab === "feeSchemes" && <FeeSchemesTab data={data} setData={setData} />}
 
       {/* ── Frameworks Tab ── */}
       {tab === "frameworks" && (
