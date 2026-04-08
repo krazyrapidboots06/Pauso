@@ -189,6 +189,17 @@ const FinanceModule = ({ data, setData, embedded }) => {
   const [showDualCurrency, setShowDualCurrency] = useState(true);
   const [hkdThbRate, setHkdThbRate] = useState(() => Number(localStorage.getItem("hkdThbRate") || "4.5"));
   const saveRate = (v) => { const r = Number(v) || 4.5; setHkdThbRate(r); localStorage.setItem("hkdThbRate", String(r)); };
+
+  // Convert any amount to the active entity currency
+  const toEntityCur = (amount, feeCurrency) => {
+    const val = Number(amount || 0);
+    const from = feeCurrency || "THB";
+    if (from === activeCurrency) return val;
+    if (from === "THB" && activeCurrency === "HKD") return val / hkdThbRate;
+    if (from === "HKD" && activeCurrency === "THB") return val * hkdThbRate;
+    return val;
+  };
+
   const fmtCur = (amount, currency) => {
     const cur = currency || activeCurrency;
     const sym = { THB: "฿", HKD: "HK$", USD: "$", GBP: "£", MYR: "RM", EUR: "€" }[cur] || cur + " ";
@@ -198,6 +209,17 @@ const FinanceModule = ({ data, setData, embedded }) => {
     const thbVal = cur === "HKD" ? val * hkdThbRate : val;
     const thbStr = `฿${thbVal.toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`;
     return <>{primary} <span style={{fontSize:"0.75em",color:"var(--text-muted)",opacity:0.8}}>≈{thbStr}</span></>;
+  };
+
+  // Show converted entity currency + original fee currency in gray
+  const fmtConverted = (amount, feeCurrency) => {
+    const val = Number(amount || 0);
+    const from = feeCurrency || "THB";
+    if (from === activeCurrency || entityFilter === "all") return fmtCur(val, from);
+    const converted = toEntityCur(val, from);
+    const entitySym = { THB: "฿", HKD: "HK$", USD: "$" }[activeCurrency] || activeCurrency;
+    const fromSym = { THB: "฿", HKD: "HK$", USD: "$" }[from] || from;
+    return <>{entitySym}{converted.toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 0 })} <span style={{fontSize:"0.75em",color:"var(--text-muted)",opacity:0.8}}>({fromSym}{val.toLocaleString()})</span></>;
   };
 
   // ── Entity-scoped helpers ──
@@ -218,7 +240,7 @@ const FinanceModule = ({ data, setData, embedded }) => {
     const stu = students.find(s => s.id === f.studentId);
     return { ...f, studentName: stu ? `${stu.firstName} ${stu.lastName}` : f.studentId, outstanding: f.amount - (f.paid || 0) };
   });
-  const totalAR = arItems.reduce((s, f) => s + f.outstanding, 0);
+  const totalAR = arItems.reduce((s, f) => s + toEntityCur(f.outstanding, f.currency), 0);
 
   // AP = partner commissions owed
   const apItems = (data.agencies || []).map(a => {
@@ -420,12 +442,12 @@ This will create a counter-entry to cancel this transaction.`)) return;
             arItems.map(f=>(
               <tr key={f.id}>
                 <td style={{color:"var(--text-primary)"}}>{f.studentName}</td><td>{f.description}</td>
-                <td className="text-right">{fmtCur(f.amount, f.currency)}</td><td className="text-right">{fmtCur(f.paid||0, f.currency)}</td>
-                <td className="text-right" style={{fontWeight:600,color:"var(--accent-amber)"}}>{fmtCur(f.outstanding, f.currency)}</td>
+                <td className="text-right">{fmtConverted(f.amount, f.currency)}</td><td className="text-right">{fmtConverted(f.paid||0, f.currency)}</td>
+                <td className="text-right" style={{fontWeight:600,color:"var(--accent-amber)"}}>{fmtConverted(f.outstanding, f.currency)}</td>
                 <td>{f.dueDate}</td><td><Badge type={f.status?.toLowerCase()||"pending"}>{f.status||"Pending"}</Badge></td>
               </tr>
             ))}
-            {arItems.length>0&&<tr><td colSpan={4} style={{fontWeight:600,textAlign:"right"}}>Total Outstanding</td><td className="text-right" style={{fontWeight:700,color:"var(--accent-amber)",fontSize:15}}>{fmtCur(totalAR)}</td><td colSpan={2}/></tr>}
+            {arItems.length>0&&<tr><td colSpan={4} style={{fontWeight:600,textAlign:"right"}}>Total Outstanding</td><td className="text-right" style={{fontWeight:700,color:"var(--accent-amber)",fontSize:15}}>{fmtCur(totalAR, activeCurrency)}</td><td colSpan={2}/></tr>}
           </tbody></table></div></div>
         </div>
       )}
