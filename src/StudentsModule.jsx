@@ -741,13 +741,72 @@ export default function StudentsModule({ data, setData, onLog, embedded }) {
           {(form.enrollments||[]).length === 0 && <div style={{fontSize:12,color:"var(--accent-rose)",marginBottom:8}}>At least one program enrollment is required.</div>}
 
           <hr className="divider" />
-          <FileUpload
-            files={form.documents||[]}
-            onChange={docs=>setForm(f=>({...f,documents:docs}))}
-            accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
-            label="Documents (Passport, Visa, Certificates, etc.)"
-            hint="PDF, Word, Images — up to 5MB each"
-          />
+          {/* Structured Document Checklist */}
+          {(() => {
+            const primaryEnr = (form.enrollments||[])[0];
+            const prog = data.programs?.find(p=>p.id===primaryEnr?.programId);
+            const ab = data.awardBodies?.find(a=>a.id===prog?.awardBodyId);
+            const reqDocs = (prog?.requiredDocs?.length > 0 ? prog.requiredDocs : ab?.requiredDocs) || [];
+            const docs = form.documents || [];
+            const getDoc = (docId) => docs.find(d => d.docId === docId);
+            const handleDocFile = (docId, label, file) => {
+              if (!file) return;
+              if (file.size > 5*1024*1024) { alert(file.name+" exceeds 5MB"); return; }
+              const reader = new FileReader();
+              reader.onload = ev => {
+                const newDoc = { docId, label, name: file.name, size: file.size, type: file.type, data: ev.target.result, uploadedAt: new Date().toISOString() };
+                setForm(f => ({ ...f, documents: [...(f.documents||[]).filter(d=>d.docId!==docId), newDoc] }));
+              };
+              reader.readAsDataURL(file);
+            };
+            const removeDoc = (docId) => setForm(f => ({ ...f, documents: (f.documents||[]).filter(d=>d.docId!==docId) }));
+            const uploadedCount = reqDocs.filter(d => getDoc(d.id)).length;
+            const missingCount = reqDocs.length - uploadedCount;
+            return (
+              <div>
+                <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:12}}>
+                  <label style={{fontSize:13,color:"var(--text-secondary)",fontWeight:600}}>Required Documents {prog ? `\u2014 ${prog.name}` : ""}</label>
+                  {reqDocs.length > 0 && <span style={{fontSize:11,fontWeight:600,color:missingCount>0?"var(--accent-amber)":"var(--accent-emerald)"}}>{uploadedCount}/{reqDocs.length} uploaded{missingCount>0?` \u00b7 ${missingCount} missing`:""}</span>}
+                </div>
+                {reqDocs.length > 0 ? reqDocs.map(doc => {
+                  const uploaded = getDoc(doc.id);
+                  return (
+                    <div key={doc.id} style={{display:"flex",alignItems:"center",gap:10,padding:"10px 12px",borderRadius:8,border:`1.5px solid ${uploaded?"var(--accent-emerald)":"var(--border)"}`,background:uploaded?"rgba(16,185,129,0.04)":"var(--bg-surface)",marginBottom:6}}>
+                      <span style={{fontSize:14,flexShrink:0}}>{uploaded?"\u2705":"\ud83d\udcc4"}</span>
+                      <div style={{flex:1,minWidth:0}}>
+                        <div style={{fontSize:13,fontWeight:600,color:"var(--text-primary)"}}>{doc.label}</div>
+                        {uploaded
+                          ? <div style={{fontSize:11,color:"var(--text-muted)",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{uploaded.name} \u00b7 {Math.round(uploaded.size/1024)}KB</div>
+                          : doc.hint && <div style={{fontSize:11,color:"var(--text-muted)"}}>{doc.hint}</div>
+                        }
+                      </div>
+                      <div style={{display:"flex",gap:6,alignItems:"center",flexShrink:0}}>
+                        {uploaded && <>
+                          <button className="btn-icon" title="View" onClick={()=>openDataUrlInNewTab(uploaded.data,uploaded.name)} style={{fontSize:11}}>\ud83d\udc41</button>
+                          <button className="btn-icon" title="Download" onClick={()=>downloadDataUrl(uploaded.data,uploaded.name)} style={{color:"var(--accent-blue)",fontSize:11}}>\u2193</button>
+                        </>}
+                        <label style={{padding:"5px 12px",background:uploaded?"var(--bg-surface)":"var(--accent-blue-soft)",border:`1px solid ${uploaded?"var(--border)":"var(--accent-blue)"}`,borderRadius:6,fontSize:11,fontWeight:600,color:uploaded?"var(--text-muted)":"var(--accent-blue)",cursor:"pointer",whiteSpace:"nowrap"}}>
+                          {uploaded?"Replace":"Upload"}
+                          <input type="file" style={{display:"none"}} accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" onChange={e=>{handleDocFile(doc.id,doc.label,e.target.files[0]);e.target.value="";}}/>
+                        </label>
+                        {uploaded && <button className="btn-icon" onClick={()=>removeDoc(doc.id)} style={{color:"var(--accent-rose)",fontSize:11}}>\u2715</button>}
+                      </div>
+                    </div>
+                  );
+                }) : <div style={{fontSize:12,color:"var(--text-muted)",fontStyle:"italic",marginBottom:8}}>Select a program above to see required documents.</div>}
+                {/* Additional documents */}
+                <div style={{marginTop:12}}>
+                  <FileUpload
+                    files={(form.documents||[]).filter(d=>!d.docId)}
+                    onChange={otherDocs=>setForm(f=>({...f,documents:[...(f.documents||[]).filter(d=>d.docId),...otherDocs]}))}
+                    accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
+                    label="Other Documents"
+                    hint="Any additional supporting documents \u2014 up to 5MB each"
+                  />
+                </div>
+              </div>
+            );
+          })()}
         </PagePanel>
       )}
     </div>
